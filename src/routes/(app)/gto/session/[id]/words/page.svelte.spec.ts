@@ -70,7 +70,7 @@ async function flushUpdate(): Promise<void> {
 function renderPage(lastResultAt: string | null) {
 	const headerContext = { value: '' };
 	const promise = render(Page, {
-		props: { data: makeData(lastResultAt), params: { id: 'gto-1' } },
+		props: { data: makeData(lastResultAt) },
 		context: new Map([['headerText', headerContext]])
 	});
 	return { promise, headerContext };

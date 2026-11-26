@@ -1,0 +1,232 @@
+import { isNativeType, evaluateNative } from './native';
+import { isAdaptiveType, AdaptiveEngine, evaluateAdaptive } from './adaptive';
+import { isChoiceType, choicePlan, evaluateChoice } from './choice';
+import { isSearchType, searchBoard, evaluateSearch } from './search';
+import {
+	isStreamType,
+	StreamEngine,
+	evaluateStream,
+	generateStream,
+	type StreamPayload,
+	type StreamStimulus
+} from './stream';
+import { randomFromSeed } from '$lib/exercises/protocol/generators';
+import { isCatalogType } from './tasks';
+import { ProtocolValidationError } from '$lib/exercises/protocol/validation';
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+function validatePayload(type: string, input: unknown): StreamPayload {
+	const fail = (message: string): never => {
+		throw new ProtocolValidationError(message);
+	};
+	if (!isCatalogType(type) || !input || typeof input !== 'object') return fail('Invalid task');
+	const payload = structuredClone(input) as StreamPayload;
+	const m = payload.meta;
+	if (
+		!Array.isArray(payload.results) ||
+		payload.results.length > 3000 ||
+		!m ||
+		m.task !== type ||
+		m.catalog_version !== '1' ||
+		typeof m.seed !== 'string' ||
+		m.seed.length > 200 ||
+		!['true', 'false'].includes(m.completed)
+	)
+		return fail('Invalid catalog payload');
+	const completed = m.completed === 'true';
+	const timing = (rt: unknown, deadline: number, timeout: boolean) =>
+		timeout
+			? rt === null
+			: typeof rt === 'number' && Number.isFinite(rt) && rt >= 0 && rt < deadline;
+	let evaluation: { valid: boolean; score: number | null };
+	if (isNativeType(type)) {
+		if (
+			payload.results.some(
+				(t) => !t.stimulus?.nativeRow || typeof t.stimulus.nativeRow !== 'object'
+			)
+		)
+			return fail('Missing native history');
+		evaluation = evaluateNative(type, payload.results, m);
+	} else if (isAdaptiveType(type)) {
+		if (payload.results.length > 10) return fail('Invalid adaptive count');
+		const replay = new AdaptiveEngine(type, m.seed);
+		replay.start(0);
+		for (const [i, t] of payload.results.entries()) {
+			if (replay.phase === 'countdown') replay.tick(replay.phaseUntil);
+			if (
+				!same(t.stimulus.sequence, replay.sequence) ||
+				!same(t.stimulus.board, replay.board) ||
+				t.stimulus.length !== replay.length ||
+				t.trial !== i + 1 ||
+				t.part !== 1
+			)
+				return fail('Adaptive stimulus mismatch');
+			const deadline = type === 'corsi-block' ? 15000 : 30000;
+			if (t.deadline !== deadline || !timing(t.rt, deadline, t.timeout))
+				return fail('Invalid adaptive timing');
+			let response: unknown;
+			try {
+				response = JSON.parse(t.response ?? '[]');
+			} catch {
+				return fail('Invalid response');
+			}
+			if (
+				!Array.isArray(response) ||
+				response.length !== replay.length ||
+				response.some((x) => typeof x !== 'string')
+			)
+				return fail('Invalid positional answer');
+			t.correct = !t.timeout && same(response, replay.sequence);
+			replay.tick(replay.phaseUntil);
+			if (replay.phase === 'countdown') replay.tick(replay.phaseUntil);
+			replay.response = response;
+			replay.submit(replay.onset + (t.timeout ? deadline : Number(t.rt)), t.timeout);
+			replay.tick(replay.phaseUntil);
+		}
+		evaluation = evaluateAdaptive(type, payload.results, completed);
+	} else if (isSearchType(type)) {
+		if (payload.results.length > 3) return fail('Invalid search count');
+		const rng = randomFromSeed(m.seed);
+		for (const [i, t] of payload.results.entries()) {
+			const board = searchBoard(type, i, rng);
+			if (
+				t.trial !== i + 1 ||
+				!same(t.stimulus.board, board) ||
+				typeof t.rt !== 'number' ||
+				!Number.isFinite(t.rt) ||
+				t.rt < 0 ||
+				t.rt > 60000
+			)
+				return fail('Invalid search board');
+			let found: { target: number; time: number }[];
+			try {
+				found = JSON.parse(t.response ?? '[]');
+			} catch {
+				return fail('Invalid findings');
+			}
+			if (!Array.isArray(found) || new Set(found.map((f) => f.target)).size !== found.length)
+				return fail('Duplicate findings');
+			let previous = 0;
+			for (const f of found) {
+				if (
+					!Number.isInteger(f.target) ||
+					!board.targets[f.target] ||
+					!Number.isFinite(f.time) ||
+					f.time < previous ||
+					f.time > t.rt
+				)
+					return fail('Invalid finding');
+				previous = f.time;
+			}
+			if (found.length < board.targets.length && t.rt !== 60000)
+				return fail('Premature search completion');
+			t.correct = found.length === board.targets.length;
+		}
+		evaluation = evaluateSearch(type, payload.results, completed);
+	} else if (isChoiceType(type)) {
+		if (payload.results.length > 10) return fail('Invalid choice count');
+		const plan = choicePlan(type, m.seed);
+		for (const [i, t] of payload.results.entries()) {
+			const task = plan[i];
+			if (
+				t.trial !== i + 1 ||
+				t.stimulus.level !== task.level ||
+				!same(t.stimulus.task, task) ||
+				t.deadline !== 30000 ||
+				!timing(t.rt, 30000, t.timeout)
+			)
+				return fail('Invalid choice stimulus');
+			if (
+				t.timeout
+					? t.response !== null
+					: !Number.isInteger(Number(t.response)) ||
+						Number(t.response) < 0 ||
+						Number(t.response) >= (task.raven ? 6 : 4)
+			)
+				return fail('Invalid choice');
+			t.correct = !t.timeout && Number(t.response) === task.correctIndex;
+		}
+		evaluation = evaluateChoice(payload.results, completed);
+	} else if (isStreamType(type)) {
+		const n = Number(m.n);
+		if (![1, 2, 3].includes(n) || !['figures', 'numbers', 'emoji'].includes(m.material))
+			return fail('Invalid settings');
+		const replay = new StreamEngine(type, m.seed, n, m.material);
+		replay.start(0);
+		if (m.parts !== JSON.stringify(replay.durations)) return fail('Invalid block durations');
+		let history: StreamStimulus[];
+		try {
+			history = JSON.parse(m.history ?? '[]');
+		} catch {
+			return fail('Missing stimulus history');
+		}
+		if (!Array.isArray(history) || history.length > 3100)
+			return fail('Invalid stimulus history');
+		const rng = randomFromSeed(m.seed);
+		// Memory consumes its seed while drawing the study list and recognition plan.
+		const generated: StreamStimulus[] = [];
+		let lastPart = 1;
+		for (const [i, s] of history.entries()) {
+			const part = Number(s.part ?? 1);
+			if (part < lastPart || part > replay.durations.length)
+				return fail('Invalid history part');
+			lastPart = part;
+			const expected =
+				type === 'memory'
+					? replay.history[i]
+					: generateStream(type, part, rng, generated, n, m.material);
+			if (type === 'memory') {
+				if (i === 0) {
+					replay.tick(20000);
+					replay.tick(23000);
+				}
+				const current = replay.stimulus!;
+				if (!same(s, current)) return fail('Memory stimulus mismatch');
+				if (i < 9) replay.answer(current.expected, replay.onset + 300);
+			} else {
+				expected.historyIndex = i;
+				expected.part = part;
+				if (!same(s, expected)) return fail('Stimulus seed mismatch');
+			}
+			generated.push(s);
+		}
+		let historyIndex = -1;
+		for (const [i, t] of payload.results.entries()) {
+			const index = Number(t.stimulus.historyIndex);
+			if (
+				t.trial !== i + 1 ||
+				!Number.isInteger(index) ||
+				index <= historyIndex ||
+				!same(history[index], t.stimulus) ||
+				t.stimulus.context ||
+				t.part !== Number(t.stimulus.part ?? 1)
+			)
+				return fail('Invalid response history');
+			historyIndex = index;
+			const limit = type === 'memory' ? 5000 : replay.durations[t.part - 1];
+			if (
+				t.deadline !== limit ||
+				!timing(t.rt, limit, t.timeout) ||
+				(t.timeout && type !== 'memory')
+			)
+				return fail('Invalid timing');
+			if (t.timeout ? t.response !== null : !t.stimulus.options.includes(t.response!))
+				return fail('Invalid answer');
+			t.correct = !t.timeout && t.response === t.stimulus.expected;
+		}
+		evaluation = evaluateStream(type, payload.results, completed, n);
+	} else return fail('Unsupported catalog task');
+	m.eligible_for_profile = String(evaluation.valid);
+	m.score = JSON.stringify(evaluation.score);
+	return payload;
+}
+
+export function validateStream(type: string, input: unknown): StreamPayload {
+	try {
+		return validatePayload(type, input);
+	} catch (error) {
+		if (error instanceof ProtocolValidationError) throw error;
+		throw new ProtocolValidationError(
+			error instanceof Error ? error.message : 'Malformed catalog payload'
+		);
+	}
+}

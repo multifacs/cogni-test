@@ -46,7 +46,6 @@
 	/** Светофор этапов green-600 / amber-600 / red-500 от лёгкого к сложному; контраст ≥2:1 к --app-bg (светлый сине-лавандовый градиент), приглушённые past/future задаются opacity в CSS. */
 	const STAGE_DOT_COLORS: readonly [string, string, string] = ['#16a34a', '#d97706', '#ef4444'];
 
-	let panel: HTMLElement | null = $state(null);
 	// rng снапшотится при создании компонента: ГПСЧ упражнения выбирается один
 	// раз и не меняется в процессе игры.
 	// svelte-ignore state_referenced_locally
@@ -59,6 +58,8 @@
 	// Аккумулятор результатов: раунды идут строго последовательно, поэтому
 	// обычного массива достаточно; пересоздаётся вместе с компонентом.
 	let results: DotPositionResult[] = [];
+	let memorizeField = $state({ x: 5, y: 5 });
+	let responseField = $state({ x: 40, y: 40 });
 	let respondStart = 0;
 	let deadline = 0;
 	let phaseTimer: ReturnType<typeof setTimeout> | undefined;
@@ -81,7 +82,6 @@
 					: 'Отвечай'
 	);
 	// Бар показывает пройденную часть фазы: растёт 0→100% слева направо.
-	const elapsed = $derived(phaseDuration - timeLeft);
 
 	onMount(() => {
 		startPhase();
@@ -99,6 +99,10 @@
 	/** Запускает таймеры текущей фазы: intro → memorize → wait → respond → таймаут раунда. */
 	function startPhase() {
 		clearTimers();
+		if (isMemorize) {
+			memorizeField = { x: rng() * 45, y: rng() * 45 };
+			responseField = { x: (memorizeField.x + 25) % 45, y: (memorizeField.y + 25) % 45 };
+		}
 		phaseDuration = isIntro ? introMs : isMemorize ? memorizeMs : isWait ? waitMs : respondMs;
 		deadline = performance.now() + phaseDuration;
 		timeLeft = phaseDuration;
@@ -126,14 +130,24 @@
 	}
 
 	function timeoutRound() {
-		advance(evaluateRound(game, null, respondMs));
+		advance({
+			...evaluateRound(game, null, respondMs),
+			target: { ...game.position },
+			tap: null,
+			timedOut: true,
+			actualTimeMs: null
+		});
 	}
 
 	function handleTap(event: PointerEvent) {
 		// Ввод валиден только в respond-фазе: тапы в memorize и wait — тихий
 		// игнор, evaluateRound иначе бросает (fail-fast guard движка).
-		if (!isRespond || !panel) return;
-		const rect = panel.getBoundingClientRect();
+		if (!isRespond) return;
+		const rect =
+			event.currentTarget instanceof HTMLElement
+				? event.currentTarget.getBoundingClientRect()
+				: null;
+		if (!rect) return;
 		const tap = normalizeTap(
 			{ width: rect.width, height: rect.height },
 			event.clientX,
@@ -141,11 +155,25 @@
 			rect.left,
 			rect.top
 		);
-		advance(evaluateRound(game, tap, performance.now() - respondStart));
+		if (performance.now() >= deadline) {
+			timeoutRound();
+			return;
+		}
+		advance({
+			...evaluateRound(game, tap, performance.now() - respondStart),
+			target: { ...game.position },
+			tap,
+			timedOut: false,
+			actualTimeMs: performance.now() - respondStart
+		});
 	}
 
 	function advance(result: DotPositionResult) {
-		results.push(result);
+		results.push({
+			...result,
+			memorizeField: { ...memorizeField },
+			responseField: { ...responseField }
+		});
 		game = nextRound(game, result, rng);
 		if (game.phase === 'finished') {
 			finish();
@@ -197,41 +225,48 @@
 		</p>
 	{/if}
 
-	<button
-		type="button"
-		bind:this={panel}
-		class="dot-panel relative aspect-square w-full touch-none overflow-hidden rounded-2xl select-none {isRespond
-			? 'cursor-pointer bg-green-50'
-			: 'cursor-none bg-white'}"
-		data-phase={game.phase}
-		data-grid={grid}
-		aria-label="Игровое поле: запомните позицию точки и укажите её после скрытия"
-		onpointerdown={handleTap}
-	>
-		{#if grid > 0}
-			<!-- Декоративная сетка-ориентир; тапы по ячейкам всплывают к панели -->
-			<div
-				class="grid-overlay absolute inset-0 grid"
-				style="grid-template-columns: repeat({grid}, 1fr); grid-template-rows: repeat({grid}, 1fr);"
-				aria-hidden="true"
-			>
-				{#each Array(grid * grid).entries() as [index] (index)}
-					<div class="border border-slate-200"></div>
-				{/each}
-			</div>
-		{/if}
+	{#if isWait}<p class="text-6xl" aria-live="polite">
+			{Math.max(1, Math.ceil(timeLeft / 1000))}
+		</p>{/if}
+	<div class="relative aspect-square w-full">
+		<button
+			type="button"
+			style:left={`${(isRespond ? responseField : memorizeField).x}%`}
+			style:top={`${(isRespond ? responseField : memorizeField).y}%`}
+			style:visibility={isWait || isIntro ? 'hidden' : 'visible'}
+			class="dot-panel absolute aspect-square w-[55%] touch-none overflow-hidden rounded-2xl select-none {isRespond
+				? 'cursor-pointer bg-green-50'
+				: 'cursor-none bg-white'}"
+			data-phase={game.phase}
+			data-grid={grid}
+			aria-label="Игровое поле: запомните позицию точки и укажите её после скрытия"
+			onpointerdown={handleTap}
+		>
+			{#if grid > 0}
+				<!-- Декоративная сетка-ориентир; тапы по ячейкам всплывают к панели -->
+				<div
+					class="grid-overlay absolute inset-0 grid"
+					style="grid-template-columns: repeat({grid}, 1fr); grid-template-rows: repeat({grid}, 1fr);"
+					aria-hidden="true"
+				>
+					{#each Array(grid * grid).entries() as [index] (index)}
+						<div class="border border-slate-200"></div>
+					{/each}
+				</div>
+			{/if}
 
-		{#if isMemorize}
-			<div
-				class="pointer-events-none absolute z-10 rounded-full bg-[#F26D6D]"
-				style="left: {game.position.x * 100}%; top: {game.position.y *
-					100}%; width: 3.5%; aspect-ratio: 1; transform: translate(-50%, -50%);"
-			></div>
-		{/if}
-	</button>
+			{#if isMemorize}
+				<div
+					class="pointer-events-none absolute z-10 rounded-full bg-[#F26D6D]"
+					style="left: {game.position.x * 100}%; top: {game.position.y *
+						100}%; width: 3.5%; aspect-ratio: 1; transform: translate(-50%, -50%);"
+				></div>
+			{/if}
+		</button>
+	</div>
 
 	{#if game.phase !== 'finished'}
-		<ProgressBar min={0} max={phaseDuration} progress={elapsed} />
+		<ProgressBar min={0} max={phaseDuration} progress={timeLeft} />
 	{/if}
 </div>
 

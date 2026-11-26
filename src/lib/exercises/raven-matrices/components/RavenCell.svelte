@@ -1,7 +1,12 @@
 <script lang="ts">
 	import type { CellElement, CellSpec, RegionKind, ShapeKind, TextureKind } from '../types';
 
-	let { cell = null, missing = false, cellId = 'raven-cell', compact = false }: { cell: CellSpec | null; missing: boolean; cellId: string; compact: boolean } = $props();
+	let {
+		cell = null,
+		missing = false,
+		cellId = 'raven-cell',
+		compact = false
+	}: { cell?: CellSpec | null; missing?: boolean; cellId?: string; compact?: boolean } = $props();
 
 	function shapePoints(shape: ShapeKind, cx: number, cy: number, size: number): string {
 		const r = size / 2;

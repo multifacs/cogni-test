@@ -29,6 +29,9 @@ export type SyllableFormationAttemptRow = {
 	// Ответ пользователя на этапе восстановления (для отображения в Result.svelte).
 	// Опционально: wire-формат/БД могут не переносить его (Task 1.3).
 	recalledPhrase?: string | null;
+	associationTimedOut?: boolean;
+	recallOrder?: number;
+	delayMs?: number;
 	// DB-поля опциональны (wire-формат приходит без них)
 	id?: string;
 	sessionId?: string;

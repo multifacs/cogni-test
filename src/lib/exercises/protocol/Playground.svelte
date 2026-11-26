@@ -8,6 +8,7 @@
 	import { definitions, isProtocolType, type ProtocolType } from './config';
 	import type { ProtocolPayload } from './types';
 	import Result from './Result.svelte';
+	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 
 	let {
 		data,
@@ -28,6 +29,7 @@
 	let now = $state(0);
 	let answerText = $state('');
 	let firstCell = $state<number | null>(null);
+	let zoom = $state(1);
 	let saving = $state(false);
 	let saveError = $state('');
 	let finishedPayload = $state.raw<ProtocolPayload | null>(null);
@@ -89,9 +91,6 @@
 			? Math.max(0, Math.ceil((engine.deadline - now) / 1000))
 			: null;
 	});
-	const selectedSum = $derived(
-		(view?.selected ?? []).reduce((sum, id) => sum + (stimulus?.values_snapshot?.[id] ?? 0), 0)
-	);
 
 	function rememberPointer(event: PointerEvent) {
 		inputMode = event.pointerType === 'touch' ? 'touch' : 'mouse';
@@ -306,6 +305,7 @@
 		}
 		const interval = setInterval(() => {
 			if (!engine || submitted) return;
+			engine.draftText = answerText;
 			engine.tick(performance.now());
 			update();
 		}, 25);
@@ -355,6 +355,11 @@
 			>
 			{#if remaining !== null}<span>Осталось: {remaining} с</span>{/if}
 		</div>
+		{#if remaining !== null && engine}<ProgressBar
+				progress={Math.max(0, engine.deadline - now)}
+				min={0}
+				max={definition.deadline}
+			/>{/if}
 		{#if type === 'verbal_classification'}
 			<h2 class="text-center text-lg">Что объединяет эти слова?</h2>
 			<p class="text-center text-2xl font-semibold">
@@ -458,7 +463,6 @@
 			{:else if type === 'sum_matrix'}
 				<div class="flex gap-6 text-xl">
 					<p>Цель: <strong>{currentRound?.target_sum}</strong></p>
-					<p>Выбрано: <strong>{selectedSum}</strong></p>
 				</div>
 			{:else}
 				<p class="text-center" role="status">
@@ -471,41 +475,81 @@
 							: `Выберите ${stimulus?.target_count} клетки. Уровень ${stimulus?.level}`}
 				</p>
 			{/if}
-			<div class="board" style:--columns={gridSize}>
-				{#each cells as value, id (`${view.current.trial_index}:${id}`)}
-					{@const selected = view.selected.includes(id) || firstCell === id}
-					{@const target =
-						type === 'memory_matrix' &&
-						(view.phase === 'show' || view.phase === 'feedback') &&
-						stimulus?.target_cells?.includes(id)}
-					{@const locked = stimulus?.locked_cell_ids?.includes(id)}
-					<button
-						class={[
-							'cell',
-							{ selected, target, locked, found: foundCells.includes(id) }
-						]}
-						disabled={view.phase !== 'answer' || locked}
-						aria-label={type === 'memory_matrix'
-							? `Клетка ${id + 1}`
-							: `${value}, строка ${Math.floor(id / gridSize) + 1}, столбец ${(id % gridSize) + 1}`}
-						aria-pressed={selected}
-						onclick={() => {
-							if (type === 'anti_munsterberg' && firstCell === id) firstCell = null;
-							else clickCell(id);
-						}}>{value}</button
-					>
-				{/each}
-			</div>
-			{#if type === 'anti_munsterberg'}
-				<Button
-					color="blue"
-					onclick={() => {
-						engine?.stopBoard(performance.now());
-						firstCell = null;
-						update();
-					}}>Закончить поиск</Button
+			{#if type === 'anti_munsterberg' && view.current.trial_index > 1}
+				<label
+					>Масштаб матрицы <input
+						type="range"
+						min="1"
+						max="2.5"
+						step="0.1"
+						bind:value={zoom}
+					/></label
 				>
 			{/if}
+			<div class="w-full overflow-auto">
+				<div
+					class={[
+						'board',
+						{
+							success:
+								type === 'memory_matrix' &&
+								view.phase === 'feedback' &&
+								view.current.is_correct,
+							failure:
+								type === 'memory_matrix' &&
+								view.phase === 'feedback' &&
+								!view.current.is_correct
+						}
+					]}
+					style:touch-action={type === 'anti_munsterberg' ? 'none' : undefined}
+					style:--columns={gridSize}
+					style:width={type === 'anti_munsterberg' ? `${zoom * 100}%` : undefined}
+				>
+					{#each cells as value, id (`${view.current.trial_index}:${id}`)}
+						{@const selected = view.selected.includes(id) || firstCell === id}
+						{@const target =
+							type === 'memory_matrix' &&
+							(view.phase === 'show' || view.phase === 'feedback') &&
+							stimulus?.target_cells?.includes(id)}
+						{@const locked = stimulus?.locked_cell_ids?.includes(id)}
+						<button
+							class={[
+								'cell',
+								{ selected, target, locked, found: foundCells.includes(id) }
+							]}
+							disabled={view.phase !== 'answer' || locked}
+							aria-label={type === 'memory_matrix'
+								? `Клетка ${id + 1}`
+								: `${value}, строка ${Math.floor(id / gridSize) + 1}, столбец ${(id % gridSize) + 1}`}
+							aria-pressed={selected}
+							data-cell={id}
+							onpointerdown={(event) => {
+								if (type === 'anti_munsterberg') {
+									event.preventDefault();
+									firstCell = id;
+									event.currentTarget.releasePointerCapture(event.pointerId);
+								}
+							}}
+							onpointerup={(event) => {
+								if (
+									type === 'anti_munsterberg' &&
+									firstCell !== null &&
+									firstCell !== id
+								) {
+									event.preventDefault();
+									clickCell(id);
+								}
+							}}
+							onclick={(event) => {
+								if (type === 'anti_munsterberg' && event.detail > 0) return;
+								if (type === 'anti_munsterberg' && firstCell === id)
+									firstCell = null;
+								else clickCell(id);
+							}}>{value}</button
+						>
+					{/each}
+				</div>
+			</div>
 		{/if}
 		{#if saveError}<p role="alert">{saveError}</p>
 			<Button color="blue" onclick={retrySave}>Сохранить снова</Button>{/if}
@@ -514,6 +558,16 @@
 </section>
 
 <style>
+	.board.success {
+		background: #dcfce7;
+		padding: 8px;
+		border-radius: 12px;
+	}
+	.board.failure {
+		background: #fee2e2;
+		padding: 8px;
+		border-radius: 12px;
+	}
 	.board {
 		display: grid;
 		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));

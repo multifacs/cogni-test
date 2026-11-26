@@ -15,5 +15,6 @@ export interface CampimetryTask extends CampimetryCommon {
 export interface CampimetryResult extends CampimetryCommon {
 	color: string;
 	delta: number;
+	maxDelta?: number;
 	time: number;
 }

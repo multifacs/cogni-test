@@ -73,3 +73,4 @@ export * from './models/exercises';
 export * from './models/gto';
 export * from './models/ai';
 export * from './models/protocol';
+export * from './models/cognitive-new';

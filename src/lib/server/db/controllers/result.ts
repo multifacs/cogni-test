@@ -1,3 +1,7 @@
+import { isCatalogType, sessionToTask } from '$lib/cognitive/tasks';
+import { validateStream } from '$lib/cognitive/validation';
+import { cognitiveTrialNew } from '../models/cognitive-new';
+import { protocolTrialNew } from '../models/cognitive-new';
 import { protocolTrial } from '../models/protocol';
 import { protocolTypes, isProtocolType } from '$lib/exercises/protocol/config';
 import { validateProtocolPayload } from '$lib/exercises/protocol/validation';
@@ -186,6 +190,33 @@ export async function postResult(
 	userId: string,
 	providedSessionId?: string
 ): Promise<string> {
+	const catalogTask = sessionToTask[sessionType] ?? sessionType;
+	if (isCatalogType(catalogTask) && 'meta' in results && 'catalog_version' in results.meta) {
+		const payload = validateStream(catalogTask, results);
+		const id = providedSessionId ?? generate();
+		await db.transaction(async (tx) => {
+			const existing = await tx.query.session.findFirst({
+				where: (f, { eq }) => eq(f.id, id)
+			});
+			if (existing) {
+				if (existing.userId !== userId || existing.testType !== sessionType)
+					throw new SessionOwnershipError(id);
+				return;
+			}
+			await tx
+				.insert(session)
+				.values({ id, testType: sessionType, userId, meta: JSON.stringify(payload.meta) });
+			if (payload.results.length)
+				await tx.insert(cognitiveTrialNew).values(
+					payload.results.map((t) => ({
+						sessionId: id,
+						trialIndex: t.trial,
+						data: t
+					}))
+				);
+		});
+		return id;
+	}
 	if (isProtocolType(sessionType)) {
 		const payload = validateProtocolPayload(sessionType, results);
 		const id = providedSessionId ?? generate();
@@ -202,7 +233,7 @@ export async function postResult(
 				.insert(session)
 				.values({ id, testType: sessionType, userId, meta: JSON.stringify(payload.meta) });
 			if (payload.results.length)
-				await tx.insert(protocolTrial).values(
+				await tx.insert(protocolTrialNew).values(
 					payload.results.map((t) => ({
 						sessionId: id,
 						trialIndex: t.trial_index,
@@ -289,17 +320,28 @@ export async function getResults(
 	const results = [];
 
 	for (const s of sessions) {
-		const attempts = await attemptTable.findMany({
+		const sessionMeta = s.meta ? JSON.parse(s.meta) : undefined;
+		const selectedTable =
+			sessionMeta?.catalog_version === '1'
+				? db.query.cognitiveTrialNew
+				: isProtocolType(sessionType) && sessionMeta?.protocol_version === '2'
+					? db.query.protocolTrialNew
+					: attemptTable;
+		const attempts = await selectedTable.findMany({
 			where: (fields: Record<string, AnyColumn>) => eq(fields.sessionId, s.id),
-			orderBy
+			orderBy:
+				sessionMeta?.catalog_version === '1'
+					? (f: Record<string, AnyColumn>) => asc(f.trialIndex)
+					: orderBy
 		});
 
 		results.push({
 			sessionId: s.id,
 			createdAt: s.createdAt,
-			attempts: isProtocolType(sessionType)
-				? attempts.map((row: { data: unknown }) => row.data)
-				: attempts,
+			attempts:
+				isProtocolType(sessionType) || sessionMeta?.catalog_version === '1'
+					? attempts.map((row: { data: unknown }) => row.data)
+					: attempts,
 			meta: s.meta ? JSON.parse(s.meta) : undefined
 		});
 	}

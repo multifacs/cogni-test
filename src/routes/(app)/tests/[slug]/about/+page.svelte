@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { instructions } from '$lib/cognitive/instructions';
+	import AsyncView from '$lib/cognitive/AsyncView.svelte';
+	import catalog from '$lib/cognitive/catalog.json';
+	import { isCatalogType } from '$lib/cognitive/tasks';
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { testRegistry } from '$lib/tests';
@@ -10,8 +14,7 @@
 	const slug = $derived(data.slug);
 	const test = $derived(testRegistry[slug]);
 
-	import type { Component as ComponentType } from 'svelte';
-	let Component = $state<ComponentType | null>(null);
+	const componentPromise = $derived(test?.about());
 
 	// GTO session integration
 	const gtoSessionId = $derived(page.url.searchParams.get('gtoSessionId') ?? undefined);
@@ -27,15 +30,6 @@
 		withFromAi(isStreaming ? '/home' : gtoSessionId ? '/gto' : '/tests', page.url)
 	);
 
-	$effect(() => {
-		Component = null;
-		if (test) {
-			test.about().then((mod) => {
-				Component = mod.default;
-			});
-		}
-	});
-
 	import type { PathnameWithSearchOrHash } from '$app/types';
 	import Card from '$lib/components/ui/Card.svelte';
 
@@ -49,29 +43,42 @@
 	);
 </script>
 
-{#if Component}
-	<main class="main flex w-full flex-col items-center justify-center-safe text-justify">
-		<Card className="w-full max-w-5xl">
-			<Component></Component>
-		</Card>
-	</main>
+{#key slug}<AsyncView loader={() => componentPromise}
+		>{#snippet children(Component)}
+			{#if Component}
+				<main
+					class="main flex w-full flex-col items-center justify-center-safe text-justify"
+				>
+					<Card className="w-full max-w-5xl">
+						{#if isCatalogType(slug) || slug === 'campimetry'}<h1>
+								{catalog.tasks.find((t) => t.id === slug)?.title}
+							</h1>
+							<p>
+								{instructions[slug]}
+							</p>{:else}<Component></Component>{/if}
+					</Card>
+				</main>
 
-	<section class="low-content grid {gtoSessionId ? 'grid-cols-2' : 'grid-cols-3'} gap-4">
-		<Button color="red" goto={backTarget}>Назад</Button>
-		<Button color="green" goto={playgroundUrl}>Начать</Button>
-		{#if !gtoSessionId}
-			<Button color="blue" goto={withFromAi(`/tests/${slug}/results`, page.url)}
-				>История</Button
-			>
-		{/if}
-	</section>
-{:else}
-	<main class="main flex flex-col items-center justify-center gap-4">
-		<Spinner></Spinner>
-		<p>Загрузка теста {slug}...</p>
-	</main>
+				<section
+					class="low-content grid {gtoSessionId ? 'grid-cols-2' : 'grid-cols-3'} gap-4"
+				>
+					<Button color="red" goto={backTarget}>Назад</Button>
+					<Button color="green" goto={playgroundUrl}>Начать</Button>
+					{#if !gtoSessionId}
+						<Button color="blue" goto={withFromAi(`/tests/${slug}/results`, page.url)}
+							>История</Button
+						>
+					{/if}
+				</section>
+			{:else}
+				<main class="main flex flex-col items-center justify-center gap-4">
+					<Spinner></Spinner>
+					<p>Загрузка теста {slug}...</p>
+				</main>
 
-	<section class="low-content flex justify-center gap-2 align-middle">
-		<Button color="red" goto={backTarget}>Назад</Button>
-	</section>
-{/if}
+				<section class="low-content flex justify-center gap-2 align-middle">
+					<Button color="red" goto={backTarget}>Назад</Button>
+				</section>
+			{/if}
+		{/snippet}</AsyncView
+	>{/key}

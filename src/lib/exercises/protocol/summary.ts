@@ -1,5 +1,6 @@
 import type { ProtocolType } from './config';
 import type { ProtocolTrial } from './types';
+import { hasOvershoot } from './scoring';
 import { families, pathKey } from './generators';
 export function mean(values: number[]): number | null {
 	return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
@@ -53,9 +54,10 @@ export function summarize(
 				0
 			),
 			targets_solved: solved.length,
-			boards_completed: trials.filter((t) => t.stimulus.locked_cell_ids?.length === 100)
+			boards_completed: trials.filter((t) => t.stimulus.locked_cell_ids?.length === 36)
 				.length,
 			mean_target_time: mean(solved.map((r) => r.response_time_ms!)),
+			accuracy: mean(solved.map((r) => Number(!hasOvershoot(r)))),
 			overshoot_N: rounds.reduce((n, r) => {
 				let sum = 0;
 				for (const e of r.events) {
@@ -86,7 +88,12 @@ export function summarize(
 	Object.assign(s, {
 		accuracy: trials.length ? correct.length / 10 : null,
 		mean_time: mean(
-			correct.flatMap((t) => (t.response_time_ms === null ? [] : [t.response_time_ms]))
+			correct.flatMap((t) =>
+				t.response_time_ms === null ||
+				(type !== 'verbal_classification' && t.response_time_ms < 300)
+					? []
+					: [t.response_time_ms]
+			)
 		),
 		timeout_N: trials.filter((t) => t.is_timeout).length
 	});

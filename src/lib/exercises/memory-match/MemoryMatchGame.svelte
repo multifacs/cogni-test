@@ -46,7 +46,7 @@
 	} = $props();
 
 	// const FLIP_MS = 220; // длительность флипа
-	const MISMATCH_SHOW_MS = 650; // держим неверную пару открытой
+	const MISMATCH_SHOW_MS = 500; // держим неверную пару открытой
 
 	// ---- State ----
 	let currentStageIndex = $state(0);
@@ -219,7 +219,9 @@
 				// промах — не блокируем клики, но закрываем через таймер
 				mistakes++;
 				const [x, y] = openedIdx;
+				const activeStage = currentStageIndex;
 				setTimeout(() => {
+					if (currentStageIndex !== activeStage) return;
 					currentCards = currentCards.map((c, idx) =>
 						idx === x || idx === y ? { ...c, isOpen: false } : c
 					);
@@ -240,7 +242,7 @@
 				flipsCount: s.flipsCount,
 				mistakes: s.mistakes,
 				durationMs: s.durationMs,
-				efficiency: Math.round((s.flipsCount / s.cardsCount) * 1000)
+				efficiency: (100 * s.cardsCount) / s.flipsCount
 			}));
 			sendResults(summaryRows);
 			gameEnd();

@@ -1,136 +1,199 @@
 <script lang="ts">
 	import type { ProtocolTrial } from './types';
-	import { isProtocolType } from './config';
-	import { summarize } from './summary';
-
+	import { hasOvershoot } from './scoring';
 	let {
 		results,
 		exerciseType,
 		meta
-	}: {
-		results: ProtocolTrial[];
-		exerciseType: string;
-		meta?: Record<string, unknown>;
-	} = $props();
-
-	const summary = $derived(isProtocolType(exerciseType) ? summarize(exerciseType, results) : {});
-	const labels: Record<string, string> = {
-		N: 'Предъявлений',
-		accuracy: 'Точность',
-		mean_time: 'Среднее время верных ответов',
-		timeout_N: 'Нет ответа',
-		correct_N: 'Верных ответов',
-		max_level: 'Максимальный предъявленный уровень',
-		max_correct_level: 'Максимальный верно выполненный уровень',
-		mean_response_time: 'Среднее время ответа',
-		total_reproduction_ms: 'Общее время воспроизведения',
-		numbers_completed: 'Использовано клеток',
-		targets_solved: 'Подобрано сумм',
-		boards_completed: 'Пройдено матриц',
-		mean_target_time: 'Среднее время подбора суммы',
-		overshoot_N: 'Превышений суммы',
-		total_found: 'Найдено вхождений',
-		precision: 'Точность выделения',
-		mean_find_time: 'Средний интервал поиска',
-		full_board_N: 'Полностью найдено матриц',
-		real_accuracy: 'Точность настоящих слов',
-		pseudo_accuracy: 'Точность псевдослов',
-		balanced_accuracy: 'Сбалансированная точность',
-		min_correct_delta: 'Минимальное верное различие',
-		min_correct_gap: 'Минимальная верная разность расстояний',
-		reaction_ms: 'Время реакции',
-		valid_result: 'Зачётное нажатие'
-	};
-
-	function label(key: string): string {
-		if (labels[key]) return labels[key];
-		if (/^accuracy_[123]$/.test(key)) return `Точность на уровне ${key.at(-1)}`;
-		if (/^mean_time_[123]$/.test(key)) return `Среднее время на уровне ${key.at(-1)}`;
-		if (/^recall_[123]$/.test(key)) return `Полнота поиска на уровне ${key.at(-1)}`;
-		if (key.startsWith('accuracy_')) {
-			const family: Record<string, string> = {
-				red: 'красный',
-				yellow: 'жёлтый',
-				green: 'зелёный',
-				blue: 'синий',
-				white: 'белый',
-				black: 'чёрный'
-			};
-			return `Точность: ${family[key.slice(9)] ?? key.slice(9)}`;
-		}
-		return key;
-	}
-
-	function format(key: string, value: number | null): string {
-		if (value === null) return '—';
-		if (key.includes('accuracy') || key === 'precision' || key.startsWith('recall_')) {
-			return `${(value * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%`;
-		}
-		if (key === 'valid_result') return value ? 'Да' : 'Нет';
-		const formatted = value.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
-		return key.includes('time') || key.endsWith('_ms') ? `${formatted} мс` : formatted;
-	}
+	}: { results: ProtocolTrial[]; exerciseType: string; meta?: Record<string, unknown> } =
+		$props();
+	const correct = $derived(results.filter((t) => t.is_correct));
+	const times = $derived(
+		correct.flatMap((t) =>
+			t.response_time_ms !== null &&
+			(exerciseType === 'verbal_classification' || t.response_time_ms >= 300)
+				? [t.response_time_ms]
+				: []
+		)
+	);
+	const mean = $derived(
+		times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null
+	);
+	const maximum = $derived(
+		Math.max(1000, ...results.map((t) => t.response_time_ms ?? t.response_deadline_ms))
+	);
+	const solved = $derived(
+		results.flatMap((t) => t.rounds ?? []).filter((r) => r.status === 'solved')
+	);
+	const found = (t: ProtocolTrial) =>
+		t.events.filter((e) => e.is_correct && !e.is_duplicate).length;
+	const format = (x: number | null) =>
+		x === null ? '—' : `${Math.round(x).toLocaleString('ru-RU')} мс`;
 </script>
 
-<div class="w-full space-y-4 p-2 sm:p-4">
-	{#if exerciseType === 'lexical_decision'}<p
-			class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
-		>
-			Используется временный словарь и непроверенные псевдослова. Результат сохраняется для
-			тренировки и не включается в профиль.
+<div class="w-full space-y-4 p-3">
+	{#if meta?.end_reason === 'aborted' || meta?.end_reason === 'technical_error'}<p>
+			Прохождение не завершено. Доступная история сохранена.
 		</p>{/if}
-	{#if meta?.end_reason === 'technical_error'}<p
-			role="status"
-			class="rounded-lg bg-amber-50 p-3 text-amber-900"
-		>
-			Тест завершён из-за технической ошибки. Сохранена доступная история.
+	{#if meta?.score !== undefined}<p>
+			Скор: {meta.score === 'null' ? 'Нет зачётного скора' : String(meta.score)}
+		</p>{/if}
+	{#if exerciseType === 'motor_button'}
+		<p class="text-center text-xl">
+			{results[0]?.is_false_start
+				? 'Фальстарт'
+				: results[0]?.is_timeout
+					? 'Время вышло'
+					: format(results[0]?.response_time_ms ?? null)}
 		</p>
-	{:else if meta?.end_reason === 'aborted' || meta?.completed === 'false'}
-		<p role="status" class="rounded-lg bg-amber-50 p-3 text-amber-900">
-			Тест прерван. Сохранены только предъявленные задания.
-		</p>
-	{/if}
-	{#if exerciseType === 'motor_button' && results[0]?.is_false_start}
-		<p class="text-center text-xl font-semibold">Фальстарт</p>
-	{:else if exerciseType === 'motor_button' && results[0]?.is_timeout}
-		<p class="text-center text-xl font-semibold">Нет ответа</p>
-	{/if}
-	<dl class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
-		{#each Object.entries(summary) as [key, value] (key)}
-			<div class="rounded-xl bg-[#364b6c] p-3 text-center text-white">
-				<dt class="text-xs opacity-80 sm:text-sm">{label(key)}</dt>
-				<dd class="mt-1 text-lg font-semibold sm:text-xl">{format(key, value)}</dd>
-			</div>
+	{:else if exerciseType === 'anti_munsterberg'}
+		{#each results as trial (trial.trial_index)}
+			<details open>
+				<summary
+					>Поле {trial.trial_index}: найдено {found(trial)} из {trial.stimulus
+						.expected_paths?.length ?? 0} · {Math.round(
+						trial.response_elapsed_ms / 1000
+					)} с</summary
+				>
+				<ul>
+					{#each trial.stimulus.expected_paths ?? [] as path, i (`${trial.trial_index}:${i}`)}<li
+							class={trial.events.some(
+								(e) => JSON.stringify(e.selected_path) === JSON.stringify(path)
+							)
+								? 'text-green-700'
+								: 'text-red-700'}
+						>
+							{trial.stimulus.target_word} · вхождение {i + 1}
+						</li>{/each}
+				</ul>
+			</details>
 		{/each}
-	</dl>
-	{#if results.length > 0}
+		<p>
+			Всего: {results.reduce((n, t) => n + found(t), 0)} из {results.reduce(
+				(n, t) => n + (t.stimulus.expected_paths?.length ?? 0),
+				0
+			)}
+		</p>
+	{:else if exerciseType === 'sum_matrix'}
+		<p>
+			Собрано сумм: {solved.length} · Среднее время: {solved.length
+				? format(solved.reduce((n, r) => n + r.response_time_ms!, 0) / solved.length)
+				: '—'} · Точность: {solved.length
+				? Math.round((100 * solved.filter((r) => !hasOvershoot(r)).length) / solved.length)
+				: 0}%
+		</p>
+		{@const max = Math.max(1000, ...solved.map((r) => r.response_time_ms!))}
+		<svg viewBox="0 0 640 210" class="w-full" role="img" aria-label="Время подбора сумм"
+			><text x="4" y="14" font-size="12">{max} мс</text>{#each solved as round, i (i)}<circle
+					cx={35 + (i * 580) / Math.max(1, solved.length - 1)}
+					cy={190 - (170 * round.response_time_ms!) / max}
+					r="5"
+					fill={hasOvershoot(round) ? '#ea580c' : '#15803d'}
+					><title>Цель {round.target_sum} · {format(round.response_time_ms)}</title
+					></circle
+				>{/each}</svg
+		>
+	{:else}
+		{#if exerciseType === 'memory_matrix'}<p>
+				Полностью верных {correct.length} из 10 · Максимальный пройденный уровень {Math.max(
+					0,
+					...correct.map((t) => t.difficulty_level)
+				)} · Общее время воспроизведения {format(
+					results.reduce((n, t) => n + t.response_elapsed_ms, 0)
+				)}
+			</p>
+		{:else}<p>
+				Верных {correct.length} из {results.length} · Точность {results.length
+					? Math.round((100 * correct.length) / results.length)
+					: 0}% · Среднее время верных ответов {format(mean)}
+			</p>{/if}
+		{#if exerciseType !== 'verbal_classification'}
+			<svg
+				viewBox="0 0 640 210"
+				class="w-full"
+				role="img"
+				aria-label="Время ответов в миллисекундах"
+				><text x="4" y="14" font-size="12">{maximum} мс</text><text
+					x="4"
+					y="198"
+					font-size="12">0</text
+				><polyline
+					fill="none"
+					stroke="#94a3b8"
+					points={results
+						.map(
+							(t, i) =>
+								`${35 + (i * 580) / Math.max(1, results.length - 1)},${190 - (170 * (t.response_time_ms ?? t.response_deadline_ms)) / maximum}`
+						)
+						.join(' ')}
+				/>
+				{#each results as trial, i (trial.trial_index)}<circle
+						cx={35 + (i * 580) / Math.max(1, results.length - 1)}
+						cy={190 -
+							(170 * (trial.response_time_ms ?? trial.response_deadline_ms)) /
+								maximum}
+						r="5"
+						fill={trial.is_correct ? '#15803d' : '#dc2626'}
+						><title
+							>{trial.stimulus.displayed_token ?? `Уровень ${trial.difficulty_level}`} ·
+							{format(trial.response_time_ms ?? trial.response_deadline_ms)}</title
+						></circle
+					>{/each}</svg
+			>
+			{#if exerciseType.startsWith('color_')}<ul class="flex flex-wrap gap-3">
+					{#each results as trial (trial.trial_index)}<li
+							class="flex items-center gap-1 text-xs"
+						>
+							{trial.trial_index}{#if trial.stimulus.reference_srgb}<span
+									class="h-5 w-5 border"
+									style:background-color={`rgb(${trial.stimulus.reference_srgb.join(' ')})`}
+									title="Эталон"
+								></span>{/if}<span
+								class="h-5 w-5 border"
+								style:background-color={`rgb(${trial.stimulus.option_a_srgb?.join(' ')})`}
+								title="Вариант A"
+							></span><span
+								class="h-5 w-5 border"
+								style:background-color={`rgb(${trial.stimulus.option_b_srgb?.join(' ')})`}
+								title="Вариант B"
+							></span>
+						</li>{/each}
+				</ul>{/if}
+		{/if}
 		<div class="overflow-x-auto">
 			<table class="w-full text-left text-sm">
 				<thead
 					><tr
-						><th class="p-2">№</th><th class="p-2">Уровень</th><th class="p-2"
-							>Результат</th
-						><th class="p-2">Время</th></tr
+						><th>№</th>{#if exerciseType === 'verbal_classification'}<th>Тройка</th><th
+								>Ответ</th
+							><th>Эталон</th><th>Принятый синоним</th>{/if}<th>Результат</th><th
+							>Время</th
+						></tr
 					></thead
-				>
-				<tbody>
-					{#each results as trial (trial.trial_index)}
-						<tr class="border-t border-gray-200">
-							<td class="p-2">{trial.trial_index}</td>
-							<td class="p-2"
-								>{trial.stimulus.level ?? trial.difficulty_level ?? '—'}</td
-							>
-							<td class="p-2"
-								>{trial.is_timeout
-									? 'Нет ответа'
-									: trial.is_correct
-										? 'Верно'
-										: 'Не выполнено'}</td
-							>
-							<td class="p-2">{format('response_time_ms', trial.response_time_ms)}</td
-							>
-						</tr>
-					{/each}
+				><tbody>
+					{#each results as trial (trial.trial_index)}<tr class="border-t"
+							><td>{trial.trial_index}</td
+							>{#if exerciseType === 'verbal_classification'}<td
+									>{trial.stimulus.displayed_words?.join(' · ')}</td
+								><td>{String(trial.response ?? '')}</td><td
+									>{String(
+										trial.stimulus.reference_answer ??
+											trial.stimulus.accepted_answers_snapshot?.[0] ??
+											''
+									)}</td
+								><td
+									>{trial.is_correct
+										? String(trial.stimulus.normalized_answer ?? trial.response)
+										: '—'}</td
+								>{/if}<td>{trial.is_correct ? 'Верно' : 'Ошибка'}</td><td
+								class={exerciseType === 'verbal_classification' &&
+								trial.response_time_ms !== null &&
+								trial.response_time_ms < 2000
+									? 'text-red-700'
+									: ''}
+								>{format(trial.response_time_ms ?? trial.response_deadline_ms)}</td
+							></tr
+						>{/each}
 				</tbody>
 			</table>
 		</div>

@@ -7,7 +7,7 @@ export const TIME_MEMORIZE_MS = 3000;
 /** Длительность фазы паузы после скрытия точки, мс; ввод игнорируется. */
 export const TIME_WAIT_MS = 3000;
 /** Длительность фазы ответа, мс; нетап тарифицируется как полный таймаут. */
-export const TIME_RESPOND_MS = 3000;
+export const TIME_RESPOND_MS = 5000;
 /** Точек (раундов) на один этап. */
 export const DOTS_PER_STAGE = 3;
 /** Радиус допуска: доля меньшей стороны поля. */

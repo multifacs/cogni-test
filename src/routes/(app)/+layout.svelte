@@ -15,7 +15,6 @@
 	import Header from '$lib/components/ui/Header.svelte';
 	import type { DevAction } from '$lib/types/header-action';
 
-	let subscribed = $state(false);
 	let showModal = $state(false);
 	let showSpinner = $state(false);
 
@@ -64,14 +63,15 @@
 		}
 	});
 
-	onMount(async () => {
+	onMount(() => {
 		userStore.set(data.user);
 		console.log(data.profileSurvey);
 		profileSurveyStore.set(data.profileSurvey);
 		console.log('Profile survey set in store:', { ...$profileSurveyStore });
 
-		subscribed = await isSubscribed();
-		showModal = !subscribed;
+		void isSubscribed().then((value) => {
+			showModal = !value;
+		});
 
 		fetch('/api/ping', { method: 'POST' }).catch(() => {});
 
@@ -98,7 +98,6 @@
 			showSpinner = true;
 			await pushService.subscribe();
 			showSpinner = false;
-			subscribed = true;
 			showModal = false;
 			console.log('Subscribed successfully');
 		} catch (error) {

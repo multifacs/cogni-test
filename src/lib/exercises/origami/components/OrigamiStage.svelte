@@ -4,40 +4,19 @@
 	let {
 		steps,
 		onfinished,
+		onreplay,
 		stepMs = 1200
 	}: {
 		steps: OrigamiStep[];
 		onfinished?: () => void;
+		onreplay?: () => void;
 		stepMs?: number;
 	} = $props();
 
 	let stepIndex = $state(0);
 	let isFinished = $state(false);
 
-	/** Предыдущая ссылка на массив steps: смена задания = новый массив. */
-	let prevSteps: OrigamiStep[] | undefined;
-
 	const currentStep = $derived(steps[stepIndex]);
-
-	$effect(() => {
-		// Новый массив steps (следующее задание) — воспроизведение с нуля.
-		if (steps !== prevSteps) {
-			prevSteps = steps;
-			stepIndex = 0;
-			isFinished = false;
-		}
-		if (isFinished || steps.length === 0) return;
-		const timer = setInterval(() => {
-			if (stepIndex < steps.length - 1) {
-				stepIndex += 1;
-				return;
-			}
-			clearInterval(timer);
-			isFinished = true;
-			onfinished?.();
-		}, stepMs);
-		return () => clearInterval(timer);
-	});
 
 	function skip() {
 		if (isFinished) return;
@@ -47,6 +26,7 @@
 	}
 
 	function replay() {
+		onreplay?.();
 		stepIndex = 0;
 		isFinished = steps.length <= 1;
 		if (isFinished) onfinished?.();
@@ -66,7 +46,23 @@
 	}
 </script>
 
-<div class="flex w-full flex-col items-center gap-2">
+<div
+	class="flex w-full flex-col items-center gap-2"
+	{@attach () => {
+		const activeSteps = steps;
+		stepIndex = 0;
+		isFinished = false;
+		const timer = setInterval(() => {
+			if (isFinished || !activeSteps.length) return;
+			if (stepIndex < activeSteps.length - 1) stepIndex++;
+			else {
+				isFinished = true;
+				onfinished?.();
+			}
+		}, stepMs);
+		return () => clearInterval(timer);
+	}}
+>
 	<svg
 		viewBox="-50 -50 200 200"
 		class="h-64 w-64 sm:h-80 sm:w-80"

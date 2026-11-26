@@ -1,3 +1,5 @@
+import { instructions } from '$lib/cognitive/instructions';
+import catalog from '$lib/cognitive/catalog.json';
 import type { SkillMetric } from '$lib/types';
 export const protocolTypes = [
 	'verbal_classification',
@@ -35,7 +37,7 @@ export const definitions: Record<ProtocolType, Definition> = {
 		instructions:
 			'Найдите все вхождения указанного слова. Выберите первую и последнюю клетку прямого пути. На каждой из 6 матриц — минута; поиск можно закончить досрочно.',
 		skills: ['attention', 'verbal_function'],
-		count: 6,
+		count: 3,
 		deadline: 60000
 	},
 	lexical_decision: {
@@ -94,11 +96,11 @@ export const definitions: Record<ProtocolType, Definition> = {
 	}
 };
 export const protocolConfig = {
-	protocol_version: '1',
+	protocol_version: '2',
 	generator_version: '1',
 	show_ms: 2000,
-	success_ms: 300,
-	error_ms: 1000,
+	success_ms: 500,
+	error_ms: 500,
 	memory_response_ms: 30000,
 	wait_min_ms: 2000,
 	wait_max_ms: 5000,
@@ -106,3 +108,11 @@ export const protocolConfig = {
 	hue_steps: [40, 35, 30, 25, 20, 16, 12, 9, 6, 3],
 	epsilon: 1e-6
 } as const;
+
+for (const type of protocolTypes) {
+	const task = catalog.tasks.find((t) => t.id === type);
+	if (task) {
+		definitions[type].instructions = instructions[type] ?? task.protocol;
+		definitions[type].skills = [task.primarySkill as SkillMetric];
+	}
+}

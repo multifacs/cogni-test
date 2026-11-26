@@ -5,12 +5,12 @@ type Color = {
 };
 
 export const colors: Record<string, Color> = {
-	'black': {
+	black: {
 		l: 6,
 		a: 0,
 		b: 0
 	},
-	'white': {
+	white: {
 		l: 94,
 		a: 0,
 		b: 0
@@ -118,7 +118,7 @@ export class LabColor {
 		this.a += 1;
 	}
 	public decA() {
-		if (this.a + 1 < -125) {
+		if (this.a - 1 < -125) {
 			this.a = -125;
 			return;
 		}
@@ -137,6 +137,10 @@ export class LabColor {
 			return;
 		}
 		this.b -= 1;
+	}
+
+	public channelValue(channel: 'a' | 'b'): number {
+		return channel === 'a' ? this.a : this.b;
 	}
 
 	public getColorName() {

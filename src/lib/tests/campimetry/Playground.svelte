@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import { onMount } from 'svelte';
 	import { CampimetryGame } from './logic/campimetry-game';
 	import { LabColor } from './logic/lab-color.svelte';
@@ -35,6 +36,35 @@
 	let delta = $state(0);
 	let taskColors: string[] = $state([]);
 	let currentColorIndex = $state(0);
+	let trialDeadline = $state(0);
+	let now = $state(0);
+	let retryMessage = $state('');
+	let phaseStartColor: LabColor | null = null;
+	let phaseStartDelta = 0;
+	onMount(() => {
+		const timer = setInterval(() => {
+			now = performance.now();
+			if (isGameRunning && !retryMessage && trialDeadline && now >= trialDeadline)
+				retryMessage =
+					'Вы не успели ответить. Укажите, при каких настройках вы действительно различаете силуэт или перестаёте его видеть';
+		}, 25);
+		return () => clearInterval(timer);
+	});
+	function retry() {
+		game.retryTask(currentStage === 1);
+		const task = game.getCurrentTask();
+		if (!task) return;
+		currentSilhouette = task.silhouette;
+		silhouettes = getSilhouetteChoices(2, currentSilhouette);
+		currentSilhouetteColor =
+			currentStage === 1
+				? new LabColor(currentBackgroundColor)
+				: new LabColor(phaseStartColor!);
+		delta = currentStage === 1 ? 0 : phaseStartDelta;
+		retryMessage = '';
+		now = performance.now();
+		trialDeadline = now + 30000;
+	}
 
 	onMount(async () => {
 		console.log(Object.keys(data.silhouettes));
@@ -102,13 +132,23 @@
 			currentTask.channel,
 			currentTask.op
 		);
+		now = performance.now();
+		trialDeadline = now + 30000;
+		retryMessage = '';
+		phaseStartColor = new LabColor(currentSilhouetteColor);
+		phaseStartDelta = delta;
 	}
 
 	function handleAnswer() {
-		if (!isGameRunning) return;
+		if (!isGameRunning || retryMessage) return;
+		if (performance.now() >= trialDeadline) {
+			retryMessage =
+				'Вы не успели ответить. Укажите, при каких настройках вы действительно различаете силуэт или перестаёте его видеть';
+			return;
+		}
 		console.log('ui stage:', currentStage);
 
-		game.handleAnswer(delta);
+		game.handleAnswer(currentSilhouetteColor.getDelta(currentBackgroundColor));
 		if (currentStage == 1) {
 			addRandomToDelta();
 		}
@@ -141,7 +181,8 @@
 	}
 
 	function changeColor() {
-		if (delta > 0) {
+		if (retryMessage || performance.now() >= trialDeadline) return;
+		{
 			if (currentChannel == 'a')
 				if (currentOp == '+') {
 					currentSilhouetteColor.incA();
@@ -162,6 +203,13 @@
 </script>
 
 {#if isGameRunning}
+	<ProgressBar
+		min={0}
+		max={30000}
+		progress={retryMessage ? 0 : Math.max(0, trialDeadline - now)}
+	/>
+	{#if retryMessage}<p role="status" class="rounded-xl bg-amber-50 p-3">{retryMessage}</p>
+		<Button color="blue" onclick={retry}>Повторить пробу</Button>{/if}
 	<!-- Progress dots: один кружок на задачу, цвет = цвет задачи -->
 	<div class="mx-auto mb-2 flex w-4/5 max-w-96 flex-wrap items-center justify-center gap-1">
 		{#each taskColors as color, i (i)}
@@ -212,6 +260,9 @@
 				onclick={() => {
 					if (s == currentSilhouette) {
 						handleAnswer();
+					} else {
+						retryMessage =
+							'Силуэт распознан неверно. Добавляйте оттенок и выбирайте силуэт, когда будете уверены в его очертаниях';
 					}
 				}}
 			></button>

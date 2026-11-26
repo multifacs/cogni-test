@@ -119,9 +119,9 @@
 			{/if}
 		</div>
 	{:else if multi}
-		<MultiSelect {question} bind:value />
+		<MultiSelect question={multi} bind:value />
 	{:else if matrix}
-		<MatrixScale {question} bind:value />
+		<MatrixScale question={matrix} bind:value />
 	{:else if open}
 		<textarea
 			class="open-input"

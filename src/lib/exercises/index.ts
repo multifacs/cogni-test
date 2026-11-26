@@ -1,3 +1,9 @@
+import catalog from '$lib/cognitive/catalog.json';
+import { isNativeType } from '$lib/cognitive/native';
+import { isSearchType } from '$lib/cognitive/search';
+import { isChoiceType } from '$lib/cognitive/choice';
+import { isAdaptiveType } from '$lib/cognitive/adaptive';
+import { isStreamType } from '$lib/cognitive/stream';
 import { definitions, protocolTypes } from './protocol/config';
 import type { TestType } from '$lib/tests/types';
 import type { SkillMetric } from '$lib/types';
@@ -6,6 +12,7 @@ import type { ExerciseType } from './types';
 
 export type ExerciseData = {
 	name: string;
+	primarySkill?: SkillMetric;
 	title: string;
 	path: string;
 	label?: string;
@@ -312,3 +319,37 @@ export const EXERCISE_SLUG_TO_TEST_TYPE: Record<string, ExerciseType | TestType>
 	simon: 'simonTask',
 	'syllable-formation': 'syllableFormation'
 };
+
+for (const item of exercises) {
+	if (isStreamType(item.name))
+		exerciseRegistry[item.name].playground = () =>
+			import('$lib/cognitive/StreamPlayground.svelte');
+}
+
+for (const item of exercises) {
+	if (isAdaptiveType(item.name))
+		exerciseRegistry[item.name].playground = () =>
+			import('$lib/cognitive/AdaptivePlayground.svelte');
+}
+
+for (const item of exercises) {
+	if (isSearchType(item.name))
+		exerciseRegistry[item.name].playground = () =>
+			import('$lib/cognitive/SearchPlayground.svelte');
+	if (isChoiceType(item.name))
+		exerciseRegistry[item.name].playground = () =>
+			import('$lib/cognitive/ChoicePlayground.svelte');
+}
+
+for (const item of exercises) {
+	if (isNativeType(item.name) || item.name === 'campimetry')
+		exerciseRegistry[item.name].playground = () =>
+			import('$lib/cognitive/NativePlayground.svelte');
+}
+
+for (const item of exercises) {
+	const task = catalog.tasks.find((t) => t.id === item.name && t.section === 'exercises');
+	if (task) {
+		item.primarySkill = task.primarySkill as SkillMetric;
+	}
+}

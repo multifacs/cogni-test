@@ -1,4 +1,11 @@
 <script lang="ts">
+	import {
+		calendarNumber,
+		butterflyCount,
+		cousinJacketColor,
+		breakfastHadSpoon,
+		fatherSceneHadClouds
+	} from './answers';
 	import Button from '$lib/components/ui/Button.svelte';
 	import type { PicturesTrialRow } from './types';
 
@@ -22,12 +29,6 @@
 		gameEnd: () => void;
 		sendResults: (results: PicturesTrialRow[]) => void;
 	} = $props();
-
-	const calendarNumber = 4;
-	const butterflyCount = 3;
-	const cousinJacketColor = 'brown';
-	const breakfastHadSpoon = false;
-	const fatherSceneHadClouds = true;
 
 	const binaryOptions: Option[] = [
 		{ value: 'yes', label: 'Да' },
@@ -218,27 +219,27 @@
 		<div class="progress-copy text-[0.9rem]">
 			<span>Вопрос {currentIndex + 1} из {questions.length}</span>
 		</div>
-		<div class="progress-track h-1.5 bg-white rounded-full overflow-hidden" aria-hidden="true">
+		<div class="progress-track h-1.5 overflow-hidden rounded-full bg-white" aria-hidden="true">
 			<div
-				class="progress-value h-full bg-[#6fcf97] rounded-full transition-[width] duration-300"
+				class="progress-value h-full rounded-full bg-[#6fcf97] transition-[width] duration-300"
 				style={`width: ${((currentIndex + 1) / questions.length) * 100}%`}
 			></div>
 		</div>
 	</div>
 
-	<div class="question-grid grid grid-cols-1 gap-6 items-start sm:grid-cols-2">
+	<div class="question-grid grid grid-cols-1 items-start gap-6 sm:grid-cols-2">
 		<div
-			class="visual-panel rounded-2xl min-h-[200px] max-h-[300px] flex items-center justify-center overflow-hidden relative"
+			class="visual-panel relative flex max-h-[300px] min-h-[200px] items-center justify-center overflow-hidden rounded-2xl"
 		>
 			{#if currentQuestion().image}
 				<img
-					class="w-full h-auto max-h-[300px] object-cover block rounded-2xl"
+					class="block h-auto max-h-[300px] w-full rounded-2xl object-cover"
 					src={currentQuestion().image}
 					alt={currentQuestion().imageAlt ?? ''}
 				/>
 			{:else}
-				<div class="memory-callout p-6 rounded-2xl text-center w-full">
-					<p class="text-base mb-2">Сосредоточьтесь на том, что вы уже видели раньше.</p>
+				<div class="memory-callout w-full rounded-2xl p-6 text-center">
+					<p class="mb-2 text-base">Сосредоточьтесь на том, что вы уже видели раньше.</p>
 					<span class="text-[0.85rem]"
 						>Здесь важно воспроизведение деталей по памяти.</span
 					>
@@ -246,14 +247,14 @@
 			{/if}
 		</div>
 
-		<div class="content-panel flex flex-col gap-3 relative z-[1]">
-			<p class="question-index text-[0.8rem] uppercase tracking-[0.1em] m-0">
+		<div class="content-panel relative z-[1] flex flex-col gap-3">
+			<p class="question-index m-0 text-[0.8rem] tracking-[0.1em] uppercase">
 				Шаг {currentQuestion().id}
 			</p>
-			<h2 class="text-center text-xl font-semibold m-0 leading-[1.4]">
+			<h2 class="m-0 text-center text-xl leading-[1.4] font-semibold">
 				{currentQuestion().prompt}
 			</h2>
-			<p class="question-helper text-[0.9rem] m-0">{currentQuestion().helper}</p>
+			<p class="question-helper m-0 text-[0.9rem]">{currentQuestion().helper}</p>
 
 			{#if currentQuestion().kind === 'observe'}
 				<Button color="green" onclick={advanceObservation}>

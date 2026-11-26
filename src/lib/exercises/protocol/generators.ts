@@ -51,6 +51,7 @@ export function classification(
 		level,
 		stimulus: {
 			feature_id: f.id,
+			reference_answer: f.label,
 			displayed_words: words,
 			accepted_answers_snapshot: [...new Set(aliases.map(normalize))],
 			dictionary_version: dictionary.version
@@ -96,14 +97,15 @@ export function antiBoard(level: number, rng: () => number): Stimulus {
 		['береза', 'машина', 'ракета', 'солнце', 'дорога', 'шалаш', 'молоко', 'картина'],
 		rng
 	)[0];
-	const n = level === 3 ? 2 * word.length + 2 : word.length + level + 3;
+	const n = 14;
 	for (let attempt = 0; attempt < 100; attempt++) {
 		const grid: (string | null)[][] = Array.from({ length: n }, () => Array(n).fill(null));
 		const forced: { direction: number[]; path: number[] }[] = [];
 		const dirs = level === 3 ? shuffle(directions, rng).slice(0, integer(rng, 3, 5)) : [[0, 1]];
+		if (level === 3 && !dirs.some((d) => d[0] !== 0 && d[1] !== 0)) continue;
 		let failed = false;
 		for (const dir of dirs) {
-			const copies = level === 3 ? integer(rng, 1, 2) : 1;
+			const copies = 1;
 			for (let copy = 0; copy < copies; copy++) {
 				let placed = false;
 				for (let tries = 0; tries < 500; tries++) {
@@ -146,7 +148,9 @@ export function antiBoard(level: number, rng: () => number): Stimulus {
 		const snapshot = grid.map((row) =>
 			row.map((c) => c ?? alphabet[integer(rng, 0, alphabet.length - 1)]).join('')
 		);
-		if (level === 1 && scan(snapshot, word, directions).length !== 1) continue;
+		if (level < 3 && scan(snapshot, word, directions).length !== 1) continue;
+		const occurrenceCount = scan(snapshot, word, directions).length;
+		if (level === 3 && (occurrenceCount < 3 || occurrenceCount > 6)) continue;
 		const allowed = level === 3 ? directions : [[0, 1]];
 		return {
 			target_word: word,

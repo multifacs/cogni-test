@@ -7,6 +7,8 @@ export type WordMorphingResult = {
 };
 
 export type WordMorphingSession = {
+	createdAtMs?: number;
+	selectedDelaySeconds?: number;
 	timerEndsAt: number; // Unix timestamp in milliseconds
 	expectedCombos: string[];
 	category: 'words' | 'shapes';
@@ -31,4 +33,8 @@ export type WordMorphingSummaryRow = {
 	isCorrect: boolean;
 	originalCombo: string;
 	durationSeconds: number;
+	createdAtMs?: number;
+	recallOpenedAt?: number;
+	recallDurationMs?: number;
+	timedOut?: boolean;
 };

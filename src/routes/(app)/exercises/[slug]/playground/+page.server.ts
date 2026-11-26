@@ -1,10 +1,11 @@
-import { error } from '@sveltejs/kit';
+import { redirect, error } from '@sveltejs/kit';
 import { exerciseRegistry } from '$lib/exercises';
 import { getSessionList } from '$lib/server/db/controllers/result';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, cookies }) => {
 	const slug = params.slug;
+	if (slug === 'emoji') redirect(307, '/exercises/nback-stream/about');
 	const exercise = exerciseRegistry[slug];
 
 	if (!exercise?.playground) {

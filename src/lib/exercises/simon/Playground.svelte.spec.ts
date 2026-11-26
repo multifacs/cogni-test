@@ -86,14 +86,20 @@ async function waitFor(what: string, predicate: () => boolean, timeoutMs = 10_00
  * самим компонентом — тест их не досчитывает.
  */
 async function playUntilFinished() {
+	let blockStartedAt = performance.now();
 	for (let guard = 0; guard < 600; guard++) {
 		const phase = panel()?.dataset.phase;
 		if (phase === 'finished') return;
 		if (phase === 'block-intro') {
 			await userEvent.click(continueButton()!);
+			blockStartedAt = performance.now();
 			continue;
 		}
 		if (phase === 'stimulus') {
+			if (performance.now() - blockStartedAt > BLOCK_MS - 800) {
+				await sleep(50);
+				continue;
+			}
 			const color = circle()!.dataset.color as SimonColor;
 			await userEvent.click(button(color)!);
 			// Ответ обработан, если компонент ушёл в фидбек (или сразу закрыл часть).

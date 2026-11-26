@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DailyTraining from '$lib/components/ui/DailyTraining.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import { getContext, onMount } from 'svelte';
@@ -140,6 +141,7 @@
 </script>
 
 <main class="main flex flex-col items-center justify-center-safe">
+	<DailyTraining />
 	{#if !undiagnosed}
 		<div class="flex flex-col items-center gap-4 sm:gap-6">
 			<div class="main-content gap-4 sm:gap-6">

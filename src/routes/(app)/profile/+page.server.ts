@@ -1,3 +1,4 @@
+import { getCognitiveProfile } from '$lib/server/db/controllers/cognitive';
 import { getFeaturesFromDB } from '$lib/server/age/getFeaturesFromDB';
 import { runAgeModel } from '$lib/server/age/runAgeModel';
 import type { PageServerLoad } from './$types';
@@ -19,5 +20,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		}
 	}
 
-	return { predictedAge };
+	return {
+		predictedAge,
+		cognitiveSkills: userId ? (await getCognitiveProfile(userId)).skills : []
+	};
 };

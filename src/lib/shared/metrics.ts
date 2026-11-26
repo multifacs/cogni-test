@@ -1,3 +1,4 @@
+import { getCognitiveProfile } from '$lib/server/db/controllers/cognitive';
 import { isProtocolType } from '$lib/exercises/protocol/config';
 import type { SkillMetric } from '$lib/types';
 import { tests } from '$lib/tests';
@@ -139,6 +140,12 @@ async function gatherSessionScores(
 				const metrics = pick(test);
 				if (!metrics) continue;
 
+				if (
+					session.meta &&
+					typeof session.meta === 'object' &&
+					('catalog_version' in session.meta || 'protocol_version' in session.meta)
+				)
+					continue;
 				if (!validateSession(session.attempts)) continue;
 				for (const metric of metrics) {
 					if (!allowSet.has(metric)) continue;
@@ -159,6 +166,12 @@ async function gatherSessionScores(
 				const metrics = pick(ex);
 				if (!metrics) continue;
 
+				if (
+					session.meta &&
+					typeof session.meta === 'object' &&
+					('catalog_version' in session.meta || 'protocol_version' in session.meta)
+				)
+					continue;
 				if (!validateSession(session.attempts)) continue;
 				for (const metric of metrics) {
 					if (!allowSet.has(metric)) continue;
@@ -181,6 +194,9 @@ export async function getMetricScores(userId: string): Promise<MetricScores> {
 		const arr = scores[metric];
 		result[metric] = arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
 	}
+	const profile = await getCognitiveProfile(userId);
+	for (const state of profile.skills)
+		if (state.score !== null) result[state.skill as keyof typeof result] = state.score;
 	return result;
 }
 
@@ -218,6 +234,9 @@ export async function getUserMetricScores(
 		const arr = scores[metric];
 		result[metric] = arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
 	}
+	const profile = await getCognitiveProfile(userId);
+	for (const state of profile.skills)
+		if (state.score !== null) result[state.skill as keyof typeof result] = state.score;
 	return result;
 }
 

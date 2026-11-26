@@ -28,6 +28,8 @@
 		pairIndex: number; // 1..5
 		association: string | null;
 		associationMs: number;
+		associationTimedOut?: boolean;
+		associationFinishedAt?: number;
 	};
 
 	let phase = $state<Phase>('intro');
@@ -101,14 +103,15 @@
 		memorizeRecords[memorizeIndex] = {
 			...record,
 			association: input.trim(),
-			associationMs: elapsedMs()
+			associationMs: elapsedMs(),
+			associationFinishedAt: Date.now()
 		};
 		memorizeIndex += 1;
 		if (memorizeIndex < memorizeRecords.length) {
 			startStep();
 		} else {
 			// В recall идут только пары с придуманной ассоциацией (в перемешанном порядке).
-			const queue = memorizeRecords.filter((r) => r.association !== null);
+			const queue = [...memorizeRecords];
 			shuffle(queue);
 			recallQueue = queue;
 			recallIndex = 0;
@@ -124,31 +127,20 @@
 	/** Таймаут этапа придумывания: ассоциации нет, шаг сразу в результат. */
 	function timeoutMemorize() {
 		const record = memorizeRecords[memorizeIndex];
-		rows = [
-			...rows,
-			{
-				pairIndex: record.pairIndex,
-				phrase: pairToPhrase(record.pair),
-				association: null,
-				isCorrect: false,
-				reactionTimeMs: 0,
-				timedOut: true,
-				associationMs: timeLimitMs
-			}
-		];
-		memorizeIndex += 1;
-		if (memorizeIndex < memorizeRecords.length) {
-			startStep();
-		} else {
-			// В recall идут только пары с придуманной ассоциацией (в перемешанном порядке).
-			const queue = memorizeRecords.filter((r) => r.association !== null);
+		memorizeRecords[memorizeIndex] = {
+			...record,
+			association: input,
+			associationMs: timeLimitMs,
+			associationTimedOut: true,
+			associationFinishedAt: Date.now()
+		};
+		memorizeIndex++;
+		if (memorizeIndex < memorizeRecords.length) startStep();
+		else {
+			const queue = [...memorizeRecords];
 			shuffle(queue);
 			recallQueue = queue;
 			recallIndex = 0;
-			if (recallQueue.length === 0) {
-				finish();
-				return;
-			}
 			phase = 'recall';
 			startStep();
 		}
@@ -167,6 +159,9 @@
 				reactionTimeMs: elapsedMs(),
 				timedOut: false,
 				associationMs: record.associationMs,
+				associationTimedOut: record.associationTimedOut ?? false,
+				recallOrder: recallIndex + 1,
+				delayMs: stepStartedAt - (record.associationFinishedAt ?? stepStartedAt),
 				recalledPhrase: input.trim()
 			}
 		];
@@ -187,10 +182,14 @@
 				pairIndex: record.pairIndex,
 				phrase: pairToPhrase(record.pair),
 				association: record.association,
-				isCorrect: false,
+				isCorrect: isRecallCorrect(input, pairToPhrase(record.pair)),
 				reactionTimeMs: timeLimitMs,
 				timedOut: true,
-				associationMs: record.associationMs
+				associationMs: record.associationMs,
+				recalledPhrase: input,
+				associationTimedOut: record.associationTimedOut ?? false,
+				recallOrder: recallIndex + 1,
+				delayMs: stepStartedAt - (record.associationFinishedAt ?? stepStartedAt)
 			}
 		];
 		recallIndex += 1;

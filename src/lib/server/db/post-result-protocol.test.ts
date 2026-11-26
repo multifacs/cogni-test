@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { user, session, protocolTrial } from './schema';
+import { user, session, protocolTrialNew } from './schema';
 import { ProtocolEngine } from '$lib/exercises/protocol/engine';
 vi.mock('$lib/server/db', async () => {
 	const { drizzle } = await import('drizzle-orm/libsql');
@@ -30,7 +30,7 @@ function sample() {
 	e.start(0);
 	e.tick(e.waitUntil);
 	e.greenOnset(e.waitUntil + 10);
-	e.answer('', e.waitUntil + 100);
+	e.answer('', e.waitUntil + 310);
 	return e.payload();
 }
 describe('protocol storage', () => {
@@ -39,13 +39,16 @@ describe('protocol storage', () => {
 			p = sample();
 		const id = await postResult(p, 'motor_button', u.id, 'protocol-db-id');
 		await postResult(p, 'motor_button', u.id, id);
-		const rows = await db.select().from(protocolTrial).where(eq(protocolTrial.sessionId, id));
+		const rows = await db
+			.select()
+			.from(protocolTrialNew)
+			.where(eq(protocolTrialNew.sessionId, id));
 		expect(rows).toHaveLength(1);
 		const results = await getResults('motor_button', u.id);
 		expect(results[0].attempts).toEqual(p.results);
 		expect(results[0].meta).toMatchObject({
 			eligible_for_profile: 'true',
-			protocol_version: '1'
+			protocol_version: '2'
 		});
 	});
 	it('rejects forged summaries before creating a session', async () => {

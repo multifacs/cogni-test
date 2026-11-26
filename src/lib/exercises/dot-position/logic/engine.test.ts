@@ -32,11 +32,11 @@ function mulberry32(seed: number): () => number {
 }
 
 describe('constants', () => {
-	it('each phase lasts 3000 ms: intro, memorize, wait, respond', () => {
+	it('uses 3-second memorization/countdown and a 5-second response window', () => {
 		expect(TIME_INTRO_MS).toBe(3000);
 		expect(TIME_MEMORIZE_MS).toBe(3000);
 		expect(TIME_WAIT_MS).toBe(3000);
-		expect(TIME_RESPOND_MS).toBe(3000);
+		expect(TIME_RESPOND_MS).toBe(5000);
 	});
 
 	it('edge margin covers hit window so the tolerance circle is never clipped', () => {

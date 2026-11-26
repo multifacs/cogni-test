@@ -13,7 +13,7 @@ import { createRoundState, isHit, TIME_RESPOND_MS } from './logic/engine';
 const INTRO_MS = 150;
 const MEMORIZE_MS = 300;
 const WAIT_MS = 200;
-const RESPOND_MS = 400;
+const RESPOND_MS = 1200;
 
 /** Детерминированный ГПСЧ: randomPosition всегда даёт центр поля (0.5, 0.5). */
 const rng = () => 0.5;
@@ -57,11 +57,11 @@ function fillWidth(): number {
  *  и ассертит рост. Поллинг каждые 25 мс: timeLeft обновляется интервалом
  *  100 мс, и два одиночных сэмпла с фиксированным зазором могут попасть
  *  в один слот. */
-async function waitForFillGrowth(phase: string, timeoutMs = 500) {
+async function waitForFillDecrease(phase: string, timeoutMs = 500) {
 	await waitFor('progress bar rendered', () => !Number.isNaN(fillWidth()));
 	const firstSample = fillWidth();
-	await waitFor(`${phase} fill growth`, () => fillWidth() > firstSample, timeoutMs);
-	expect(fillWidth()).toBeGreaterThan(firstSample);
+	await waitFor(`${phase} fill growth`, () => fillWidth() < firstSample, timeoutMs);
+	expect(fillWidth()).toBeLessThan(firstSample);
 }
 
 /** Пройденные кружки: раунды до текущего включительно уже завершены. */
@@ -134,7 +134,7 @@ describe('Dot position playground — click-through', () => {
 		expect(phrase()?.textContent).toBe('Запоминай');
 
 		// Тап при видимой точке (фаза memorize) игнорируется
-		await userEvent.click(panel()!);
+		panel()!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
 		await waitForWait();
 		// Анти-чит действует и в wait: точка скрыта, но курсор всё ещё спрятан
 		expect(getComputedStyle(panel()!).cursor).toBe('none');
@@ -256,7 +256,8 @@ describe('Dot position playground — click-through', () => {
 		expect(panel()?.querySelector('.bg-\\[\\#F26D6D\\]')).toBeNull();
 
 		// Тап в intro — тихий игнор: раунд не стартовал преждевременно
-		await userEvent.click(panel()!);
+		expect(getComputedStyle(panel()!).visibility).toBe('hidden');
+		panel()!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
 		await sleep(50);
 		expect(panel()?.dataset.phase).toBe('intro');
 		expect(pastCount()).toBe(0);
@@ -369,7 +370,7 @@ describe('Dot position playground — click-through', () => {
 		unmount();
 	}, 15000);
 
-	it('progress bar fills left-to-right during a phase', async () => {
+	it('progress bar decreases during each timed phase', async () => {
 		const props = makeProps();
 		const { unmount } = await render(Playground, {
 			gameEnd: props.gameEnd,
@@ -384,11 +385,11 @@ describe('Dot position playground — click-through', () => {
 		// Бар инвертирован: показывает пройденное время (elapsed), а не остаток —
 		// ширина заливки растёт в течение фазы, а не уменьшается.
 		await waitForMemorize();
-		await waitForFillGrowth('memorize');
+		await waitForFillDecrease('memorize');
 
 		// Та же механика в respond-фазе: бар продолжает заполняться слева направо.
 		await waitForRespond();
-		await waitForFillGrowth('respond');
+		await waitForFillDecrease('respond');
 
 		unmount();
 	}, 15000);

@@ -1,9 +1,14 @@
+import catalog from '$lib/cognitive/catalog.json';
+import { isSearchType } from '$lib/cognitive/search';
+import { isChoiceType } from '$lib/cognitive/choice';
+import { isStreamType } from '$lib/cognitive/stream';
 import type { SkillMetric } from '$lib/types';
 import type { Component } from 'svelte';
 import type { TestType } from './types';
 
 export type TestData = {
 	name: string;
+	primarySkill?: SkillMetric;
 	title: string;
 	path: string;
 	label?: string;
@@ -161,4 +166,25 @@ export function gtoTestAboutUrl(testType: string, index: number, gtoSessionId: s
 	const entry = GTO_TEST_ORDER[index] ?? GTO_TEST_ORDER.find((e) => e.type === testType);
 	if (!entry) return '/gto';
 	return `${entry.route}/about?gtoSessionId=${gtoSessionId}`;
+}
+
+for (const item of tests) {
+	if (isStreamType(item.name))
+		testRegistry[item.name].playground = () => import('$lib/cognitive/StreamPlayground.svelte');
+}
+
+for (const item of tests) {
+	if (isSearchType(item.name))
+		testRegistry[item.name].playground = () => import('$lib/cognitive/SearchPlayground.svelte');
+	if (isChoiceType(item.name))
+		testRegistry[item.name].playground = () => import('$lib/cognitive/ChoicePlayground.svelte');
+}
+
+testRegistry.campimetry.playground = () => import('$lib/cognitive/NativeTestPlayground.svelte');
+
+for (const item of tests) {
+	const task = catalog.tasks.find((t) => t.id === item.name && t.section === 'tests');
+	if (task) {
+		item.primarySkill = task.primarySkill as SkillMetric;
+	}
 }

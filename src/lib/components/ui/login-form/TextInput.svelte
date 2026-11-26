@@ -1,10 +1,11 @@
 <script lang="ts">
+	import type { HTMLInputAttributes } from 'svelte/elements';
 	import { INPUT_CLASS } from './inputStyles';
 
 	let {
 		id = undefined,
 		name,
-		value = $bindable(),
+		value = $bindable(''),
 		required = false,
 		errorMessage = $bindable(),
 		placeholder = '',
@@ -18,16 +19,13 @@
 		errorMessage?: string;
 		placeholder?: string;
 		plain?: boolean;
-	} = $props();
+	} & Omit<HTMLInputAttributes, 'value' | 'name' | 'id' | 'required' | 'placeholder'> = $props();
 
 	const inputId = $derived(id ?? name);
 
 	// Держим последний текст ошибки, пока слот сворачивается,
 	// иначе контент исчезает раньше анимации и закрытие становится мгновенным
-	let lastError = $state('');
-	$effect(() => {
-		if (errorMessage) lastError = errorMessage;
-	});
+	const lastError = $derived(errorMessage ?? '');
 
 	function handleInput(e: Event) {
 		if (plain) return;

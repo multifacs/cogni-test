@@ -14,7 +14,7 @@ import {
 import { protocolTypes, type ProtocolType } from './config';
 function validate(e: ProtocolEngine) {
 	const p = validateProtocolPayload(e.type, e.payload());
-	expect(p.meta.protocol_version).toBe('1');
+	expect(p.meta.protocol_version).toBe('2');
 	return p;
 }
 function memoryRun(success: boolean) {
@@ -248,22 +248,22 @@ describe('crash checkpoints', () => {
 		const e = new ProtocolEngine('memory_matrix', 'checkpoint');
 		e.start(0);
 		e.tick(2000);
-		e.toggle(0, 2100);
+		e.toggle(e.current!.stimulus.target_cells![0], 2100);
 		const checkpoint = e.interruptedPayload(2200);
 		expect(e.phase).toBe('answer');
 		expect(e.trials).toHaveLength(0);
-		expect(e.selected).toEqual([0]);
+		expect(e.selected).toEqual([e.current!.stimulus.target_cells![0]]);
 		expect(checkpoint.meta.end_reason).toBe('technical_error');
-		expect(checkpoint.results[0].response).toEqual([0]);
+		expect(checkpoint.results[0].response).toEqual([e.current!.stimulus.target_cells![0]]);
 		validateProtocolPayload(e.type, checkpoint);
 	});
 	it('retains selected cells at timeout with a null response time', () => {
 		const e = new ProtocolEngine('memory_matrix', 'timeout-choice');
 		e.start(0);
 		e.tick(2000);
-		e.toggle(0, 2100);
+		e.toggle(e.current!.stimulus.target_cells![0], 2100);
 		e.tick(32000);
-		expect(e.trials[0].response).toEqual([0]);
+		expect(e.trials[0].response).toEqual([e.trials[0].stimulus.target_cells![0]]);
 		expect(e.trials[0].response_time_ms).toBeNull();
 		e.abort(32100);
 		validate(e);

@@ -126,8 +126,8 @@ function memorizePhrase(): string {
 
 function recallAssociation(): string {
 	const el = document.querySelector<HTMLElement>('[data-testid="recall-association"]');
-	if (!el?.textContent) throw new Error('recall association not rendered');
-	return el.textContent.trim();
+	if (!el) throw new Error('recall association not rendered');
+	return el.textContent?.trim() ?? '';
 }
 
 function makeProps() {
@@ -197,7 +197,7 @@ describe('Syllable formation playground — click-through', () => {
 		unmount();
 	}, 30_000);
 
-	it('все таймауты на memorize: 5 строк без ассоциаций, associationMs = timeLimitMs, reactionTimeMs = 0', async () => {
+	it('таймауты ассоциаций всё равно открывают пять восстановлений и сохраняют ввод', async () => {
 		const props = makeProps();
 		const { unmount } = await render(Playground, {
 			gameEnd: props.gameEnd,
@@ -216,11 +216,12 @@ describe('Syllable formation playground — click-through', () => {
 		expect(result).toHaveLength(5);
 		expect(result.map((r) => r.pairIndex)).toEqual([1, 2, 3, 4, 5]);
 		for (const r of result) {
-			expect(r.association).toBeNull();
+			expect(r.association).toBe('');
+			expect(r.associationTimedOut).toBe(true);
 			expect(r.isCorrect).toBe(false);
 			expect(r.timedOut).toBe(true);
 			expect(r.associationMs).toBe(300);
-			expect(r.reactionTimeMs).toBe(0);
+			expect(r.reactionTimeMs).toBe(300);
 			expect(r.recalledPhrase).toBeFalsy();
 		}
 		expect(props.gameEnd).toHaveBeenCalledTimes(1);
@@ -245,15 +246,20 @@ describe('Syllable formation playground — click-through', () => {
 		await waitFor('memorize input', () => memorizeInput() !== null);
 
 		// Шаг 1: запоминаем показанное сочетание, успеваем ответить до первого тика (~1 с).
-		const step1Phrase = memorizePhrase();
-		await answerMemorizeStep(new Map());
+		memorizePhrase();
+		const known = new Map<string, string>();
+		await answerMemorizeStep(known);
 
 		// Шаги 2-5: таймауты без ввода.
 		await waitFor('recall input', () => recallInput() !== null, 20_000);
 
-		// Recall по единственной паре с ассоциацией: восстанавливаем сочетание верно.
-		await userEvent.fill(page.getByRole('textbox'), step1Phrase);
-		await userEvent.click(page.getByRole('button'));
+		// Все пять сочетаний доступны в случайном порядке, включая таймауты ассоциаций.
+		for (let i = 0; i < 5; i++) {
+			await waitFor('recall input', () => recallInput() !== null);
+			const phrase = known.get(recallAssociation()) ?? 'не помню';
+			await userEvent.fill(page.getByRole('textbox'), phrase);
+			await userEvent.click(page.getByRole('button'));
+		}
 
 		await waitFor('sendResults', () => props.sendResults.mock.calls.length === 1);
 
@@ -261,20 +267,20 @@ describe('Syllable formation playground — click-through', () => {
 		expect(result).toHaveLength(5);
 		expect(result.map((r) => r.pairIndex)).toEqual([1, 2, 3, 4, 5]);
 
-		const answered = result.filter((r) => r.association !== null);
+		const answered = result.filter((r) => !r.associationTimedOut);
 		expect(answered).toHaveLength(1);
 		expect(answered[0].pairIndex).toBe(1);
 		expect(answered[0].isCorrect).toBe(true);
 		expect(answered[0].timedOut).toBe(false);
 		expect(answered[0].recalledPhrase).toBeTruthy();
 
-		const timedOutRows = result.filter((r) => r.association === null);
+		const timedOutRows = result.filter((r) => r.associationTimedOut);
 		expect(timedOutRows).toHaveLength(4);
 		for (const r of timedOutRows) {
-			expect(r.timedOut).toBe(true);
+			expect(r.timedOut).toBe(false);
 			expect(r.isCorrect).toBe(false);
 			expect(r.associationMs).toBe(300);
-			expect(r.recalledPhrase).toBeFalsy();
+			expect(r.recalledPhrase).toBe('не помню');
 		}
 		expect(props.gameEnd).toHaveBeenCalledTimes(1);
 

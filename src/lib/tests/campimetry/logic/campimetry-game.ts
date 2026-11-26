@@ -73,6 +73,10 @@ export class CampimetryGame {
 			channel: task.channel,
 			op: task.op,
 			delta: delta,
+			maxDelta:
+				task.op === '+'
+					? 125 - task.color.channelValue(task.channel)
+					: 125 + task.color.channelValue(task.channel),
 			time: reactionTime
 		});
 		this.currentTaskIndex++;
@@ -131,6 +135,19 @@ export class CampimetryGame {
 	 * Gets the current word and its color.
 	 * @returns The current word and its color.
 	 */
+	public retryTask(changeSilhouette = false): void {
+		const task = this.getCurrentTask();
+		if (!task) return;
+		if (changeSilhouette) {
+			const alternatives = this.silhouettes.filter((s) => s !== task.silhouette);
+			task.silhouette =
+				alternatives[Math.floor(Math.random() * alternatives.length)] ?? task.silhouette;
+			const next = this.tasks[this.currentTaskIndex + 1];
+			if (task.stage === 1 && next) next.silhouette = task.silhouette;
+		}
+		this.startNextTask();
+	}
+
 	public getCurrentTask(): CampimetryTask | null {
 		return this.tasks[this.currentTaskIndex] ?? null;
 	}

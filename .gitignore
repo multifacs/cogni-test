@@ -29,3 +29,5 @@ drizzle
 *.db
 *.db-wal
 *.db-shm
+
+*.xlsx

@@ -2,16 +2,23 @@
 <script lang="ts">
 	import { getContext, onMount } from 'svelte';
 	import { userStore } from '$lib/stores/user';
-	import { derived } from 'svelte/store';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { enhance } from '$app/forms';
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import { pushService } from '$lib/pushService';
 	import { isSubscribed } from '$lib/utils/push';
 	import MetricTile from './components/MetricTile.svelte';
+	import { translate } from '$lib/utils/common';
 
-	let { data }: { data: { predictedAge: number | null } } = $props();
-	const user = derived(userStore, ($userStore) => $userStore);
+	let {
+		data
+	}: {
+		data: {
+			predictedAge: number | null;
+			cognitiveSkills?: import('$lib/cognitive/daily').SkillState[];
+		};
+	} = $props();
+	const user = $derived($userStore);
 	const headerContext = getContext<{ value: string }>('headerText');
 	let subscribed = $state(false);
 	let showSpinner = $state(false);
@@ -93,7 +100,30 @@
 </script>
 
 <main class="main flex flex-col items-center justify-center-safe">
-	{#await $user}
+	<section class="w-full rounded-2xl bg-white p-4">
+		<h2 class="text-xl font-semibold">Когнитивные навыки</h2>
+		<p class="my-2 text-sm">
+			Шкала выполнения заданий 0–100. Среднее последних зачтённых результатов каждого задания.
+		</p>
+		<dl class="grid gap-3 sm:grid-cols-2">
+			{#each data.cognitiveSkills ?? [] as skill (skill.skill)}<div>
+					<dt>{translate(skill.skill)}</dt>
+					<dd>
+						{skill.score === null
+							? 'Нет замера'
+							: skill.score}{#if skill.updatedAt}<span
+								class="ml-2 text-xs text-slate-500"
+								>Обновлён {new Date(
+									skill.updatedAt.includes('T')
+										? skill.updatedAt
+										: skill.updatedAt.replace(' ', 'T') + 'Z'
+								).toLocaleDateString('ru-RU')}</span
+							>{/if}
+					</dd>
+				</div>{/each}
+		</dl>
+	</section>
+	{#await user}
 		<div class="flex justify-center p-8">
 			<p>Загрузка...</p>
 		</div>

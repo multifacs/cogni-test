@@ -1,3 +1,5 @@
+import { cognitiveTrialNew } from '$lib/server/db/models/cognitive-new';
+import type { StreamTrial } from '$lib/cognitive/stream';
 import { db } from '$lib/server/db';
 import { session, user, profileSurvey } from '$lib/server/db/schema';
 import {
@@ -760,6 +762,38 @@ export async function getGtoSessionMetrics(gtoSessionId: string): Promise<Partic
 		.from(session)
 		.where(and(eq(session.gtoSessionId, gtoSessionId), inArray(session.userId, userIds)));
 
+	const versionedIds = allTestSessions
+		.filter((s) => {
+			try {
+				return s.meta && JSON.parse(s.meta).catalog_version === '1';
+			} catch {
+				return false;
+			}
+		})
+		.map((s) => s.id);
+	const versionedRows = versionedIds.length
+		? await db
+				.select()
+				.from(cognitiveTrialNew)
+				.where(inArray(cognitiveTrialNew.sessionId, versionedIds))
+		: [];
+	const versionedBySession = new Map<string, StreamTrial[]>();
+	for (const row of versionedRows) {
+		const list = versionedBySession.get(row.sessionId) ?? [];
+		list.push(row.data);
+		versionedBySession.set(row.sessionId, list);
+	}
+	const versionedStats = (trials: StreamTrial[]) => {
+		const times = trials.flatMap((t) =>
+			t.correct && t.rt !== null && t.rt >= 300 ? [t.rt] : []
+		);
+		return {
+			meanTime: mean(times),
+			stdDevTime: stdDev(times),
+			accuracy: trials.length ? trials.filter((t) => t.correct).length / trials.length : 0
+		};
+	};
+
 	const testSessionsByUser = new Map<string, (typeof allTestSessions)[number][]>();
 	for (const ts of allTestSessions) {
 		const list = testSessionsByUser.get(ts.userId) ?? [];
@@ -1076,6 +1110,66 @@ export async function getGtoSessionMetrics(gtoSessionId: string): Promise<Partic
 				byDifficulty,
 				byTaskClass
 			};
+		}
+
+		// New protocols are read from their own tables and adapted only for this report.
+		for (const [type, current] of latestByType) {
+			const trials = versionedBySession.get(current.id);
+			if (!trials) continue;
+			const stats = versionedStats(trials);
+			if (type === 'stroop')
+				for (const part of [1, 2, 3] as const)
+					stroopMetrics[`stage${part}`] = versionedStats(
+						trials.filter((t) => t.part === part)
+					);
+			else if (type === 'math') mathMetrics = stats;
+			else if (type === 'memory') memoryMetrics = stats;
+			else if (type === 'swallow') swallowMetrics = { ...stats, totalTime: 60000 };
+			else if (type === 'munsterberg') {
+				const boards = trials.map(
+					(t) => t.stimulus.board as import('$lib/cognitive/search').SearchBoard
+				);
+				const total = boards.reduce((n, b) => n + b.targets.length, 0);
+				const found = trials.reduce(
+					(n, t) => n + (JSON.parse(t.response ?? '[]') as unknown[]).length,
+					0
+				);
+				munsterbergMetrics = {
+					meanTime: mean(trials.map((t) => t.rt ?? 0)),
+					stdDevTime: stdDev(trials.map((t) => t.rt ?? 0)),
+					fractionGuessed: total ? found / total : 0,
+					totalWordsHidden: total
+				};
+			} else if (type === 'campimetry') {
+				const raw = trials.map((t) => t.stimulus.nativeRow as Record<string, unknown>);
+				for (const stage of [1, 2] as const) {
+					const rows = raw.filter((r) => r.stage === stage);
+					campimetryMetrics[`stage${stage}`] = {
+						meanTime: mean(rows.map((r) => Number(r.time))),
+						stdDevTime: stdDev(rows.map((r) => Number(r.time))),
+						meanDelta: mean(rows.map((r) => Number(r.delta)))
+					};
+				}
+				const rows = raw.filter((r) => r.stage === 2);
+				campimetryMetrics.stage2Breakdown = {
+					underPress: rows.filter((r) => Number(r.delta) > 0).length,
+					exact: rows.filter((r) => Number(r.delta) === 0).length,
+					overPress: rows.filter((r) => Number(r.delta) < 0).length
+				};
+			} else if (type === 'ravenMatrices') {
+				ravenMetrics.totalQuestions = trials.length;
+				ravenMetrics.correctCount = trials.filter((t) => t.correct).length;
+				ravenMetrics.accuracy = stats.accuracy;
+				ravenMetrics.averageResponseTimeMs = stats.meanTime ?? 0;
+				for (const level of [1, 2, 3] as const) {
+					const group = trials.filter((t) => t.stimulus.level === level);
+					ravenMetrics.byDifficulty[`level${level}`] = {
+						total: group.length,
+						correct: group.filter((t) => t.correct).length,
+						accuracy: versionedStats(group).accuracy
+					};
+				}
+			}
 		}
 
 		metrics.push({

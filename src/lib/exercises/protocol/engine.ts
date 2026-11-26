@@ -12,6 +12,7 @@ import {
 	normalize,
 	dictionary
 } from './generators';
+import { evaluateProtocol } from './scoring';
 import { summarize } from './summary';
 import type { ProtocolTrial, ProtocolPayload, Stimulus, SumRound } from './types';
 export class ProtocolEngine {
@@ -28,6 +29,7 @@ export class ProtocolEngine {
 	trials: ProtocolTrial[] = [];
 	selected: number[] = [];
 	endReason = '';
+	draftText = '';
 	summary: Record<string, number | null> = {};
 	started = 0;
 	onset = 0;
@@ -61,6 +63,7 @@ export class ProtocolEngine {
 	}
 	private next(now: number) {
 		this.selected = [];
+		this.draftText = '';
 		let stimulus: Stimulus,
 			level = 1;
 		const index = this.trials.length + 1;
@@ -70,7 +73,7 @@ export class ProtocolEngine {
 			level = q.level;
 			this.used.push(stimulus.feature_id!);
 		} else if (this.type === 'anti_munsterberg') {
-			level = Math.ceil(index / 2);
+			level = index;
 			stimulus = antiBoard(level, this.rng);
 			this.lastFound = 0;
 		} else if (this.type === 'memory_matrix') {
@@ -85,7 +88,8 @@ export class ProtocolEngine {
 			level = index;
 		} else if (this.type === 'sum_matrix')
 			stimulus = {
-				values_snapshot: Array.from({ length: 100 }, () => integer(this.rng, 0, 9)),
+				grid_size: 6,
+				values_snapshot: Array.from({ length: 36 }, () => integer(this.rng, 1, 9)),
 				locked_cell_ids: [],
 				created_offset_ms: now - this.started
 			};
@@ -163,7 +167,12 @@ export class ProtocolEngine {
 		if ((this.phase === 'answer' || this.phase === 'green') && now >= this.deadline) {
 			if (this.type === 'anti_munsterberg') this.stopBoard(now, 'time_limit');
 			else if (this.type === 'sum_matrix') this.finishSum(now, 'completed');
-			else this.commit(null, this.deadline, true);
+			else
+				this.commit(
+					this.type === 'verbal_classification' ? this.draftText : null,
+					this.deadline,
+					true
+				);
 		}
 	}
 	answer(value: string | boolean | number[], now: number) {
@@ -217,7 +226,7 @@ export class ProtocolEngine {
 		this.trials.push(t);
 		if (this.type === 'memory_matrix') {
 			this.phase = 'feedback';
-			this.phaseUntil = now + (t.is_correct ? 300 : 1000);
+			this.phaseUntil = now + 500;
 			if (t.is_correct) this.level++;
 			return;
 		}
@@ -237,13 +246,21 @@ export class ProtocolEngine {
 			return;
 		}
 		const t = this.current;
-		const size = this.type === 'sum_matrix' ? 100 : (t.stimulus.grid_size ?? 0) ** 2;
+		const size = this.type === 'sum_matrix' ? 36 : (t.stimulus.grid_size ?? 0) ** 2;
 		if (cell < 0 || cell >= size) return;
 		if (this.type === 'sum_matrix' && t.stimulus.locked_cell_ids!.includes(cell)) return;
 		const had = this.selected.includes(cell);
 		this.selected = had ? this.selected.filter((c) => c !== cell) : [...this.selected, cell];
 		if (this.type === 'memory_matrix') {
-			if (this.selected.length === t.stimulus.target_count)
+			t.events.push({
+				event_index: t.events.length + 1,
+				event_elapsed_ms: now - this.onset,
+				cell_id: cell
+			});
+			if (
+				!t.stimulus.target_cells!.includes(cell) ||
+				this.selected.length === t.stimulus.target_count
+			)
 				this.answer([...this.selected], now);
 			return;
 		}
@@ -266,7 +283,7 @@ export class ProtocolEngine {
 			round.is_correct = true;
 			t.stimulus.locked_cell_ids!.push(...this.selected);
 			this.selected = [];
-			if (t.stimulus.locked_cell_ids!.length === 100) {
+			if (t.stimulus.locked_cell_ids!.length === 36) {
 				t.response_elapsed_ms = now - this.onset;
 				t.is_correct = true;
 				t.end_reason = 'all_locked';
@@ -278,13 +295,24 @@ export class ProtocolEngine {
 	}
 	private newRound(now: number) {
 		const t = this.current!;
-		const free = Array.from({ length: 100 }, (_, i) => i).filter(
+		const free = Array.from({ length: 36 }, (_, i) => i).filter(
 			(i) => !t.stimulus.locked_cell_ids!.includes(i)
 		);
-		const ids = shuffle(free, this.rng).slice(
-			0,
-			Math.min(integer(this.rng, 3, 5), free.length)
-		);
+		// Build a reachable subset in [10,45]; drain remaining cells when no such sum exists.
+		const ordered = shuffle(free, this.rng);
+		const total = ordered.reduce((n, id) => n + t.stimulus.values_snapshot![id], 0);
+		let ids: number[] = [];
+		if (free.length <= 2 || total < 10) ids = ordered;
+		else {
+			const targetFloor = integer(this.rng, 10, Math.min(45, total));
+			let sum = 0;
+			for (const id of ordered) {
+				if (sum + t.stimulus.values_snapshot![id] > 45) continue;
+				ids.push(id);
+				sum += t.stimulus.values_snapshot![id];
+				if (sum >= targetFloor) break;
+			}
+		}
 		const r: SumRound = {
 			round_index: t.rounds!.length + 1,
 			source_cell_ids: ids,
@@ -320,6 +348,10 @@ export class ProtocolEngine {
 			is_duplicate: duplicate,
 			selection_interval_ms: elapsed - this.lastFound
 		});
+		if (!correct || duplicate) {
+			t.events.pop();
+			return;
+		}
 		if (correct && !duplicate) this.lastFound = elapsed;
 		if (
 			t.events.filter((e) => e.is_correct && !e.is_duplicate).length ===
@@ -336,7 +368,7 @@ export class ProtocolEngine {
 		t.is_correct = reason === 'all_found';
 		this.trials.push(t);
 		this.current = null;
-		if (this.trials.length === 6) this.finish('completed');
+		if (this.trials.length === 3) this.finish('completed');
 		else
 			try {
 				this.next(now);
@@ -399,7 +431,7 @@ export class ProtocolEngine {
 			results: structuredClone(this.trials),
 			meta: Object.fromEntries(
 				Object.entries({
-					protocol_version: '1',
+					protocol_version: '2',
 					config_snapshot: JSON.stringify({
 						...protocolConfig,
 						deadline: definitions[this.type].deadline,
@@ -424,12 +456,14 @@ export class ProtocolEngine {
 						has_timeout: timeout,
 						provisional_dictionary: this.type === 'lexical_decision'
 					}),
-					eligible_for_profile:
-						completed &&
-						technical &&
-						!timeout &&
-						this.type !== 'lexical_decision' &&
-						(this.type !== 'motor_button' || this.trials[0]?.is_correct === true),
+					eligible_for_profile: evaluateProtocol(
+						this.type,
+						this.trials,
+						completed && technical
+					).valid,
+					score: JSON.stringify(
+						evaluateProtocol(this.type, this.trials, completed && technical).score
+					),
 					role: 'diagnostic'
 				}).map(([k, v]) => [k, String(v)])
 			)

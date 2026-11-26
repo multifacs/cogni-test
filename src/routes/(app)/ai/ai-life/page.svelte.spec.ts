@@ -105,7 +105,7 @@ function fullAnswers(overrides: AiSurveyAnswers = {}): AiSurveyAnswers {
 
 async function mountPage(data: ReturnType<typeof makeData> = makeData(), search = '') {
 	navMocks.url = new URL(`http://localhost/ai/ai-life${search}`);
-	const result = await render(Page, { props: { data: data as never } });
+	const result = await render(Page, { props: { data: data as never, params: {}, form: null } });
 	await new Promise((r) => requestAnimationFrame(() => r(undefined)));
 	await sleep(50);
 	return result;
@@ -145,7 +145,7 @@ describe('/ai/ai-life — интро и навигация', () => {
 	});
 
 	it('«← Предыдущий» с первого вопроса ведёт на интро, со второго — на первый', async () => {
-		const first = await mountPage(makeData(), '?q=0');
+		await mountPage(makeData(), '?q=0');
 		await page.getByRole('button', { name: '← Предыдущий' }).click();
 		expect(navMocks.goto).toHaveBeenCalledWith('/ai/ai-life', expect.anything());
 		cleanup();
@@ -514,9 +514,11 @@ describe('/ai/ai-life — автосохранение', () => {
 
 // fetch стабится на весь файл: реальные POST автосейва не должны уходить
 // в сеть из тестового окружения
-const fetchMock = vi.fn(
-	(_url: string, _init?: RequestInit) => Promise.resolve({ ok: true }) as Promise<Response>
-);
+const fetchMock = vi.fn((_url: string, _init?: RequestInit) => {
+	void _url;
+	void _init;
+	return Promise.resolve({ ok: true }) as Promise<Response>;
+});
 
 beforeEach(() => {
 	navMocks.goto.mockClear();

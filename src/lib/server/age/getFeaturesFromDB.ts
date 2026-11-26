@@ -7,21 +7,30 @@ export async function getFeaturesFromDB(userId: string) {
 
 	// 4. Munkres
 	const mun = await getLastResult('munsterberg', userId);
-	if (mun?.attempts?.length) {
+	if (
+		mun?.attempts?.length &&
+		!(mun.meta && typeof mun.meta === 'object' && 'catalog_version' in mun.meta)
+	) {
 		const times = mun.attempts.map((a) => (a.time ?? 0) / 1000);
 		testMetrics.munster_mean_attempt_time = avg(times);
 	}
 
 	// 5. Stroop
 	const str = await getLastResult('stroop', userId);
-	if (str?.attempts?.length) {
+	if (
+		str?.attempts?.length &&
+		!(str.meta && typeof str.meta === 'object' && 'catalog_version' in str.meta)
+	) {
 		const times = str.attempts.map((a) => (a.time ?? 0) / 1000);
 		testMetrics.stroop_var_attempt_time = variance(times);
 	}
 
 	// 6. Switching
 	const swa = await getLastResult('swallow', userId);
-	if (swa?.attempts?.length) {
+	if (
+		swa?.attempts?.length &&
+		!(swa.meta && typeof swa.meta === 'object' && 'catalog_version' in swa.meta)
+	) {
 		const red = swa.attempts.filter((a) => a.background === 'red'); // <-- из JSON
 		if (red.length) {
 			const times = red.map((a) => (a.time ?? 0) / 1000);

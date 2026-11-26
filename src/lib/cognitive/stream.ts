@@ -1,0 +1,407 @@
+import { randomFromSeed, integer, shuffle } from '$lib/exercises/protocol/generators';
+import { clampScore, timingQuality } from './quality';
+export const streamTypes = [
+	'stroop',
+	'math',
+	'swallow',
+	'numericStroop',
+	'flanker',
+	'simon',
+	'nback-stream',
+	'memory'
+] as const;
+export type StreamType = (typeof streamTypes)[number];
+export const isStreamType = (s: string): s is StreamType =>
+	(streamTypes as readonly string[]).includes(s);
+export type StreamStimulus = {
+	text: string;
+	options: string[];
+	expected: string;
+	color?: string;
+	position?: string;
+	sizes?: number[];
+	rule: string;
+	condition?: string;
+	truth?: boolean;
+	word?: string;
+	context?: boolean;
+	material?: string;
+	n?: number;
+	sequenceIndex?: number;
+	[key: string]: unknown;
+};
+export type StreamTrial = {
+	trial: number;
+	part: number;
+	stimulus: StreamStimulus;
+	response: string | null;
+	rt: number | null;
+	correct: boolean;
+	timeout: boolean;
+	deadline: number;
+};
+export type StreamPayload = {
+	results: StreamTrial[];
+	meta: {
+		catalog_version: string;
+		task: string;
+		seed: string;
+		completed: string;
+		parts: string;
+		n: string;
+		material: string;
+		score?: string;
+		eligible_for_profile?: string;
+		history?: string;
+		finished_at?: string;
+		memoryWords?: string;
+	};
+};
+const colors = ['красный', 'синий', 'зелёный', 'жёлтый'];
+const css = ['#dc2626', '#2563eb', '#16a34a', '#ca8a04'];
+const arrows = ['←', '→', '↑', '↓'];
+const words = [
+	'берёза',
+	'ракета',
+	'дорога',
+	'машина',
+	'яблоко',
+	'зеркало',
+	'лампа',
+	'мост',
+	'облако',
+	'письмо',
+	'ветер',
+	'молоко',
+	'стакан',
+	'озеро',
+	'картина',
+	'лодка',
+	'кукла',
+	'город',
+	'солнце',
+	'книга'
+];
+export function generateStream(
+	type: StreamType,
+	part: number,
+	rng: () => number,
+	history: StreamStimulus[] = [],
+	n = 1,
+	material = 'figures',
+	memoryWords: string[] = [],
+	memoryPlan: string[] = []
+): StreamStimulus {
+	const pick = (max: number) => integer(rng, 0, max - 1);
+	if (type === 'math') {
+		const a = integer(rng, 1, 30),
+			b = integer(rng, 1, 20),
+			op = pick(3),
+			truth = pick(2) === 1;
+		const actual = op === 0 ? a + b : op === 1 ? a - b : a * b;
+		const result = actual + (truth ? 0 : integer(rng, 1, 9) * (pick(2) ? 1 : -1));
+		return {
+			text: `${a} ${['+', '−', '×'][op]} ${b} = ${result}`,
+			options: ['Да', 'Нет'],
+			expected: truth ? 'Да' : 'Нет',
+			rule: 'Равенство верно?',
+			truth,
+			operation: ['+', '−', '×'][op],
+			difficulty: op + 1,
+			a,
+			b,
+			result
+		};
+	}
+	if (type === 'stroop') {
+		const ink = pick(4),
+			word = part === 1 ? ink : pick(4);
+		return {
+			text: colors[word],
+			color: css[ink],
+			options: colors,
+			expected: colors[part === 2 ? word : ink],
+			rule: part === 2 ? 'Выберите значение слова' : 'Выберите цвет надписи',
+			word: colors[word],
+			ink: colors[ink],
+			condition: ink === word ? 'Согласованный' : 'Конфликтный'
+		};
+	}
+	if (type === 'numericStroop') {
+		const nums = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], rng).slice(0, 2),
+			large = pick(2),
+			numeric = pick(2) === 1;
+		const expected = numeric ? (nums[0] > nums[1] ? 0 : 1) : large;
+		return {
+			text: nums.join(' · '),
+			options: nums.map(String),
+			expected: String(nums[expected]),
+			sizes: nums.map((_, i) => (i === large ? 72 : 36)),
+			color: numeric ? '#dcfce7' : '#fef9c3',
+			rule: numeric ? 'Большее по значению' : 'Визуально более крупное',
+			numbers: nums,
+			large,
+			condition: nums[large] > nums[1 - large] ? 'Согласованная' : 'Конфликтная'
+		};
+	}
+	if (type === 'swallow' || type === 'flanker') {
+		const center = pick(2),
+			side = pick(2),
+			reverse = pick(2) === 1;
+		return {
+			text:
+				type === 'swallow'
+					? `🐦 ${arrows[center]}`
+					: `${arrows[side]} ${arrows[side]} ${arrows[center]} ${arrows[side]} ${arrows[side]}`,
+			options: arrows.slice(0, 2),
+			expected:
+				arrows[
+					type === 'swallow' ? (reverse ? 1 - center : center) : reverse ? side : center
+				],
+			color: reverse ? '#dc2626' : '#2563eb',
+			rule:
+				type === 'swallow'
+					? reverse
+						? 'Откуда прилетела'
+						: 'Куда летит'
+					: reverse
+						? 'Направление боковых стрелок'
+						: 'Направление центральной стрелки',
+			center,
+			side,
+			reverse,
+			condition: center === side ? 'Согласованный' : 'Конфликтный'
+		};
+	}
+	if (type === 'simon') {
+		const index = pick(part === 3 ? 4 : 2),
+			position =
+				part === 1 ? 'center' : ['left', 'right', 'up', 'down'][pick(part === 3 ? 4 : 2)];
+		return {
+			text: '●',
+			color: css[index],
+			options: arrows.slice(0, part === 3 ? 4 : 2),
+			expected: arrows[index],
+			position,
+			rule: 'По цвету: красный ←, синий →, зелёный ↑, жёлтый ↓',
+			colorIndex: index,
+			condition:
+				position === ['left', 'right', 'up', 'down'][index]
+					? 'Совместимый'
+					: 'Несовместимый'
+		};
+	}
+	if (type === 'memory') {
+		const word = memoryPlan[history.length];
+		const truth = memoryWords.includes(word);
+		return {
+			text: word,
+			options: ['Было', 'Не было'],
+			expected: truth ? 'Было' : 'Не было',
+			rule: 'Было ли слово в списке?',
+			truth,
+			word
+		};
+	}
+	const pool =
+		material === 'emoji'
+			? ['😀', '🐱', '🌻', '🚀', '🍎', '🎈']
+			: material === 'numbers'
+				? ['1', '2', '3', '4', '5', '6']
+				: ['●', '■', '▲', '◆', '★', '✚'];
+	const context = history.length < n;
+	const reference = history.at(-n)?.text;
+	const text = !context && pick(2) === 1 ? reference! : pool[pick(pool.length)];
+	const truth = !context && reference === text;
+	return {
+		text,
+		options: context ? ['Запомнил. Следующая'] : ['Совпадает', 'Не совпадает'],
+		expected: context ? 'Запомнил. Следующая' : truth ? 'Совпадает' : 'Не совпадает',
+		rule: `${n}-back · ${material === 'emoji' ? 'Эмодзи' : material === 'numbers' ? 'Числа' : 'Фигуры'}`,
+		truth,
+		context,
+		material,
+		n,
+		sequenceIndex: history.length + 1
+	};
+}
+export class StreamEngine {
+	phase: 'intro' | 'memorize' | 'countdown' | 'answer' | 'finished' = 'intro';
+	part = 1;
+	trials: StreamTrial[] = [];
+	history: StreamStimulus[] = [];
+	stimulus: StreamStimulus | null = null;
+	deadline = 0;
+	onset = 0;
+	phaseUntil = 0;
+	completed = false;
+	durations: number[];
+	memoryWords: string[] = [];
+	memoryPlan: string[] = [];
+	private rng: () => number;
+	constructor(
+		public type: StreamType,
+		public seed: string = crypto.randomUUID(),
+		public n = 1,
+		public material = 'figures'
+	) {
+		this.rng = randomFromSeed(seed);
+		this.durations =
+			type === 'stroop'
+				? [10000, 60000, 60000]
+				: type === 'simon'
+					? [10000, 30000, 60000]
+					: [60000];
+	}
+	start(now: number) {
+		if (this.phase !== 'intro') return;
+		if (this.type === 'memory') {
+			const selected = shuffle(words, this.rng);
+			this.memoryWords = selected.slice(0, 6);
+			this.memoryPlan = shuffle(
+				[...this.memoryWords.slice(0, 5), ...selected.slice(6, 11)],
+				this.rng
+			);
+			this.phase = 'memorize';
+			this.phaseUntil = now + 20000;
+			return;
+		}
+		this.deadline = now + this.durations[this.part - 1];
+		this.phase = 'answer';
+		this.next(now);
+	}
+	private next(now: number) {
+		this.stimulus = generateStream(
+			this.type,
+			this.part,
+			this.rng,
+			this.history,
+			this.n,
+			this.material,
+			this.memoryWords,
+			this.memoryPlan
+		);
+		this.stimulus.historyIndex = this.history.length;
+		this.stimulus.part = this.part;
+		this.history.push(this.stimulus);
+		this.onset = now;
+		if (this.type === 'memory') this.deadline = now + 5000;
+	}
+	tick(now: number) {
+		if (this.phase === 'memorize' && now >= this.phaseUntil) {
+			this.phase = 'countdown';
+			this.phaseUntil = now + 3000;
+		} else if (this.phase === 'countdown' && now >= this.phaseUntil) {
+			this.phase = 'answer';
+			this.next(now);
+		} else if (this.phase === 'answer' && now >= this.deadline) {
+			if (this.type === 'memory') {
+				this.record(null, null, true);
+				if (this.trials.length === 10) this.finish();
+				else this.next(now);
+			} else {
+				this.stimulus = null;
+				if (this.part < this.durations.length) {
+					this.part++;
+					this.phase = 'intro';
+				} else this.finish();
+			}
+		}
+	}
+	answer(response: string, now: number) {
+		if (this.phase !== 'answer' || !this.stimulus) return;
+		if (now >= this.deadline) {
+			this.tick(now);
+			return;
+		}
+		if (!this.stimulus.options.includes(response)) return;
+		if (!this.stimulus.context) this.record(response, now - this.onset, false);
+		if (this.type === 'memory' && this.trials.length === 10) this.finish();
+		else this.next(now);
+	}
+	private record(response: string | null, rt: number | null, timeout: boolean) {
+		this.trials.push({
+			trial: this.trials.length + 1,
+			part: this.part,
+			stimulus: { ...this.stimulus! },
+			response,
+			rt,
+			correct: !timeout && response === this.stimulus!.expected,
+			timeout,
+			deadline: this.type === 'memory' ? 5000 : this.durations[this.part - 1]
+		});
+	}
+	private finish() {
+		this.phase = 'finished';
+		this.completed = true;
+		this.stimulus = null;
+	}
+	abort() {
+		this.phase = 'finished';
+		this.completed = false;
+		this.stimulus = null;
+	}
+	payload(): StreamPayload {
+		return {
+			results: structuredClone(this.trials),
+			meta: {
+				finished_at: new Date().toISOString(),
+				catalog_version: '1',
+				task: this.type,
+				seed: this.seed,
+				completed: String(this.completed),
+				parts: JSON.stringify(this.durations),
+				n: String(this.n),
+				material: this.material,
+				history: JSON.stringify(this.history),
+				memoryWords: JSON.stringify(this.memoryWords)
+			}
+		};
+	}
+}
+export function evaluateStream(type: StreamType, trials: StreamTrial[], completed: boolean, n = 1) {
+	let valid = completed;
+	let score: number | null;
+	const times = trials.flatMap((t) => (t.rt === null ? [] : [t.rt]));
+	const good = trials.filter((t) => t.correct && (t.rt ?? 0) >= 300);
+	if (type === 'memory') {
+		valid &&=
+			trials.length === 10 &&
+			trials.filter((t) => t.correct).length >= 6 &&
+			timingQuality(times, 300, 0.85, 0.6);
+		score = 10 * trials.filter((t) => t.correct).length;
+	} else {
+		const minimum = type === 'stroop' ? [5, 12, 12] : type === 'simon' ? [5, 6, 12] : [12];
+		valid &&= minimum.every((min, index) => {
+			const ts = trials.filter((t) => t.part === index + 1);
+			return (
+				ts.length >= min &&
+				ts.filter((t) => t.correct).length / ts.length >
+					(type === 'nback-stream' && n > 1 ? 0.5 : 0.7) &&
+				timingQuality(
+					ts.flatMap((t) => (t.rt === null ? [] : [t.rt])),
+					300,
+					0.85,
+					0.6
+				)
+			);
+		});
+		if (type === 'nback-stream') {
+			const yes = trials.filter((t) => t.stimulus.truth),
+				no = trials.filter((t) => !t.stimulus.truth);
+			score =
+				yes.length && no.length
+					? 50 *
+						(yes.filter((t) => t.correct).length / yes.length +
+							no.filter((t) => t.correct).length / no.length)
+					: null;
+		} else if (type === 'stroop' || type === 'simon')
+			score =
+				(100 *
+					(good.filter((t) => t.part === 2).length / (type === 'simon' ? 0.5 : 1) +
+						good.filter((t) => t.part === 3).length)) /
+				120;
+		else score = (100 * good.length) / 60;
+	}
+	return { valid, score: valid && score !== null ? clampScore(score) : null };
+}

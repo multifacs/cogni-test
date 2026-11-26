@@ -90,10 +90,19 @@ describe('Новые тесты — ввод и сохранение', () => {
 		await expect
 			.poll(() => container.querySelector<HTMLButtonElement>('.cell')?.disabled)
 			.toBe(false);
-		await page.getByRole('button', { name: 'Клетка 1', exact: true }).click();
+		await page
+			.getByRole('button', {
+				name: `Клетка ${active.current!.stimulus.target_cells![0] + 1}`,
+				exact: true
+			})
+			.click();
 		await expect
 			.poll(() =>
-				container.querySelector<HTMLButtonElement>('.cell')?.getAttribute('aria-pressed')
+				container
+					.querySelector<HTMLButtonElement>(
+						`[data-cell="${active.current!.stimulus.target_cells![0]}"]`
+					)
+					?.getAttribute('aria-pressed')
 			)
 			.toBe('true');
 		expect(container.querySelectorAll('.cell.target')).toHaveLength(0);

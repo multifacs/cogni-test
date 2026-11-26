@@ -1,6 +1,7 @@
 import { definitions, isProtocolType, protocolConfig, type ProtocolType } from './config';
 import type { ProtocolPayload } from './types';
 import { normalize, scan, pathKey, directions, hslToRgb, distance, dictionary } from './generators';
+import { evaluateProtocol } from './scoring';
 import { summarize } from './summary';
 export class ProtocolValidationError extends Error {}
 function assert(value: unknown, message: string): asserts value {
@@ -31,7 +32,7 @@ function validatePayload(type: ProtocolType, input: unknown): ProtocolPayload {
 	assert(payload.meta && typeof payload.meta === 'object', 'Invalid metadata');
 	const m = payload.meta;
 	assert(
-		m.protocol_version === '1' &&
+		m.protocol_version === '2' &&
 			typeof m.generator_seed === 'string' &&
 			m.generator_seed.length <= 200,
 		'Invalid protocol'
@@ -150,7 +151,11 @@ function validatePayload(type: ProtocolType, input: unknown): ProtocolPayload {
 				response.length === s.target_count &&
 				same([...response].sort(), [...s.target_cells].sort());
 			if (!partial && !t.is_timeout)
-				assert(response.length === s.target_count, 'Premature memory response');
+				assert(
+					response.length === s.target_count ||
+						response.some((id) => !s.target_cells!.includes(id)),
+					'Premature memory response'
+				);
 			previousLevel += Number(correct);
 		} else if (type === 'lexical_decision') {
 			assert(
@@ -260,7 +265,7 @@ function validatePayload(type: ProtocolType, input: unknown): ProtocolPayload {
 				}
 			}
 		} else if (type === 'anti_munsterberg') {
-			assert(t.difficulty_level === Math.ceil((index + 1) / 2), 'Invalid board progression');
+			assert(t.difficulty_level === index + 1, 'Invalid board progression');
 			assert(
 				typeof s.target_word === 'string' &&
 					s.target_word.length >= 4 &&
@@ -346,8 +351,8 @@ function validatePayload(type: ProtocolType, input: unknown): ProtocolPayload {
 			const values = s.values_snapshot;
 			assert(
 				Array.isArray(values) &&
-					values.length === 100 &&
-					values.every((v) => Number.isInteger(v) && v >= 0 && v <= 9),
+					values.length === 36 &&
+					values.every((v) => Number.isInteger(v) && v >= 1 && v <= 9),
 				'Invalid sum board'
 			);
 			const locked = new Set<number>();
@@ -364,16 +369,19 @@ function validatePayload(type: ProtocolType, input: unknown): ProtocolPayload {
 						r.started_offset_ms < 60000,
 					'Invalid round'
 				);
-				cells(r.source_cell_ids, 100);
-				const free = 100 - locked.size;
+				cells(r.source_cell_ids, 36);
+				const free = 36 - locked.size;
+				const remainingSum = values.reduce((n, v, id) => n + (locked.has(id) ? 0 : v), 0);
 				assert(
 					r.source_cell_ids.every((id) => !locked.has(id)) &&
-						r.source_cell_ids.length > 0 &&
-						(free <= 2
-							? r.source_cell_ids.length === free
-							: r.source_cell_ids.length >= 3 &&
-								r.source_cell_ids.length <= Math.min(5, free)),
+						r.source_cell_ids.length > 0,
 					'Invalid source cells'
+				);
+				assert(
+					free <= 2 || remainingSum < 10
+						? r.source_cell_ids.length === free
+						: r.target_sum >= 10 && r.target_sum <= 45,
+					'Invalid target range'
 				);
 				assert(
 					r.target_sum === r.source_cell_ids.reduce((n, id) => n + values[id], 0),
@@ -393,7 +401,7 @@ function validatePayload(type: ProtocolType, input: unknown): ProtocolPayload {
 					eventTime = e.event_elapsed_ms;
 					const id = e.cell_id as number;
 					assert(
-						Number.isInteger(id) && id >= 0 && id < 100 && !locked.has(id),
+						Number.isInteger(id) && id >= 0 && id < 36 && !locked.has(id),
 						'Locked cell action'
 					);
 					const had = selected.includes(id);
@@ -427,12 +435,12 @@ function validatePayload(type: ProtocolType, input: unknown): ProtocolPayload {
 					offset = eventTime;
 				}
 			}
-			cells(s.locked_cell_ids, 100);
+			cells(s.locked_cell_ids, 36);
 			assert(
 				same([...locked].sort(), [...s.locked_cell_ids].sort()),
 				'Locked cells mismatch'
 			);
-			correct = locked.size === 100;
+			correct = locked.size === 36;
 			finalSumTime = offset;
 			if (index < payload.results.length - 1)
 				assert(correct, 'New board before completing previous board');
@@ -471,13 +479,9 @@ function validatePayload(type: ProtocolType, input: unknown): ProtocolPayload {
 		has_timeout: timeout,
 		provisional_dictionary: type === 'lexical_decision'
 	});
-	m.eligible_for_profile = String(
-		completed &&
-			technical &&
-			!timeout &&
-			type !== 'lexical_decision' &&
-			(type !== 'motor_button' || payload.results[0]?.is_correct === true)
-	);
+	const evaluation = evaluateProtocol(type, payload.results, completed && technical);
+	m.eligible_for_profile = String(evaluation.valid);
+	m.score = JSON.stringify(evaluation.score);
 	return payload;
 }
 export { isProtocolType };

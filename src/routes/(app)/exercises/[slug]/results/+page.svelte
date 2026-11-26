@@ -1,4 +1,6 @@
 <script lang="ts">
+	import CatalogResult from '$lib/cognitive/Result.svelte';
+	import type { StreamTrial } from '$lib/cognitive/stream';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import Button from '$lib/components/ui/Button.svelte';
@@ -78,7 +80,7 @@
 	{#if mergedResults.length > 0}
 		{#each mergedResults as result (result.sessionId)}
 			{@const meta = parseMeta(result.meta)}
-			{@const protocol = isProtocolType(slug)}
+			{@const protocol = isProtocolType(slug) || meta?.catalog_version === '1'}
 			{@const isValid = protocol
 				? meta?.eligible_for_profile === 'true'
 				: validateSession(result.attempts as Parameters<typeof validateSession>[0])}
@@ -165,18 +167,22 @@
 				</button>
 
 				{#if openedSessionId === result.sessionId}
-					{#await componentPromise then componentModule}
-						{#if componentModule}
-							{@const Comp = componentModule.default as Component}
-							<div class="box-border flex flex-col items-center border-t p-2">
-								<Comp
-									exerciseType={slug as keyof ExerciseResultMap}
-									results={result.attempts}
-									meta={result.meta}
-								/>
-							</div>
-						{/if}
-					{/await}
+					{#if meta?.catalog_version === '1'}<CatalogResult
+							results={result.attempts as unknown as StreamTrial[]}
+							{meta}
+						/>{:else}
+						{#await componentPromise then componentModule}
+							{#if componentModule}
+								{@const Comp = componentModule.default as Component}
+								<div class="box-border flex flex-col items-center border-t p-2">
+									<Comp
+										exerciseType={slug as keyof ExerciseResultMap}
+										results={result.attempts}
+										meta={result.meta}
+									/>
+								</div>
+							{/if}
+						{/await}{/if}
 				{/if}
 			</div>
 		{/each}

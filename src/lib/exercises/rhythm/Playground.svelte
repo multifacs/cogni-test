@@ -154,7 +154,11 @@
 		if (audioContext) return;
 
 		try {
-			audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+			audioContext = new (
+				window.AudioContext ||
+				(window as unknown as { webkitAudioContext: typeof AudioContext })
+					.webkitAudioContext
+			)();
 		} catch (e) {
 			console.error('Web Audio API не поддерживается', e);
 			audioContext = null;
@@ -409,7 +413,40 @@
 		gameEnd();
 		if (difficulty) {
 			sendResults({
-				meta: buildRhythmMeta(difficulty, overpress),
+				meta: {
+					...buildRhythmMeta(difficulty, overpress),
+					cycles: '8',
+					rhythm_repetitions: JSON.stringify(
+						Array.from({ length: 4 }, (_, i) => {
+							const start = (i + 4) * intervalDuration;
+							return {
+								notes: melody.map((note) => note.step * stepDuration),
+								taps: userAttempts
+									.filter(
+										(t) =>
+											t.timeRel >= start &&
+											t.timeRel < start + intervalDuration
+									)
+									.map((t) => t.timeRel - start)
+							};
+						})
+					),
+					rhythm_guided: JSON.stringify(
+						Array.from({ length: 2 }, (_, i) => {
+							const start = (i + 2) * intervalDuration;
+							return {
+								notes: melody.map((note) => note.step * stepDuration),
+								taps: userAttempts
+									.filter(
+										(t) =>
+											t.timeRel >= start &&
+											t.timeRel < start + intervalDuration
+									)
+									.map((t) => t.timeRel - start)
+							};
+						})
+					)
+				},
 				results
 			});
 		} else {
@@ -446,8 +483,8 @@
 		const currentInterval = Math.floor(elapsedRel / intervalDuration);
 
 		// цвет дорожки по фазам
-		let laneColorStart = '#0b1120';
-		let laneColorEnd = '#020617';
+		let laneColorStart: string;
+		let laneColorEnd: string;
 
 		if (currentInterval < sampleRepeats) {
 			// зелёная: чистый эталон
@@ -716,7 +753,15 @@
 	</div>
 
 	<div class="canvas-shell">
-		<canvas bind:this={canvas} onclick={handleCanvasClick}></canvas>
+		<canvas
+			{@attach (node) => {
+				canvas = node;
+				return () => {
+					canvas = null;
+				};
+			}}
+			onclick={handleCanvasClick}
+		></canvas>
 		{#if !gameInitialized}
 			<div class="start-overlay flex flex-col">
 				<div class="overlay-text flex flex-col text-lg font-bold whitespace-pre-line">
@@ -773,19 +818,6 @@
 		gap: 0.4rem;
 	}
 
-	.title {
-		margin: 0;
-		font-size: 1.2rem;
-		font-weight: 600;
-		color: #f9fafb;
-	}
-
-	.subtitle {
-		margin: 0;
-		font-size: 0.9rem;
-		color: #cbd5f5;
-	}
-
 	.canvas-shell {
 		position: relative;
 		width: min(700px, 100%);
@@ -815,35 +847,6 @@
 			rgba(15, 23, 42, 0.7),
 			rgba(15, 23, 42, 0.95)
 		);
-	}
-
-	.difficulty-card {
-		max-width: 420px;
-		width: 100%;
-		padding: 1.5rem;
-		border-radius: 1rem;
-		background: rgba(15, 23, 42, 0.95);
-		border: 1px solid rgba(148, 163, 184, 0.6);
-		box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-		align-items: center;
-	}
-
-	.difficulty-title {
-		font-size: 1.1rem;
-		font-weight: 600;
-		color: #e5e7eb;
-		margin: 0;
-		text-align: center;
-	}
-
-	.difficulty-buttons {
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-		width: 100%;
 	}
 
 	:global(.difficulty-btn) {

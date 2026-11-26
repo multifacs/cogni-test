@@ -1,3 +1,4 @@
+import { ProtocolValidationError } from '$lib/exercises/protocol/validation';
 import { postResult, SessionOwnershipError } from '$lib/server/db/controllers/result.js';
 import { generateDevRandomResults, UnknownDevSlugError } from '$lib/server/db/seed/generators.js';
 import { json } from '@sveltejs/kit';
@@ -42,7 +43,8 @@ export const POST: RequestHandler<{
 		return json({ error: 'results are required' }, { status: 400 });
 	}
 	const { sessionId } = body;
-	const userid = cookies.get('user_id') as string;
+	const userid = cookies.get('user_id');
+	if (!userid) return json({ error: 'Unauthorized' }, { status: 401 });
 
 	console.log(userid, 'posted', body.results);
 	// postResult returns the sessionId for both a fresh insert and an
@@ -52,6 +54,8 @@ export const POST: RequestHandler<{
 		const storedSessionId = await postResult(body.results, slug, userid, sessionId);
 		return json({ sessionId: storedSessionId }, { status: 201 });
 	} catch (err) {
+		if (err instanceof ProtocolValidationError)
+			return json({ error: err.message }, { status: 400 });
 		if (err instanceof SessionOwnershipError) {
 			return json({ error: 'session belongs to another user' }, { status: 409 });
 		}

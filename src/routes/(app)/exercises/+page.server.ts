@@ -9,7 +9,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	const userId = cookies.get('user_id');
 	let predictedAge = null;
 	const exerciseSessionCounts: Record<string, number> = {};
-	if (!userId) return { exercises };
+	if (!userId) return { exercises: exercises.filter((e) => e.name !== 'emoji') };
 
 	const features = await getFeaturesFromDB(userId);
 	if (features) {
@@ -29,7 +29,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	}
 
 	return {
-		exercises,
+		exercises: exercises.filter((e) => e.name !== 'emoji'),
 		userId,
 		predictedAge,
 		exerciseSessionCounts

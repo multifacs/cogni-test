@@ -46,10 +46,10 @@
 		console.log('Interval worker message:', e.data);
 		if (e.data === 'tick') {
 			currentTime = Date.now();
-			if (timerEndsAt && currentTime >= timerEndsAt) {
+			if (timerEndsAt && currentTime > timerEndsAt) {
 				intervalWorker.postMessage('stop');
 				intervalWorker.terminate();
-				phase = 'recall';
+				openRecall();
 				timerEndsAt = null;
 				showLocalNotification();
 			}
@@ -126,7 +126,8 @@
 		| 'replace-adj'
 		| 'replace-noun'
 		| 'wait'
-		| 'recall' = $state('category-select');
+		| 'recall'
+		| 'finished' = $state('category-select');
 
 	let recalledCombos: string[] = $state([]);
 	let input1 = $state('');
@@ -135,6 +136,24 @@
 
 	// let countdown = $state(30);
 	let timerEndsAt = $state<number | null>(null);
+	let createdAtMs = $state(0);
+	let recallOpenedAt = $state(0);
+	let selectedDelaySeconds = $state(0);
+	let recallDeadline = $state(0);
+	let finishing = false;
+	function openRecall() {
+		if (phase === 'recall' || phase === 'finished') return;
+		recallOpenedAt = Date.now();
+		recallDeadline = recallOpenedAt + 120000;
+		phase = 'recall';
+	}
+	onMount(() => {
+		const timer = setInterval(() => {
+			currentTime = Date.now();
+			if (phase === 'recall' && currentTime >= recallDeadline) void finishRecall();
+		}, 100);
+		return () => clearInterval(timer);
+	});
 	let currentTime = $state(Date.now());
 
 	const isOnline = $state(navigator.onLine);
@@ -247,6 +266,8 @@
 
 			// Calculate timer end time (Unix timestamp in milliseconds)
 			const now = Date.now();
+			createdAtMs = now;
+			selectedDelaySeconds = waitTime;
 			timerEndsAt = now + waitTime * 1000;
 			currentTime = now;
 
@@ -255,7 +276,9 @@
 			const session: WordMorphingSession = {
 				timerEndsAt,
 				expectedCombos: [...expectedCombos], // Create a plain array copy
-				category
+				category,
+				createdAtMs,
+				selectedDelaySeconds
 			};
 			await localforage.setItem('wordMorphingSession', session);
 
@@ -338,12 +361,9 @@
 	}
 
 	async function finishRecall() {
+		if (finishing || phase !== 'recall') return;
+		finishing = true;
 		setRecalledCombos();
-
-		const waitTime =
-			selectedTimeOption.name === 'Пользовательский'
-				? customTimeInSeconds
-				: selectedTimeOption.seconds;
 
 		const originalCombo =
 			category === 'words'
@@ -362,10 +382,15 @@
 				recalledCombo: recalled || null,
 				isCorrect,
 				originalCombo,
-				durationSeconds: waitTime
+				durationSeconds: selectedDelaySeconds,
+				createdAtMs,
+				recallOpenedAt,
+				recallDurationMs: Math.min(120000, Date.now() - recallOpenedAt),
+				timedOut: Date.now() >= recallDeadline
 			};
 		});
 
+		phase = 'finished';
 		sendResults(detailRows);
 		gameEnd();
 
@@ -409,6 +434,10 @@
 			if (session) {
 				timerEndsAt = session.timerEndsAt;
 				currentTime = Date.now();
+				createdAtMs = session.createdAtMs ?? session.timerEndsAt - 30000;
+				selectedDelaySeconds = session.selectedDelaySeconds ?? 30;
+				customTimeInSeconds = selectedDelaySeconds;
+				selectedTimeOption = timeOptions[3];
 				expectedCombos = session.expectedCombos;
 				category = session.category;
 
@@ -420,11 +449,11 @@
 				}
 
 				// Check if timer has already expired
-				if (currentTime >= timerEndsAt) {
-					phase = 'recall';
+				if (currentTime > timerEndsAt) {
+					openRecall();
 					timerEndsAt = null;
 					// Clear expired session
-					await localforage.removeItem('wordMorphingSession');
+
 					return;
 				}
 
@@ -500,13 +529,22 @@
 	{:else if phase === 'replace-noun'}
 		<ReplaceNoun {category} {nounChoices} {colorChoices} {currentShape} {setNoun} />
 	{:else if phase === 'wait'}
-	<WaitTimer {timerEndsAt} {currentTime} />
-	<ProgressBar
-		min={0}
-		max={waitDuration}
-		progress={Math.min(waitDuration, Math.max(0, waitDuration - ((timerEndsAt ?? 0) - currentTime) / 1000))}
-	/>
+		<WaitTimer {timerEndsAt} {currentTime} />
+		<ProgressBar
+			min={0}
+			max={waitDuration}
+			progress={Math.min(
+				waitDuration,
+				Math.max(0, waitDuration - ((timerEndsAt ?? 0) - currentTime) / 1000)
+			)}
+		/>
 	{:else if phase === 'recall'}
+		<p>
+			Задержка: {selectedDelaySeconds} с · Фактическая задержка: {Math.round(
+				(recallOpenedAt - createdAtMs) / 1000
+			)} с
+		</p>
+		<ProgressBar min={0} max={120000} progress={Math.max(0, recallDeadline - currentTime)} />
 		<Recall {category} bind:input1 bind:input2 bind:input3 onFinishRecall={finishRecall} />
 	{/if}
 </div>
