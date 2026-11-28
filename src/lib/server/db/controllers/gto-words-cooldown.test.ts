@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { user, session } from '$lib/server/db/schema';
-import { gtoSession } from '$lib/server/db/models/gto';
+import { gtoSession, gtoSessionParticipant, gtoWordSet } from '$lib/server/db/models/gto';
 
 vi.mock('$lib/server/db', async () => {
 	const { drizzle } = await import('drizzle-orm/libsql');
@@ -24,7 +24,13 @@ vi.mock('$lib/server/db', async () => {
 });
 
 import { db } from '$lib/server/db';
-import { getParticipantLastResultAt } from './gto';
+import {
+	canEnterGtoWords,
+	finishMemorizingGtoWords,
+	getParticipantLastResultAt,
+	getWordSetOptions,
+	selectParticipantWordSet
+} from './gto';
 
 async function seedUser(id: string) {
 	await db.insert(user).values({
@@ -57,8 +63,48 @@ async function seedTestSession(userId: string, gtoSessionId: string | null, crea
 
 beforeEach(async () => {
 	await db.delete(session);
+	await db.delete(gtoSessionParticipant);
+	await db.delete(gtoWordSet);
 	await db.delete(gtoSession);
 	await db.delete(user);
+});
+
+it('starts the words timer only after memorization, independently of tests', async () => {
+	await seedUser('u1');
+	await seedGtoSession('gs1');
+	await db.insert(gtoSessionParticipant).values({ gtoSessionId: 'gs1', userId: 'u1' });
+	await db.insert(gtoWordSet).values({
+		id: 'set-1',
+		setNumber: 1,
+		word1: 'one',
+		word2: 'two',
+		word3: 'three',
+		word4: 'four',
+		word5: 'five'
+	});
+
+	await expect(getWordSetOptions()).resolves.toEqual([{ id: 'set-1', number: 1 }]);
+	await expect(selectParticipantWordSet('gs1', 'u1', 'missing')).resolves.toBe(false);
+	await expect(selectParticipantWordSet('gs1', 'u1', 'set-1')).resolves.toBe(true);
+	await expect(selectParticipantWordSet('gs1', 'u1', 'set-1')).resolves.toBe(false);
+
+	const [memorizing] = await db.select().from(gtoSessionParticipant);
+	expect(memorizing.isMemorizingWords).toBe(true);
+	expect(memorizing.wordSetSelectedAt).toBeNull();
+	expect(canEnterGtoWords('active', memorizing)).toBe(false);
+	await expect(finishMemorizingGtoWords('gs1', 'u1')).resolves.toBe(true);
+	await expect(finishMemorizingGtoWords('gs1', 'u1')).resolves.toBe(false);
+	const [participant] = await db.select().from(gtoSessionParticipant);
+	expect(participant.isMemorizingWords).toBe(false);
+	expect(participant.wordSetSelectedAt).not.toBeNull();
+	expect(participant.hasCompletedTests).toBe(false);
+	expect(canEnterGtoWords('active', participant)).toBe(false);
+	expect(
+		canEnterGtoWords('active', {
+			...participant,
+			wordSetSelectedAt: new Date(Date.now() - 5 * 60 * 1000).toISOString()
+		})
+	).toBe(true);
 });
 
 describe('getParticipantLastResultAt', () => {

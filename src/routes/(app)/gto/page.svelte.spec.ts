@@ -52,11 +52,16 @@ vi.mock('$lib/exercises', () => ({
 
 function makeData(
 	overrides: Partial<
-		Pick<PageProps['data'], 'profileSurvey' | 'activeSessions' | 'completedSessions'>
+		Pick<
+			PageProps['data'],
+			'profileSurvey' | 'activeSessions' | 'completedSessions' | 'memorization'
+		>
 	> = {}
 ): PageProps['data'] {
 	return {
 		activeSessions: [],
+		wordSets: [],
+		memorization: null,
 		completedSessions: [],
 		userId: 'user-1',
 		// Данные родительского layout ((app)/+layout.server.ts)
@@ -98,6 +103,31 @@ afterEach(() => {
 });
 
 // ─── Тесты ────────────────────────────────────────────────────────────
+
+it('скрывает слова при потере фокуса и PrintScreen, блокирует копирование', async () => {
+	const { container } = await render(Page, {
+		props: {
+			data: makeData({ memorization: { sessionId: 'sess-2', words: ['река'] } }),
+			form: null
+		}
+	});
+	const words = container.querySelector('dialog ol')!;
+	const copy = new Event('copy', { bubbles: true, cancelable: true });
+	words.dispatchEvent(copy);
+	expect(copy.defaultPrevented).toBe(true);
+
+	window.dispatchEvent(new Event('blur'));
+	await flushUpdate();
+	expect(words.classList.contains('invisible')).toBe(true);
+
+	window.dispatchEvent(new Event('focus'));
+	await flushUpdate();
+	expect(words.classList.contains('invisible')).toBe(false);
+
+	window.dispatchEvent(new KeyboardEvent('keyup', { key: 'PrintScreen' }));
+	await flushUpdate();
+	expect(words.classList.contains('invisible')).toBe(true);
+});
 
 describe('/gto — кнопка «Заполнить анкету»', () => {
 	it('рендерится при установленном gtoId и пустом списке сессий (empty state)', async () => {
@@ -171,6 +201,9 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 							name: 'Активная сессия',
 							status: 'active',
 							hasCompletedTests: false,
+							wordSetId: null,
+							wordSetSelectedAt: null,
+							isMemorizingWords: false,
 							hasSubmittedWords: false,
 							currentTestIndex: 0
 						}

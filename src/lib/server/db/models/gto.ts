@@ -43,6 +43,10 @@ export const gtoSessionParticipant = sqliteTable(
 		wordScore: integer('word_score'),
 		submittedWords: text('submitted_words'), // JSON array of words the participant typed
 		wordSetId: text('word_set_id').references(() => gtoWordSet.id),
+		wordSetSelectedAt: text('word_set_selected_at'),
+		isMemorizingWords: integer('is_memorizing_words', { mode: 'boolean' })
+			.notNull()
+			.default(false),
 		createdAt: text('created_at')
 			.default(sql`CURRENT_TIMESTAMP`)
 			.notNull()
