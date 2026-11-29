@@ -1,6 +1,10 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { saveSubmittedWords, getGtoSessionById } from '$lib/server/db/controllers/gto';
+import {
+	canEnterGtoWords,
+	saveSubmittedWords,
+	getGtoSessionById
+} from '$lib/server/db/controllers/gto';
 
 export const POST: RequestHandler = async ({ request, params, cookies }) => {
 	const userId = cookies.get('user_id');
@@ -11,6 +15,9 @@ export const POST: RequestHandler = async ({ request, params, cookies }) => {
 	const participant = sessionDetail.participants.find((p) => p.userId === userId);
 	if (!participant) {
 		return json({ error: 'You are not a participant of this session' }, { status: 403 });
+	}
+	if (!canEnterGtoWords(sessionDetail.status, participant)) {
+		return json({ error: 'Ввод слов пока недоступен.' }, { status: 409 });
 	}
 
 	const body = await request.json();
