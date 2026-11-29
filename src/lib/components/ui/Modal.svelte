@@ -1,5 +1,5 @@
 <script lang="ts">
-	let { showModal = $bindable(), header, children } = $props();
+	let { showModal = $bindable(), header, children, dismissible = true } = $props();
 
 	let dialog: HTMLDialogElement | undefined = $state();
 
@@ -14,8 +14,11 @@
 	class="fixed inset-0 z-999 grid min-h-screen min-w-screen place-items-center bg-black/20 text-justify backdrop-blur-sm"
 	bind:this={dialog}
 	onclose={() => (showModal = false)}
+	oncancel={(event) => {
+		if (!dismissible) event.preventDefault();
+	}}
 	onclick={(e) => {
-		if (e.target === dialog) dialog.close();
+		if (dismissible && e.target === dialog) dialog.close();
 	}}
 >
 	<div

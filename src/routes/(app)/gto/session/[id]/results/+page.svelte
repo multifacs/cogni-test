@@ -1,411 +1,335 @@
-<script lang="ts">
+﻿<script lang="ts">
 	import Button from '$lib/components/ui/Button.svelte';
 	import type { PageProps } from './$types';
 	import { getContext, onMount } from 'svelte';
+	import type { SimpleTestMetrics } from '$lib/server/db/controllers/gto';
+
+	type TimingMetrics = Pick<SimpleTestMetrics, 'meanTime' | 'stdDevTime'>;
 
 	let { data }: PageProps = $props();
 
-	function fmt(val: number | null, decimals = 2): string {
-		if (val === null) return '—';
-		return val.toFixed(decimals);
-	}
-
-	function pct(val: number): string {
-		return (val * 100).toFixed(1) + '%';
-	}
-
+	const decimal = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+	const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 });
 	const m = $derived(data.metrics);
+	const ravenDifficulty = $derived([
+		{ label: 'Лёгкие', result: m.raven.byDifficulty.level1 },
+		{ label: 'Средние', result: m.raven.byDifficulty.level2 },
+		{ label: 'Сложные', result: m.raven.byDifficulty.level3 }
+	]);
+	const simpleTests = $derived([
+		{ title: 'Арифметика', result: m.math },
+		{ title: 'Память', result: m.memory },
+		{ title: 'Ласточка', result: m.swallow }
+	]);
+	const additional = $derived(
+		[
+			{ label: 'Тест на баланс', value: m.editableMetrics.balanceTest },
+			{ label: 'Лабиринт · вопрос 1', value: m.editableMetrics.mazeQ1 },
+			{ label: 'Лабиринт · вопрос 2', value: m.editableMetrics.mazeQ2 },
+			{ label: 'Лабиринт · вопрос 3', value: m.editableMetrics.mazeQ3 },
+			{ label: 'Лабиринт VR · номер', value: m.editableMetrics.mazeVRNumber },
+			{ label: 'Лабиринт VR · файл', value: m.editableMetrics.mazeVRFileName },
+			{ label: 'Тест «Кнопочки» · номер', value: m.editableMetrics.buttonTestNumber },
+			{ label: 'Тест «Кнопочки» · файл', value: m.editableMetrics.buttonTestFileName },
+			{ label: 'Логика', value: m.editableMetrics.logic }
+		].filter(({ value }) => value !== null && value !== '')
+	);
+
+	function seconds(value: number | null): string {
+		return value === null ? '—' : `${decimal.format(value)} с`;
+	}
 
 	const headerContext = getContext<{ value: string }>('headerText');
-
 	onMount(() => {
-		if (headerContext) {
-			headerContext.value = data.session.name;
-		}
+		if (headerContext) headerContext.value = data.session.name;
 	});
 </script>
 
-<main class="main overflow-auto p-4">
-	<div class="flex flex-col gap-5">
-		<!-- Certificate -->
+{#snippet metric(label: string, value: string | number)}
+	<div class="metric">
+		<dt>{label}</dt>
+		<dd>{value}</dd>
+	</div>
+{/snippet}
+
+{#snippet accuracy(label: string, value: number)}
+	<div class="accuracy">
+		<div class="flex flex-wrap items-baseline justify-between gap-x-3">
+			<span>{label}</span>
+			<strong class="text-lg text-(--button-green-text) tabular-nums"
+				>{percent.format(value)}</strong
+			>
+		</div>
+		<meter class="accuracy-meter" min="0" max="1" {value} aria-label={label}></meter>
+	</div>
+{/snippet}
+
+{#snippet timings(result: TimingMetrics)}
+	<dl class="metrics">
+		{@render metric('Среднее время', seconds(result.meanTime))}
+		{@render metric('Разброс времени', seconds(result.stdDevTime))}
+	</dl>
+{/snippet}
+
+{#snippet empty()}
+	<p class="text-sm text-(--main-text-color)/75">Результат пока недоступен</p>
+{/snippet}
+
+<main class="main flex flex-col overflow-auto">
+	<div class="mx-auto my-auto flex w-full max-w-6xl shrink-0 flex-col gap-6 sm:gap-8">
 		{#if data.session.status === 'completed'}
 			<div class="flex flex-col items-center gap-2">
-				<Button color="purple" disabled>Скачать сертификат — в разработке</Button>
-				<p class="text-center text-sm text-gray-600">
-					Скачивание сертификата пока недоступно. Результаты тестирования доступны ниже.
+				<Button color="blue" disabled>Скачать сертификат — в разработке</Button>
+				<p class="text-center text-sm text-(--main-text-color)/75">
+					Скачивание сертификата пока недоступно.
 				</p>
 			</div>
 		{/if}
 
-		<!-- Word score -->
-		{#if m.wordScore !== null}
-			<div class="rounded-xl border border-violet-300/60 bg-[#d4b8e8]/40 p-4">
-				<h3 class="mb-2 text-center text-sm font-semibold text-violet-800">
-					Последовательность слов
-				</h3>
-				<div class="flex items-center gap-3">
-					<span class="text-3xl font-bold text-violet-800">{m.wordScore}</span>
-					<span class="text-sm text-violet-900">из 5 слов</span>
-				</div>
-				{#if m.submittedWords}
-					<div class="mt-2 flex flex-wrap gap-1.5">
-						{#each m.submittedWords as word, i (i)}
-							<span
-								class="rounded-md bg-violet-200/70 px-2 py-0.5 text-sm text-violet-900"
-								>{i + 1}. {word}</span
-							>
-						{/each}
-					</div>
-				{/if}
+		<section class="glass-card result-card" aria-labelledby="words-heading">
+			<h2 id="words-heading">Последовательность слов</h2>
+			{#if m.wordScore !== null}
+				<p class="flex flex-wrap items-baseline gap-x-2">
+					<strong class="text-4xl leading-none text-(--main-accent-color) tabular-nums"
+						>{m.wordScore}</strong
+					>
+					<span class="font-medium">из 5 слов на своих местах</span>
+				</p>
+			{:else if m.submittedWords?.length}
+				<p>Слова отправлены. Оценка пока недоступна.</p>
+			{:else}
+				<p>Слова ещё не отправлены.</p>
+			{/if}
+			{#if m.submittedWords?.length}
+				<ol aria-label="Отправленные слова" class="flex flex-wrap gap-2">
+					{#each m.submittedWords as word, index (index)}
+						<li
+							class="min-w-0 rounded-lg bg-(--main-bg-color) px-3 py-1.5 text-sm wrap-anywhere"
+						>
+							{index + 1}. {word}
+						</li>
+					{/each}
+				</ol>
+			{/if}
+		</section>
+
+		<section class="flex flex-col gap-3 sm:gap-4" aria-labelledby="tests-heading">
+			<h2 id="tests-heading" class="section-heading">Электронные тесты</h2>
+			<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+				{#each simpleTests as test (test.title)}
+					<article class="glass-card result-card">
+						<h3>{test.title}</h3>
+						{#if test.result.meanTime !== null}
+							{@render accuracy('Точность', test.result.accuracy)}
+							{@render timings(test.result)}
+						{:else}
+							{@render empty()}
+						{/if}
+					</article>
+				{/each}
 			</div>
+			<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+				<article class="glass-card result-card">
+					<h3>Тест Мюнстерберга</h3>
+					{#if m.munsterberg.totalWordsHidden > 0}
+						{@render accuracy('Найдено слов', m.munsterberg.fractionGuessed)}
+						<dl class="metrics">
+							{@render metric('Всего слов', m.munsterberg.totalWordsHidden)}
+						</dl>
+						{@render timings(m.munsterberg)}
+					{:else}
+						{@render empty()}
+					{/if}
+				</article>
+
+				<article class="glass-card result-card">
+					<h3>Матрицы Равена</h3>
+					{#if m.raven.totalQuestions > 0}
+						{@render accuracy('Точность', m.raven.accuracy)}
+						<dl class="metrics">
+							{@render metric(
+								'Верные ответы',
+								`${m.raven.correctCount} из ${m.raven.totalQuestions}`
+							)}
+							{@render metric(
+								'Среднее время',
+								seconds(m.raven.averageResponseTimeMs / 1000)
+							)}
+						</dl>
+						<details class="stage">
+							<summary>По сложности и типам задач</summary>
+							<dl class="metrics mt-2">
+								{#each ravenDifficulty as entry (entry.label)}
+									{@render metric(
+										entry.label,
+										`${entry.result.correct} из ${entry.result.total}`
+									)}
+								{/each}
+								{#each Object.entries(m.raven.byTaskClass) as [key, result] (key)}
+									{@render metric(
+										result.label,
+										`${result.correct} из ${result.total}`
+									)}
+								{/each}
+							</dl>
+						</details>
+					{:else}
+						{@render empty()}
+					{/if}
+				</article>
+			</div>
+			<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+				<article class="glass-card result-card">
+					<h3>Струп</h3>
+					{#each [m.stroop.stage1, m.stroop.stage2, m.stroop.stage3] as stage, index (index)}
+						<div class="stage">
+							<h4>Этап {index + 1}</h4>
+							{#if stage.meanTime !== null}
+								{@render accuracy('Точность', stage.accuracy)}
+								{@render timings(stage)}
+							{:else}
+								{@render empty()}
+							{/if}
+						</div>
+					{/each}
+				</article>
+
+				<article class="glass-card result-card">
+					<h3>Кампиметрия</h3>
+					{#each [m.campimetry.stage1, m.campimetry.stage2] as stage, index (index)}
+						<div class="stage">
+							<h4>Этап {index + 1}</h4>
+							{#if stage.meanTime !== null}
+								{@render timings(stage)}
+								<dl class="metrics">
+									{@render metric(
+										'Среднее отклонение',
+										stage.meanDelta === null
+											? '—'
+											: decimal.format(stage.meanDelta)
+									)}
+								</dl>
+							{:else}
+								{@render empty()}
+							{/if}
+						</div>
+					{/each}
+					{#if m.campimetry.stage2.meanTime !== null}
+						<details class="stage">
+							<summary>Ответы второго этапа</summary>
+							<dl class="metrics mt-2">
+								{@render metric(
+									'Недостаточное нажатие',
+									m.campimetry.stage2Breakdown.underPress
+								)}
+								{@render metric(
+									'Точное нажатие',
+									m.campimetry.stage2Breakdown.exact
+								)}
+								{@render metric(
+									'Избыточное нажатие',
+									m.campimetry.stage2Breakdown.overPress
+								)}
+							</dl>
+						</details>
+					{/if}
+				</article>
+			</div>
+		</section>
+
+		{#if additional.length}
+			<details class="glass-card result-card">
+				<summary>Дополнительные данные</summary>
+				<dl class="metrics mt-3 grid-cols-1 gap-x-6 sm:grid-cols-2">
+					{#each additional as entry (entry.label)}
+						{@render metric(entry.label, entry.value ?? '—')}
+					{/each}
+				</dl>
+			</details>
 		{/if}
-
-		<!-- Test metrics grid -->
-		<div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-			<!-- Stroop -->
-			<div
-				class="rounded-xl border border-gray-200/60 bg-white/70 p-3 shadow-sm backdrop-blur-sm"
-			>
-				<h4
-					class="mb-2 text-center text-xs font-semibold tracking-wider text-blue-700 uppercase"
-				>
-					Струп
-				</h4>
-				<div class="flex flex-col gap-1.5 text-sm">
-					{#each [{ label: 'Этап 1', data: m.stroop.stage1 }, { label: 'Этап 2', data: m.stroop.stage2 }, { label: 'Этап 3', data: m.stroop.stage3 }] as stage (stage.label)}
-						<div class="flex items-center gap-2">
-							<span class="w-16 shrink-0 text-xs text-gray-500">{stage.label}</span>
-							<span class="tabular-nums">{fmt(stage.data.meanTime)}с</span>
-							<span class="text-xs text-gray-500">σ{fmt(stage.data.stdDevTime)}</span>
-							<span
-								class="ml-auto tabular-nums {stage.data.accuracy >= 0.8
-									? 'text-green-700'
-									: stage.data.accuracy >= 0.5
-										? 'text-amber-700'
-										: 'text-red-700'}"
-							>
-								{pct(stage.data.accuracy)}
-							</span>
-						</div>
-					{/each}
-				</div>
-			</div>
-
-			<!-- Math -->
-			<div
-				class="rounded-xl border border-gray-200/60 bg-white/70 p-3 shadow-sm backdrop-blur-sm"
-			>
-				<h4
-					class="mb-2 text-center text-xs font-semibold tracking-wider text-emerald-700 uppercase"
-				>
-					Арифметика
-				</h4>
-				<div class="flex flex-col gap-1 text-sm">
-					<div class="flex items-center gap-2">
-						<span class="w-16 shrink-0 text-xs text-gray-500">Среднее</span>
-						<span class="tabular-nums">{fmt(m.math.meanTime)}с</span>
-					</div>
-					<div class="flex items-center gap-2">
-						<span class="w-16 shrink-0 text-xs text-gray-500">σ</span>
-						<span class="tabular-nums">{fmt(m.math.stdDevTime)}</span>
-					</div>
-					<div class="flex items-center gap-2">
-						<span class="w-16 shrink-0 text-xs text-gray-500">Точность</span>
-						<span
-							class="tabular-nums {m.math.accuracy >= 0.8
-								? 'text-green-700'
-								: m.math.accuracy >= 0.5
-									? 'text-amber-700'
-									: 'text-red-700'}"
-						>
-							{pct(m.math.accuracy)}
-						</span>
-					</div>
-				</div>
-			</div>
-
-			<!-- Munsterberg -->
-			<div
-				class="rounded-xl border border-gray-200/60 bg-white/70 p-3 shadow-sm backdrop-blur-sm"
-			>
-				<h4
-					class="mb-2 text-center text-xs font-semibold tracking-wider text-amber-700 uppercase"
-				>
-					Мюнстерберг
-				</h4>
-				<div class="flex flex-col gap-1 text-sm">
-					<div class="flex items-center gap-2">
-						<span class="w-16 shrink-0 text-xs text-gray-500">Среднее</span>
-						<span class="tabular-nums">{fmt(m.munsterberg.meanTime)}с</span>
-					</div>
-					<div class="flex items-center gap-2">
-						<span class="w-16 shrink-0 text-xs text-gray-500">σ</span>
-						<span class="tabular-nums">{fmt(m.munsterberg.stdDevTime)}</span>
-					</div>
-					<div class="flex items-center gap-2">
-						<span class="w-16 shrink-0 text-xs text-gray-500">Доля</span>
-						<span class="tabular-nums">{pct(m.munsterberg.fractionGuessed)}</span>
-					</div>
-					<div class="flex items-center gap-2">
-						<span class="w-16 shrink-0 text-xs text-gray-500">Кол-во</span>
-						<span class="tabular-nums">{m.munsterberg.totalWordsHidden}</span>
-					</div>
-				</div>
-			</div>
-
-			<!-- Campimetry -->
-			<div
-				class="rounded-xl border border-gray-200/60 bg-white/70 p-3 shadow-sm backdrop-blur-sm"
-			>
-				<h4
-					class="mb-2 text-center text-xs font-semibold tracking-wider text-rose-700 uppercase"
-				>
-					Кампиметрия
-				</h4>
-				<div class="flex flex-col gap-1.5 text-sm">
-					{#each [{ label: 'Этап 1', data: m.campimetry.stage1 }, { label: 'Этап 2', data: m.campimetry.stage2 }] as stage (stage.label)}
-						<div class="flex flex-col gap-1">
-							<span class="text-xs text-gray-500">{stage.label}</span>
-							<div class="flex items-center gap-2 pl-2">
-								<span class="tabular-nums">{fmt(stage.data.meanTime)}с</span>
-								<span class="text-xs text-gray-500"
-									>σ{fmt(stage.data.stdDevTime)}</span
-								>
-								<span class="text-xs text-gray-500"
-									>δ{fmt(stage.data.meanDelta)}</span
-								>
-							</div>
-						</div>
-					{/each}
-					<div class="mt-1 border-t border-gray-200 pt-1">
-						<span class="text-xs text-gray-500">Разброс (эт. 2)</span>
-						<div class="flex gap-3 pl-2 text-xs">
-							<span class="text-amber-700"
-								>Недож: {m.campimetry.stage2Breakdown.underPress}</span
-							>
-							<span class="text-green-700"
-								>Точно: {m.campimetry.stage2Breakdown.exact}</span
-							>
-							<span class="text-red-700"
-								>Переж: {m.campimetry.stage2Breakdown.overPress}</span
-							>
-						</div>
-					</div>
-				</div>
-			</div>
-
-			<!-- Memory -->
-			<div
-				class="rounded-xl border border-gray-200/60 bg-white/70 p-3 shadow-sm backdrop-blur-sm"
-			>
-				<h4
-					class="mb-2 text-center text-xs font-semibold tracking-wider text-cyan-700 uppercase"
-				>
-					Память
-				</h4>
-				<div class="flex flex-col gap-1 text-sm">
-					<div class="flex items-center gap-2">
-						<span class="w-16 shrink-0 text-xs text-gray-500">Среднее</span>
-						<span class="tabular-nums">{fmt(m.memory.meanTime)}с</span>
-					</div>
-					<div class="flex items-center gap-2">
-						<span class="w-16 shrink-0 text-xs text-gray-500">σ</span>
-						<span class="tabular-nums">{fmt(m.memory.stdDevTime)}</span>
-					</div>
-					<div class="flex items-center gap-2">
-						<span class="w-16 shrink-0 text-xs text-gray-500">Точность</span>
-						<span
-							class="tabular-nums {m.memory.accuracy >= 0.8
-								? 'text-green-700'
-								: m.memory.accuracy >= 0.5
-									? 'text-amber-700'
-									: 'text-red-700'}"
-						>
-							{pct(m.memory.accuracy)}
-						</span>
-					</div>
-				</div>
-			</div>
-
-			<!-- Swallow -->
-			<div
-				class="rounded-xl border border-gray-200/60 bg-white/70 p-3 shadow-sm backdrop-blur-sm"
-			>
-				<h4
-					class="mb-2 text-center text-xs font-semibold tracking-wider text-teal-700 uppercase"
-				>
-					Ласточка
-				</h4>
-				<div class="flex flex-col gap-1 text-sm">
-					<div class="flex items-center gap-2">
-						<span class="w-16 shrink-0 text-xs text-gray-500">Среднее</span>
-						<span class="tabular-nums">{fmt(m.swallow.meanTime)}с</span>
-					</div>
-					<div class="flex items-center gap-2">
-						<span class="w-16 shrink-0 text-xs text-gray-500">σ</span>
-						<span class="tabular-nums">{fmt(m.swallow.stdDevTime)}</span>
-					</div>
-					<div class="flex items-center gap-2">
-						<span class="w-16 shrink-0 text-xs text-gray-500">Точность</span>
-						<span
-							class="tabular-nums {m.swallow.accuracy >= 0.8
-								? 'text-green-700'
-								: m.swallow.accuracy >= 0.5
-									? 'text-amber-700'
-									: 'text-red-700'}"
-						>
-							{pct(m.swallow.accuracy)}
-						</span>
-					</div>
-				</div>
-			</div>
-
-			<!-- Raven -->
-			<div
-				class="rounded-xl border border-gray-200/60 bg-white/70 p-3 shadow-sm backdrop-blur-sm"
-			>
-				<h4
-					class="mb-2 text-center text-xs font-semibold tracking-wider text-violet-700 uppercase"
-				>
-					Матрицы Равена
-				</h4>
-				<div class="flex flex-col gap-1 text-sm">
-					<div class="flex items-center gap-2">
-						<span class="w-20 shrink-0 text-xs text-gray-500">Всего</span>
-						<span class="tabular-nums"
-							>{m.raven.correctCount}/{m.raven.totalQuestions}</span
-						>
-					</div>
-					<div class="flex items-center gap-2">
-						<span class="w-20 shrink-0 text-xs text-gray-500">Точность</span>
-						<span
-							class="tabular-nums {m.raven.accuracy >= 0.8
-								? 'text-green-700'
-								: m.raven.accuracy >= 0.5
-									? 'text-amber-700'
-									: 'text-red-700'}"
-						>
-							{pct(m.raven.accuracy)}
-						</span>
-					</div>
-					<div class="flex items-center gap-2">
-						<span class="w-20 shrink-0 text-xs text-gray-500">Среднее</span>
-						<span class="tabular-nums"
-							>{fmt(m.raven.averageResponseTimeMs / 1000)}с</span
-						>
-					</div>
-				</div>
-
-				<div class="mt-2 border-t border-gray-200 pt-2">
-					<span class="text-xs text-gray-500">По сложности</span>
-					<div class="mt-1 grid grid-cols-3 gap-2 text-xs">
-						<div>
-							<span class="text-gray-500">Легкие</span>
-							<div class="tabular-nums">
-								{m.raven.byDifficulty.level1.correct}/{m.raven.byDifficulty.level1
-									.total}
-							</div>
-						</div>
-						<div>
-							<span class="text-gray-500">Средние</span>
-							<div class="tabular-nums">
-								{m.raven.byDifficulty.level2.correct}/{m.raven.byDifficulty.level2
-									.total}
-							</div>
-						</div>
-						<div>
-							<span class="text-gray-500">Сложные</span>
-							<div class="tabular-nums">
-								{m.raven.byDifficulty.level3.correct}/{m.raven.byDifficulty.level3
-									.total}
-							</div>
-						</div>
-					</div>
-				</div>
-
-				{#if Object.keys(m.raven.byTaskClass).length > 0}
-					<div class="mt-2 border-t border-gray-200 pt-2">
-						<span class="text-xs text-gray-500">По классу задач</span>
-						<div class="mt-1 flex flex-col gap-0.5 text-xs">
-							{#each Object.entries(m.raven.byTaskClass) as [tc, info] (tc)}
-								<div class="flex items-center justify-between">
-									<span class="text-gray-500">{info.label}</span>
-									<span class="tabular-nums">{info.correct}/{info.total}</span>
-								</div>
-							{/each}
-						</div>
-					</div>
-				{/if}
-			</div>
-		</div>
-
-		<!-- Editable metrics (read-only) -->
-		<div class="rounded-lg border border-gray-200 bg-white/40 p-4">
-			<h4
-				class="mb-3 text-center text-xs font-semibold tracking-wider text-gray-500 uppercase"
-			>
-				Дополнительные данные
-			</h4>
-			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-				<div class="flex flex-col gap-1">
-					<span class="text-xs text-gray-500">Тест на баланс</span>
-					<span class="text-sm">{m.editableMetrics.balanceTest ?? '—'}</span>
-				</div>
-				<div class="flex flex-col gap-1">
-					<span class="text-xs text-gray-500">Лабиринт Q1</span>
-					<span class="text-sm"
-						>{m.editableMetrics.mazeQ1 !== null ? m.editableMetrics.mazeQ1 : '—'}</span
-					>
-				</div>
-				<div class="flex flex-col gap-1">
-					<span class="text-xs text-gray-500">Лабиринт Q2</span>
-					<span class="text-sm"
-						>{m.editableMetrics.mazeQ2 !== null ? m.editableMetrics.mazeQ2 : '—'}</span
-					>
-				</div>
-				<div class="flex flex-col gap-1">
-					<span class="text-xs text-gray-500">Лабиринт Q3</span>
-					<span class="text-sm"
-						>{m.editableMetrics.mazeQ3 !== null ? m.editableMetrics.mazeQ3 : '—'}</span
-					>
-				</div>
-				<div class="flex flex-col gap-1">
-					<span class="text-xs text-gray-500">Лабиринт VR №</span>
-					<span class="text-sm"
-						>{m.editableMetrics.mazeVRNumber !== null
-							? m.editableMetrics.mazeVRNumber
-							: '—'}</span
-					>
-				</div>
-				<div class="flex flex-col gap-1">
-					<span class="text-xs text-gray-500">Лабиринт VR файл</span>
-					<span class="truncate text-sm">{m.editableMetrics.mazeVRFileName ?? '—'}</span>
-				</div>
-				<div class="flex flex-col gap-1">
-					<span class="text-xs text-gray-500">Кнопочки №</span>
-					<span class="text-sm"
-						>{m.editableMetrics.buttonTestNumber !== null
-							? m.editableMetrics.buttonTestNumber
-							: '—'}</span
-					>
-				</div>
-				<div class="flex flex-col gap-1">
-					<span class="text-xs text-gray-500">Кнопочки файл</span>
-					<span class="truncate text-sm"
-						>{m.editableMetrics.buttonTestFileName ?? '—'}</span
-					>
-				</div>
-				<div class="flex flex-col gap-1">
-					<span class="text-xs text-gray-500">Логика</span>
-					<span class="text-sm"
-						>{m.editableMetrics.logic !== null ? m.editableMetrics.logic : '—'}</span
-					>
-				</div>
-			</div>
-		</div>
 	</div>
 </main>
 
 <section class="low-content flex items-center justify-center">
-	<Button color="red" goto="/gto">Назад к списку сессий</Button>
+	<Button color="blue" goto="/gto">Назад к списку сессий</Button>
 </section>
+
+<style>
+	.result-card {
+		display: grid;
+		align-content: start;
+		gap: 0.875rem;
+		min-width: 0;
+		padding: clamp(1rem, 3vw, 1.5rem);
+		border: 1px solid color-mix(in srgb, var(--main-accent-color) 15%, transparent);
+	}
+
+	.result-card :is(h2, h3, h4, summary),
+	.result-card > summary,
+	.section-heading {
+		color: var(--main-accent-color);
+		font-weight: 600;
+	}
+
+	.result-card h3 {
+		font-size: 1.125rem;
+	}
+
+	.stage {
+		display: grid;
+		gap: 0.5rem;
+		border-top: 1px solid color-mix(in srgb, var(--main-accent-color) 15%, transparent);
+		padding-top: 0.75rem;
+	}
+
+	summary {
+		cursor: pointer;
+		padding-block: 0.25rem;
+	}
+
+	.metrics {
+		display: grid;
+		gap: 0.5rem;
+	}
+
+	.metric {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0.125rem 0.75rem;
+		font-size: 0.875rem;
+	}
+
+	.metric dd {
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		overflow-wrap: anywhere;
+	}
+
+	.accuracy {
+		display: grid;
+		gap: 0.25rem;
+		font-size: 0.875rem;
+	}
+
+	.accuracy-meter {
+		width: 100%;
+		height: 0.7rem;
+		accent-color: var(--button-green-hover);
+	}
+
+	.accuracy-meter::-webkit-meter-bar {
+		border: 0;
+		background: var(--main-bg-color);
+	}
+
+	.accuracy-meter::-webkit-meter-optimum-value {
+		border-radius: 1rem;
+		background: var(--button-green-hover);
+	}
+
+	.accuracy-meter::-moz-meter-bar {
+		border-radius: 1rem;
+		background: var(--button-green-hover);
+	}
+</style>

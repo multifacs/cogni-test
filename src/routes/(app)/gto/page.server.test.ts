@@ -1,6 +1,12 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { setGtoIdAndAutoAdd } from '$lib/server/db/controllers/gto';
-import type { Actions } from './$types';
+import {
+	getActiveGtoSessionsForUser,
+	getCompletedGtoSessionsForUser,
+	getWordSetOptions,
+	getWordSetWords,
+	setGtoIdAndAutoAdd
+} from '$lib/server/db/controllers/gto';
+import type { Actions, PageServerLoad } from './$types';
 
 const makeCookies = (userId?: string) => ({
 	get: (name: string) => (name === 'user_id' ? userId : undefined)
@@ -23,7 +29,9 @@ const makeActionEvent = (formData: Record<string, string>, userId = 'user-1'): A
 vi.mock('$lib/server/db/controllers/gto', () => ({
 	setGtoIdAndAutoAdd: vi.fn(),
 	getActiveGtoSessionsForUser: vi.fn(),
-	getCompletedGtoSessionsForUser: vi.fn()
+	getCompletedGtoSessionsForUser: vi.fn(),
+	getWordSetOptions: vi.fn(),
+	getWordSetWords: vi.fn()
 }));
 
 vi.mock('@sveltejs/kit', async () => {
@@ -37,6 +45,39 @@ vi.mock('@sveltejs/kit', async () => {
 });
 
 // ─── Tests ─────────────────────────────────────────────────────────────
+
+it('shows the selected set while memorizing and loads history only without current sessions', async () => {
+	const { load } = await import('./+page.server');
+	const event = { cookies: makeCookies('user-1') } as Parameters<PageServerLoad>[0];
+	vi.mocked(getWordSetOptions).mockResolvedValue([{ id: 'set-1', number: 1 }]);
+	vi.mocked(getWordSetWords).mockResolvedValue(['слово']);
+	vi.mocked(getActiveGtoSessionsForUser).mockResolvedValueOnce([
+		{
+			gtoSessionId: 'current',
+			name: 'Сессия',
+			status: 'active',
+			hasCompletedTests: false,
+			hasSubmittedWords: false,
+			currentTestIndex: 0,
+			wordSetId: 'set-1',
+			wordSetSelectedAt: null,
+			isMemorizingWords: true
+		}
+	]);
+
+	await expect(load(event)).resolves.toMatchObject({
+		memorization: { sessionId: 'current', words: ['слово'] },
+		completedSessions: []
+	});
+	expect(getCompletedGtoSessionsForUser).not.toHaveBeenCalled();
+	expect(getWordSetWords).toHaveBeenCalledWith('set-1');
+
+	vi.mocked(getActiveGtoSessionsForUser).mockResolvedValueOnce([]);
+	vi.mocked(getCompletedGtoSessionsForUser).mockResolvedValue([]);
+	await expect(load(event)).resolves.toMatchObject({ memorization: null });
+	expect(getCompletedGtoSessionsForUser).toHaveBeenCalledWith('user-1');
+	expect(getWordSetWords).toHaveBeenCalledTimes(1);
+});
 
 describe('(app) gto +page.server saveGtoId action', () => {
 	beforeEach(() => {
