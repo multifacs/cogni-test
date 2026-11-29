@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { isGtoVerdict, type GtoVerdict } from '$lib/gto/norms';
 import {
 	updateGtoSessionName,
 	completeGtoSession,
@@ -83,8 +84,60 @@ export const PATCH: RequestHandler = async ({ request, params, cookies }) => {
 					if (val !== null && val !== '') metrics[field] = val;
 				}
 
+				const verdict = data.get('verdict');
+				if (verdict !== null) {
+					const value = String(verdict);
+					if (value === '') {
+						metrics.verdict = null;
+					} else if (isGtoVerdict(value)) {
+						metrics.verdict = value;
+					} else {
+						return json({ error: 'Invalid verdict' }, { status: 400 });
+					}
+				}
+
 				await updateEditableMetrics(participantId, metrics);
 				return json({ success: true });
+			}
+			case 'setVerdicts': {
+				const raw = data.get('verdicts');
+				if (typeof raw !== 'string') {
+					return json({ error: 'Verdicts required' }, { status: 400 });
+				}
+
+				let parsed: unknown;
+				try {
+					parsed = JSON.parse(raw);
+				} catch {
+					return json({ error: 'Invalid verdicts payload' }, { status: 400 });
+				}
+
+				if (!Array.isArray(parsed)) {
+					return json({ error: 'Invalid verdicts payload' }, { status: 400 });
+				}
+
+				const updates: { participantId: string; verdict: GtoVerdict }[] = [];
+				for (const item of parsed) {
+					if (
+						typeof item !== 'object' ||
+						item === null ||
+						typeof (item as { participantId?: unknown }).participantId !== 'string' ||
+						!isGtoVerdict((item as { verdict?: unknown }).verdict)
+					) {
+						return json({ error: 'Invalid verdicts payload' }, { status: 400 });
+					}
+					updates.push({
+						participantId: (item as { participantId: string }).participantId,
+						verdict: (item as { verdict: GtoVerdict }).verdict
+					});
+				}
+
+				for (const update of updates) {
+					await updateEditableMetrics(update.participantId, {
+						verdict: update.verdict
+					});
+				}
+				return json({ success: true, updated: updates.length });
 			}
 			case 'addParticipant': {
 				const userId = data.get('userId') as string;

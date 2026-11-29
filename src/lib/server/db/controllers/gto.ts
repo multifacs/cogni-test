@@ -23,6 +23,7 @@ import { generate } from 'short-uuid';
 import { eq, and, desc, sql, inArray } from 'drizzle-orm';
 import { missingFieldLabels } from '$lib/survey-field-labels';
 import { getProfileSurvey, updateProfileSurvey } from './survey';
+import type { GtoVerdict } from '$lib/gto/norms';
 
 export { missingFieldLabels as computeMissingSurveyFieldLabels };
 
@@ -211,6 +212,7 @@ export type GtoEditableMetricDetail = {
 	buttonTestFileName: string | null;
 	logic: number | null;
 	wordSetNumber: number | null;
+	verdict: GtoVerdict | null;
 };
 
 export async function getGtoSessionById(id: string): Promise<GtoSessionDetail> {
@@ -245,7 +247,8 @@ export async function getGtoSessionById(id: string): Promise<GtoSessionDetail> {
 			buttonTestNumber: gtoEditableMetric.buttonTestNumber,
 			buttonTestFileName: gtoEditableMetric.buttonTestFileName,
 			logic: gtoEditableMetric.logic,
-			wordSetNumber: gtoEditableMetric.wordSetNumber
+			wordSetNumber: gtoEditableMetric.wordSetNumber,
+			verdict: gtoEditableMetric.verdict
 		})
 		.from(gtoSessionParticipant)
 		.innerJoin(user, eq(user.id, gtoSessionParticipant.userId))
@@ -276,7 +279,8 @@ export async function getGtoSessionById(id: string): Promise<GtoSessionDetail> {
 			buttonTestNumber: row.buttonTestNumber,
 			buttonTestFileName: row.buttonTestFileName,
 			logic: row.logic,
-			wordSetNumber: row.wordSetNumber
+			wordSetNumber: row.wordSetNumber,
+			verdict: row.verdict
 		}
 	}));
 
@@ -601,6 +605,7 @@ export type EditableMetricUpdate = Partial<{
 	buttonTestFileName: string;
 	logic: number;
 	wordSetNumber: number;
+	verdict: GtoVerdict | null;
 }>;
 
 export async function updateEditableMetrics(

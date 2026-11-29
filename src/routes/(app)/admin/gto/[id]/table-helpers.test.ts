@@ -16,7 +16,8 @@ describe('initMetricsDraft', () => {
 				buttonTestNumber: null,
 				buttonTestFileName: null,
 				logic: null,
-				wordSetNumber: null
+				wordSetNumber: null,
+				verdict: null
 			}
 		} as unknown as ParticipantMetrics;
 
@@ -46,7 +47,8 @@ describe('initMetricsDraft', () => {
 				buttonTestNumber: 7,
 				buttonTestFileName: 'bt.xls',
 				logic: 1,
-				wordSetNumber: 3
+				wordSetNumber: 3,
+				verdict: 'СЕРЕБРО'
 			}
 		} as unknown as ParticipantMetrics;
 
@@ -61,6 +63,7 @@ describe('initMetricsDraft', () => {
 		expect(draft.buttonTestFileName).toBe('bt.xls');
 		expect(draft.logic).toBe('1');
 		expect(draft.wordSetId).toBe('ws-99');
+		expect(draft.verdict).toBe('СЕРЕБРО');
 	});
 
 	it('handles zero correctly (not treating as null)', () => {
@@ -76,7 +79,8 @@ describe('initMetricsDraft', () => {
 				buttonTestNumber: 0,
 				buttonTestFileName: null,
 				logic: 0,
-				wordSetNumber: null
+				wordSetNumber: null,
+				verdict: null
 			}
 		} as unknown as ParticipantMetrics;
 
@@ -102,7 +106,8 @@ describe('initMetricsDraft', () => {
 				buttonTestNumber: null,
 				buttonTestFileName: null,
 				logic: null,
-				wordSetNumber: null
+				wordSetNumber: null,
+				verdict: null
 			}
 		} as unknown as ParticipantMetrics;
 
@@ -126,11 +131,13 @@ describe('collectMetricsFromDraft', () => {
 			buttonTestNumber: '3',
 			buttonTestFileName: 'btn.xls',
 			logic: '0.5',
-			wordSetId: 'ws-1'
+			wordSetId: 'ws-1',
+			verdict: 'БРОНЗА'
 		};
 
 		const payload = collectMetricsFromDraft(draft);
 		expect(payload).not.toHaveProperty('wordSetId');
+		expect(payload.verdict).toBe('БРОНЗА');
 		expect(payload.balanceTest).toBe('30-45');
 		expect(payload.mazeQ1).toBe('0.75');
 		expect(payload.mazeQ3).toBe('1');
@@ -154,7 +161,8 @@ describe('collectMetricsFromDraft', () => {
 				buttonTestNumber: 15,
 				buttonTestFileName: 'b.txt',
 				logic: 0,
-				wordSetNumber: null
+				wordSetNumber: null,
+				verdict: null
 			}
 		} as unknown as ParticipantMetrics;
 
@@ -171,9 +179,11 @@ describe('collectMetricsFromDraft', () => {
 		expect(payload.buttonTestFileName).toBe('b.txt');
 		expect(payload.logic).toBe('0');
 		expect(payload.wordSetId).toBeUndefined();
+		// Пустой вердикт отправляется явно — это очистка на сервере.
+		expect(payload.verdict).toBe('');
 	});
 
-	it('omits empty string values from payload', () => {
+	it('omits empty string values from payload (except explicit verdict clear)', () => {
 		const draft = {
 			balanceTest: '',
 			mazeQ1: '',
@@ -184,11 +194,12 @@ describe('collectMetricsFromDraft', () => {
 			buttonTestNumber: '',
 			buttonTestFileName: '',
 			logic: '',
-			wordSetId: ''
+			wordSetId: '',
+			verdict: ''
 		};
 
 		const payload = collectMetricsFromDraft(draft);
-		expect(Object.keys(payload)).toHaveLength(0);
+		expect(payload).toEqual({ verdict: '' });
 	});
 });
 
@@ -238,6 +249,7 @@ describe('rebuildDraftMap', () => {
 				buttonTestFileName: 'bt.xls',
 				logic: 1,
 				wordSetNumber: 3,
+				verdict: null,
 				...overrides
 			},
 			wordScore: null,
@@ -381,5 +393,16 @@ describe('rebuildDraftMap', () => {
 		expect(result.get('A')?.wordSetId).toBe('ws-new');
 		// Server-only field refreshed
 		expect(result.get('A')?.mazeQ1).toBe('0.5');
+	});
+
+	it('verdict re-sync: пересчитанный на сервере вердикт не теряется из старого драфта', () => {
+		const metrics = [makeParticipant('A', { verdict: 'ЗОЛОТО' })];
+		const prevDrafts = new Map([
+			['A', { ...initMetricsDraft(makeParticipant('A'), 'ws-A'), verdict: '' }]
+		]);
+
+		const result = rebuildDraftMap(metrics, new Map([['A', 'ws-A']]), prevDrafts, null);
+		expect(result.get('A')?.verdict).toBe('ЗОЛОТО');
+		expect(collectMetricsFromDraft(result.get('A')!).verdict).toBe('ЗОЛОТО');
 	});
 });

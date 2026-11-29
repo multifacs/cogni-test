@@ -14,6 +14,7 @@ export type MetricsDraft = {
 	buttonTestFileName: string;
 	logic: string;
 	wordSetId: string;
+	verdict: string;
 };
 
 export function initMetricsDraft(
@@ -37,7 +38,8 @@ export function initMetricsDraft(
 				: '',
 		buttonTestFileName: em.buttonTestFileName ?? '',
 		logic: em.logic !== null && em.logic !== undefined ? String(em.logic) : '',
-		wordSetId: wordSetId ?? ''
+		wordSetId: wordSetId ?? '',
+		verdict: em.verdict ?? ''
 	};
 }
 
@@ -59,6 +61,8 @@ export function collectMetricsFromDraft(draft: MetricsDraft): Record<string, str
 	if (draft.balanceTest) payload.balanceTest = draft.balanceTest;
 	if (draft.mazeVRFileName) payload.mazeVRFileName = draft.mazeVRFileName;
 	if (draft.buttonTestFileName) payload.buttonTestFileName = draft.buttonTestFileName;
+	// Пустая строка — явная очистка вердикта (сервер превратит её в null).
+	if (draft.verdict !== undefined) payload.verdict = draft.verdict;
 	return payload;
 }
 
@@ -77,7 +81,10 @@ export function rebuildDraftMap(
 			if (carried) {
 				next.set(m.participantId, {
 					...carried,
-					wordSetId: wordSetIdMap.get(m.participantId) ?? ''
+					wordSetId: wordSetIdMap.get(m.participantId) ?? '',
+					// Вердикт пересчитывается движком на сервере — всегда синхронизируем
+					// его из свежих данных, иначе сохранение строки сотрёт расчёт.
+					verdict: initMetricsDraft(m, wordSetIdMap.get(m.participantId)).verdict
 				});
 			} else {
 				next.set(m.participantId, initMetricsDraft(m, wordSetIdMap.get(m.participantId)));

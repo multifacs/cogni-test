@@ -5,6 +5,7 @@ import type { PageProps } from './$types';
 
 // app.css подключает Tailwind — без него утилиты не сгенерируются
 // в тестовом окружении, и trusted-клик может промахиваться по мишеням
+// (см. AGENTS.md: campimetry click-through)
 import '../../../../../../app.css';
 
 // ─── Хоистированные моки ──────────────────────────────────────────────
@@ -38,7 +39,7 @@ function makeMetrics(): PageProps['data']['metrics'] {
 	return {
 		participantId: 'p1',
 		userId: 'u1',
-		firstname: 'Иван',
+		firstname: 'Дмитрий',
 		lastname: 'Иванов',
 		sex: 'male',
 		age: 20,
@@ -71,16 +72,17 @@ function makeMetrics(): PageProps['data']['metrics'] {
 		},
 		editableMetrics: {
 			id: null,
-			balanceTest: 'норма',
+			balanceTest: '45-60',
 			mazeQ1: 1,
-			mazeQ2: 2,
-			mazeQ3: 3,
+			mazeQ2: 1,
+			mazeQ3: 0,
 			mazeVRNumber: 4,
 			mazeVRFileName: null,
 			buttonTestNumber: 5,
 			buttonTestFileName: null,
-			logic: 6,
-			wordSetNumber: 7
+			logic: 1,
+			wordSetNumber: 7,
+			verdict: 'СЕРЕБРО'
 		},
 		wordScore: 4,
 		submittedWords: ['кот', 'дом']
@@ -99,16 +101,17 @@ function makeData(status: PageProps['data']['session']['status']): PageProps['da
 		},
 		user: {
 			id: 'u1',
-			firstname: 'Иван',
+			firstname: 'Дмитрий',
 			lastname: 'Ив',
 			birthday: new Date('2000-01-01'),
 			sex: 'male'
 		},
-		profileSurvey: { userId: 'u1', gtoId: 'GTO-123' },
+		profileSurvey: { userId: 'u1', gtoId: '0006' },
 		undiagnosed: false,
 		allowedPaths: ['/gto'],
 		isDevMode: false,
-		metrics: makeMetrics()
+		metrics: makeMetrics(),
+		gtoId: '0006'
 	};
 }
 
@@ -119,6 +122,10 @@ function findButtonByText(container: HTMLElement, text: string): HTMLButtonEleme
 		HTMLButtonElement | undefined;
 }
 
+async function flushUpdate(): Promise<void> {
+	await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+}
+
 afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
@@ -126,43 +133,77 @@ afterEach(() => {
 
 // ─── Тесты ────────────────────────────────────────────────────────────
 
-describe('/gto/session/[id]/results — сертификат', () => {
-	it('marks certificate download as in development for a completed session', async () => {
+describe('/gto/session/[id]/results — вкладки', () => {
+	it('по умолчанию открыта вкладка «Результаты»', async () => {
 		const { container } = await render(Page, {
 			props: { data: makeData('completed'), params: { id: 'gto-1' }, form: null }
 		});
 
-		const button = findButtonByText(container, 'Скачать сертификат — в разработке');
-		expect(button).toBeTruthy();
-		expect(button?.disabled).toBe(true);
-		expect(container.textContent).toContain('Скачивание сертификата пока недоступно');
-		expect(container.textContent).not.toContain('Готовим PDF');
+		const tabs = [...container.querySelectorAll('[role="tab"]')];
+		expect(tabs.map((t) => t.textContent?.trim())).toEqual(['Результаты', 'Сертификат']);
+		expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+		expect(tabs[1].getAttribute('aria-selected')).toBe('false');
+		expect(container.textContent).toContain('Последовательность слов');
+		expect(container.textContent).toContain('Струп');
 	});
 
-	it('does not offer a certificate for an active session', async () => {
+	it('вкладка «Сертификат» появляется только для завершённой сессии', async () => {
 		const { container } = await render(Page, {
 			props: { data: makeData('active'), params: { id: 'gto-1' }, form: null }
 		});
 
-		expect(findButtonByText(container, 'Скачать сертификат')).toBeUndefined();
-		expect(container.textContent).not.toContain('Скачивание сертификата пока недоступно');
+		expect(findButtonByText(container, 'Результаты')).toBeTruthy();
+		expect(findButtonByText(container, 'Сертификат')).toBeUndefined();
+		expect(container.textContent).not.toContain('Скачать сертификат');
+	});
+});
+
+describe('/gto/session/[id]/results — сертификат', () => {
+	it('показывает предупреждение и блокирует скачивание, пока данные не готовы', async () => {
+		const data = makeData('completed');
+		data.metrics = {
+			...data.metrics,
+			editableMetrics: { ...data.metrics.editableMetrics, verdict: null, logic: null }
+		};
+
+		const { container } = await render(Page, {
+			props: { data, params: { id: 'gto-1' }, form: null }
+		});
+
+		const tab = findButtonByText(container, 'Сертификат')!;
+		tab.click();
+		await flushUpdate();
+
+		expect(container.textContent).toContain('Сертификат ещё готовится');
+		expect(container.textContent).toContain('Итоговый вердикт');
+		expect(container.textContent).toContain('Логика');
+		expect(container.textContent).not.toContain('Скачать сертификат — в разработке');
+
+		const button = findButtonByText(container, 'Скачать сертификат');
+		expect(button?.disabled).toBe(true);
+		button?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect(certMocks.downloadCertificatePdf).not.toHaveBeenCalled();
 	});
 
-	it('keeps results visible and never generates a PDF when download is unavailable', async () => {
+	it('готовый сертификат скачивается с ID, именем и вердиктом', async () => {
 		const { container } = await render(Page, {
 			props: { data: makeData('completed'), params: { id: 'gto-1' }, form: null }
 		});
+
+		const tab = findButtonByText(container, 'Сертификат')!;
+		tab.click();
+		await flushUpdate();
+
+		expect(container.textContent).toContain('Статус:');
+		expect(container.textContent).toContain('СЕРЕБРО');
+		expect(container.textContent).not.toContain('Сертификат ещё готовится');
+
 		const button = findButtonByText(container, 'Скачать сертификат');
-		expect(button).toBeTruthy();
-
+		expect(button?.disabled).toBe(false);
 		button!.click();
-		// Даже синтетическое событие не должно обходить запрет скачивания.
-		button!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-		expect(certMocks.downloadCertificatePdf).not.toHaveBeenCalled();
-		expect(button?.disabled).toBe(true);
-		expect(container.querySelector('[role="alert"]')).toBeNull();
-		expect(container.textContent).toContain('Последовательность слов');
-		expect(container.textContent).toContain('Струп');
+		await vi.waitFor(() => {
+			expect(certMocks.downloadCertificatePdf).toHaveBeenCalledTimes(1);
+		});
 	});
 });

@@ -69,7 +69,9 @@ export const gtoEditableMetric = sqliteTable(
 		buttonTestNumber: integer('button_test_number'),
 		buttonTestFileName: text('button_test_file_name'),
 		logic: integer('logic'),
-		wordSetNumber: integer('word_set_number')
+		wordSetNumber: integer('word_set_number'),
+		/** Итоговый статус ГТО-М, выставляется движком нормативов или вручную. */
+		verdict: text('verdict').$type<'ЗОЛОТО' | 'СЕРЕБРО' | 'БРОНЗА' | 'УЧАСТНИК'>()
 	},
 	(table) => [
 		check(
@@ -84,6 +86,10 @@ export const gtoEditableMetric = sqliteTable(
 			sql`${table.buttonTestNumber} >= 0 AND ${table.buttonTestNumber} <= 20`
 		),
 		check('logic_check', sql`${table.logic} >= 0 AND ${table.logic} <= 1`),
+		check(
+			'verdict_check',
+			enumCheck(table.verdict, ['ЗОЛОТО', 'СЕРЕБРО', 'БРОНЗА', 'УЧАСТНИК'])
+		),
 		unique('gto_editable_metric_participant_id_unique').on(table.participantId)
 	]
 );

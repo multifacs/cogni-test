@@ -9,6 +9,20 @@
 	import type { FileNumberStatus } from '$lib/client/gto-button-data';
 	import type { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { MetricsDraft } from '../table-helpers';
+	import { GTO_VERDICTS, type GtoVerdict } from '$lib/gto/norms';
+
+	function verdictClass(verdict: GtoVerdict): string {
+		switch (verdict) {
+			case 'ЗОЛОТО':
+				return 'bg-amber-200 text-amber-900';
+			case 'СЕРЕБРО':
+				return 'bg-gray-300 text-gray-800';
+			case 'БРОНЗА':
+				return 'bg-orange-200 text-orange-900';
+			default:
+				return 'bg-gray-200 text-gray-600';
+		}
+	}
 
 	function fmt(val: number | null, decimals = 2): string {
 		if (val === null) return '—';
@@ -113,6 +127,10 @@
 							>ГТО-ID</th
 						>
 						<th
+							class="px-3 py-2 text-center text-xs font-semibold whitespace-nowrap text-gray-600"
+							>Вердикт</th
+						>
+						<th
 							class="px-3 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
 							>ФИО / возраст</th
 						>
@@ -186,6 +204,17 @@
 							<td class="px-3 py-2 text-xs text-gray-400">{i + 1}</td>
 							<td class="px-3 py-2 font-mono text-xs text-gray-600">
 								{gtoIdMap.get(m.userId) ?? '—'}
+							</td>
+							<td class="px-2 py-2 text-center">
+								{#if em.verdict}
+									<span
+										class="rounded-full px-2 py-0.5 text-xs whitespace-nowrap {verdictClass(
+											em.verdict
+										)}">{em.verdict}</span
+									>
+								{:else}
+									<span class="text-xs text-gray-300">—</span>
+								{/if}
 							</td>
 							<td class="px-3 py-2">
 								<div class="flex flex-col">
@@ -423,8 +452,10 @@
 											generatingCertificateId === m.participantId}
 										<button
 											class="rounded px-2 py-0.5 text-xs text-amber-700 transition-colors hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50"
-											disabled={isGeneratingCertificate}
-											title="Скачать PDF-сертификат участника"
+											disabled={isGeneratingCertificate || !em.verdict}
+											title={em.verdict
+												? 'Скачать PDF-сертификат участника'
+												: 'Сначала рассчитайте вердикты'}
 											onclick={() => onDownloadCertificate(m)}
 										>
 											{#if isGeneratingCertificate}Ген…{:else}Сертификат{/if}
@@ -488,10 +519,39 @@
 						</tr>
 						{#if isExpanded}
 							<tr>
-								<td colspan="17" class="border-b border-gray-100 px-4 py-4">
+								<td colspan="18" class="border-b border-gray-100 px-4 py-4">
 									<div
 										class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
 									>
+										<!-- Verdict -->
+										<div class="rounded-lg bg-[#E5E7EB] p-3">
+											<h4
+												class="mb-2 text-center text-xs font-semibold tracking-wider text-gray-600 uppercase"
+											>
+												Итоговый вердикт
+											</h4>
+											<select
+												class="w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm focus:border-blue-400 focus:outline-none"
+												value={draft?.verdict ?? ''}
+												disabled={!draft}
+												onchange={(e) =>
+													onSetDraft(
+														m.participantId,
+														'verdict',
+														(e.currentTarget as HTMLSelectElement).value
+													)}
+											>
+												<option value="">— не выставлен —</option>
+												{#each GTO_VERDICTS as verdict (verdict)}
+													<option value={verdict}>{verdict}</option>
+												{/each}
+											</select>
+											<p class="mt-2 text-xs text-gray-500">
+												Рассчитывается кнопкой «Рассчитать вердикты», здесь
+												можно исправить вручную.
+											</p>
+										</div>
+
 										<!-- Stroop -->
 										<div class="rounded-lg bg-[#E5E7EB] p-3">
 											<h4

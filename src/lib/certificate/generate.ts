@@ -24,6 +24,11 @@ const INK = '#2c2416';
 const GOLD = '#7a6a3a';
 const FONT_SERIF = "Georgia, 'Times New Roman', serif";
 
+/** Ширина полезной области между внутренними рамками, px. */
+const CONTENT_WIDTH = PAGE_WIDTH - 120;
+/** Средняя ширина символа для Georgia при данном кегле (доля от кегля). */
+const CHAR_WIDTH_RATIO = 0.52;
+
 function escapeXml(text: string): string {
 	return text
 		.replace(/&/g, '&amp;')
@@ -43,6 +48,25 @@ function cornerOrnament(x: number, y: number): string {
 	return `<rect x="${px(x - 6)}" y="${px(y - 6)}" width="12" height="12" transform="rotate(45 ${px(x)} ${px(y)})" fill="${PAPER}" stroke="${GOLD}" stroke-width="1.2"/>`;
 }
 
+/** Перенос длинной строки по словам под заданный кегль. */
+function wrapText(text: string, fontSize: number): string[] {
+	const maxChars = Math.max(10, Math.floor(CONTENT_WIDTH / (fontSize * CHAR_WIDTH_RATIO)));
+	const lines: string[] = [];
+	let current = '';
+
+	for (const word of text.split(/\s+/).filter(Boolean)) {
+		const candidate = current.length === 0 ? word : `${current} ${word}`;
+		if (candidate.length <= maxChars || current.length === 0) {
+			current = candidate;
+		} else {
+			lines.push(current);
+			current = word;
+		}
+	}
+	if (current.length > 0) lines.push(current);
+	return lines;
+}
+
 /**
  * Чистый сборщик SVG-бланка («бумажный» классический стиль).
  * Не касается DOM — тестируется в серверных тестах.
@@ -55,21 +79,18 @@ export function buildCertificateSvg(data: CertificateData): string {
 	// Длинные имена не вылезают за рамку
 	const nameFontSize = data.name.length > 28 ? 32 : 44;
 
-	const summaryRows = data.testSummary
-		.map((entry, index) => {
-			const y = 492 + index * 27;
-			return (
-				`<text x="${px(cx - 260)}" y="${px(y)}" font-family="${FONT_SERIF}" font-size="15" fill="${INK}" fill-opacity="0.78">${escapeXml(entry.label)}</text>` +
-				`<line x1="${px(cx - 115)}" y1="${px(y - 4)}" x2="${px(cx + 70)}" y2="${px(y - 4)}" stroke="${GOLD}" stroke-opacity="0.45" stroke-dasharray="1 4" stroke-linecap="round"/>` +
-				`<text x="${px(cx + 260)}" y="${px(y)}" text-anchor="end" font-family="${FONT_SERIF}" font-size="15" font-weight="600" fill="${INK}">${escapeXml(entry.value)}</text>`
-			);
-		})
+	const verdictFontSize = 24;
+	const verdictLineHeight = 36;
+	const verdictLines = wrapText(data.verdictLine, verdictFontSize);
+	const verdictStartY = 400;
+	const verdictBlock = verdictLines
+		.map(
+			(line, index) =>
+				`<text x="${px(cx)}" y="${px(verdictStartY + index * verdictLineHeight)}" text-anchor="middle" font-family="${FONT_SERIF}" font-size="${verdictFontSize}" fill="${INK}">${escapeXml(line)}</text>`
+		)
 		.join('');
 
-	const summaryBlock =
-		data.testSummary.length === 0
-			? ''
-			: `<text x="${px(cx)}" y="460" text-anchor="middle" font-family="${FONT_SERIF}" font-size="13" letter-spacing="4" fill="${GOLD}">РЕЗУЛЬТАТЫ ТЕСТОВ</text>${summaryRows}`;
+	const orgLineY = verdictStartY + verdictLines.length * verdictLineHeight + 18;
 
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${px(w)}" height="${px(h)}" viewBox="0 0 ${px(w)} ${px(h)}">
 <rect x="0" y="0" width="${px(w)}" height="${px(h)}" fill="${PAPER}"/>
@@ -79,21 +100,13 @@ ${cornerOrnament(30, 30)}${cornerOrnament(w - 30, 30)}${cornerOrnament(30, h - 3
 <line x1="${px(cx - 270)}" y1="118" x2="${px(cx - 130)}" y2="118" stroke="${GOLD}" stroke-width="1"/>
 <line x1="${px(cx + 130)}" y1="118" x2="${px(cx + 270)}" y2="118" stroke="${GOLD}" stroke-width="1"/>
 <text x="${px(cx)}" y="130" text-anchor="middle" font-family="${FONT_SERIF}" font-size="42" font-weight="700" letter-spacing="12" fill="${INK}">${escapeXml(data.headline)}</text>
-<text x="${px(cx)}" y="172" text-anchor="middle" font-family="${FONT_SERIF}" font-size="21" font-style="italic" fill="${INK}" fill-opacity="0.85">${escapeXml(data.awardedTo)}</text>
-<text x="${px(cx)}" y="238" text-anchor="middle" font-family="${FONT_SERIF}" font-size="${nameFontSize}" font-weight="700" fill="${INK}">${escapeXml(data.name)}</text>
-<line x1="${px(cx - 150)}" y1="266" x2="${px(cx - 22)}" y2="266" stroke="${GOLD}" stroke-width="1"/>
-<line x1="${px(cx + 22)}" y1="266" x2="${px(cx + 150)}" y2="266" stroke="${GOLD}" stroke-width="1"/>
-<rect x="${px(cx - 7)}" y="259" width="14" height="14" transform="rotate(45 ${px(cx)} 266)" fill="${GOLD}"/>
-<text x="${px(cx)}" y="306" text-anchor="middle" font-family="${FONT_SERIF}" font-size="18" font-style="italic" fill="${INK}" fill-opacity="0.9">за прохождение серии когнитивных тестов</text>
-<text x="${px(cx)}" y="342" text-anchor="middle" font-family="${FONT_SERIF}" font-size="23" font-weight="700" fill="${INK}">${escapeXml(data.sessionName)}</text>
-<text x="${px(cx)}" y="372" text-anchor="middle" font-family="${FONT_SERIF}" font-size="16" fill="${INK}" fill-opacity="0.75">${escapeXml(data.dateLabel)}</text>
-<text x="${px(cx)}" y="414" text-anchor="middle" font-family="${FONT_SERIF}" font-size="18" fill="${INK}">Последовательность слов — <tspan font-weight="700">${escapeXml(data.wordsLabel)}</tspan></text>
-${summaryBlock}
-<line x1="180" y1="706" x2="400" y2="706" stroke="${INK}" stroke-width="1"/>
-<text x="290" y="728" text-anchor="middle" font-family="${FONT_SERIF}" font-size="13" font-style="italic" fill="${INK}" fill-opacity="0.6">подпись</text>
-<circle cx="${px(w - 120)}" cy="705" r="50" fill="none" stroke="${GOLD}" stroke-width="1.5" stroke-dasharray="7 5"/>
-<circle cx="${px(w - 120)}" cy="705" r="42" fill="none" stroke="${GOLD}" stroke-width="0.75"/>
-<text x="${px(w - 120)}" y="710" text-anchor="middle" font-family="${FONT_SERIF}" font-size="13" letter-spacing="2" fill="${GOLD}">печать</text>
+<text x="${px(cx)}" y="192" text-anchor="middle" font-family="${FONT_SERIF}" font-size="28" letter-spacing="2" fill="${GOLD}">${escapeXml(data.number)}</text>
+<text x="${px(cx)}" y="292" text-anchor="middle" font-family="${FONT_SERIF}" font-size="${nameFontSize}" font-weight="700" fill="${INK}">${escapeXml(data.name)}</text>
+<line x1="${px(cx - 150)}" y1="320" x2="${px(cx - 22)}" y2="320" stroke="${GOLD}" stroke-width="1"/>
+<line x1="${px(cx + 22)}" y1="320" x2="${px(cx + 150)}" y2="320" stroke="${GOLD}" stroke-width="1"/>
+<rect x="${px(cx - 7)}" y="313" width="14" height="14" transform="rotate(45 ${px(cx)} 320)" fill="${GOLD}"/>
+${verdictBlock}
+<text x="${px(cx)}" y="${px(orgLineY)}" text-anchor="middle" font-family="${FONT_SERIF}" font-size="24" letter-spacing="2" fill="${INK}" fill-opacity="0.85">${escapeXml(data.orgLine)}</text>
 </svg>`;
 }
 
