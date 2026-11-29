@@ -3,7 +3,12 @@
 	import HelpTooltip from './HelpTooltip.svelte';
 	import { resolve } from '$app/paths';
 
-	type Training = { completed: number; total: number; nextTestUrl: string | null };
+	type Training = {
+		completed: number;
+		total: number;
+		speed?: { score: number | null; titles: string[] };
+		nextTestUrl: string | null;
+	};
 	let training = $state<Training | null>(null);
 	let error = $state('');
 	async function refresh() {
@@ -44,6 +49,7 @@
 			<p class="text-sm text-slate-700 tabular-nums" aria-live="polite">
 				Пройдено {training.completed} из {training.total}
 			</p>
+
 			<p class="text-xs text-slate-500">Обновление ежедневно в 06:00 по местному времени</p>
 		{:else if error}
 			<p class="text-sm text-rose-700" role="alert">{error}</p>

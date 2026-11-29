@@ -38,6 +38,11 @@ export type FullResult = {
 	};
 };
 
+export type NBackResult = {
+	results: NBackTrialRow[];
+	meta: { sequence: string; domain: Domain; n: string; target: TargetFeature };
+};
+
 export type NBackTrialRow = {
 	clickIndex: number;
 	stimIndex: number;

@@ -280,9 +280,144 @@ describe('versioned storage and daily training', () => {
 			.where(eq(session.id, standaloneId));
 		expect((await getResults('math', u.id))[0].meta).toMatchObject({
 			eligible_for_profile: 'true',
-			score: '82'
+			score: '100'
 		});
 		expect((await snapshot()).skills.find((s) => s.skill === 'thinking')).toEqual(measured);
+	});
+	it('uses equal task weights for daily and profile speed, including stored pre-split trials', async () => {
+		const u = await newUser();
+		const day = '2026-11-29';
+		const items = [];
+		for (const [type, pace] of [
+			['swallow', 900],
+			['flanker', 1200]
+		] as const) {
+			const e = new StreamEngine(type, 'speed-db');
+			e.start(0);
+			for (let time = pace; time < 60000; time += pace) e.answer(e.stimulus!.expected, time);
+			e.tick(60000);
+			const payload = e.payload();
+			const id = await postResult(payload as never, type, u.id);
+			if (type === 'swallow')
+				await db
+					.update(session)
+					.set({
+						meta: JSON.stringify({
+							...payload.meta,
+							score: '1',
+							eligible_for_profile: 'true'
+						})
+					})
+					.where(eq(session.id, id));
+			items.push({
+				id: type,
+				title: type,
+				skill: 'executive_function',
+				section: 'exercises',
+				reason: 'Первый замер' as const,
+				completedAt: day,
+				completedSessionId: id
+			});
+		}
+		await db.insert(dailyTrainingNew).values({ userId: u.id, day, timezone: 'UTC', items });
+		const training = await getDailyTraining(u.id, 'UTC', new Date(day + 'T12:00:00Z'));
+		const snapshot = await getCognitiveProfile(u.id);
+		expect(snapshot.points['reaction_speed']).toBeUndefined();
+		expect(snapshot.cycles[0]).toMatchObject({ end: null, completed: 2 });
+		expect(snapshot.series[0].items.map((i) => i.scores.length)).toEqual([2, 2]);
+		expect(
+			snapshot.skills.find((s) => s.skill === 'reaction_speed')?.tests?.[0].date
+		).toBeTruthy();
+		expect(training.speed).toEqual({ score: 63, titles: ['swallow', 'flanker'] });
+		expect(training.skills.find((s) => s.skill === 'reaction_speed')).toMatchObject({
+			score: 63,
+			sources: 2
+		});
+		expect((await getResults('swallow', u.id))[0].meta).toMatchObject({
+			score: '100',
+			speed_score: '75'
+		});
+	});
+	it('freezes complete skill scores at cycle close and keeps the next cycle independent', async () => {
+		const u = await newUser();
+		const catalog = (await getCognitiveProfile(u.id)).candidates;
+		const entries = catalog.map((t) => ({
+			...t,
+			reason: 'Первый замер' as const,
+			completedAt: '2026-01-05T12:00:00Z',
+			completedSessionId: 'cycle-' + t.id
+		}));
+		for (const [testType, score] of [
+			['verbal_classification', 80],
+			['lexical_decision', 60]
+		] as const) {
+			await db.insert(session).values({
+				id: 'cycle-' + testType,
+				userId: u.id,
+				testType,
+				meta: JSON.stringify({
+					protocol_version: '2',
+					eligible_for_profile: 'true',
+					score: String(score)
+				})
+			});
+		}
+		await db
+			.insert(dailyTrainingNew)
+			.values({ day: '2026-01-05', timezone: 'UTC', userId: u.id, items: entries });
+		const first = await getCognitiveProfile(u.id);
+		expect(first.points.verbal_function).toMatchObject([
+			{ score: 70, cycle: 1, totalTests: 2 }
+		]);
+		expect(first.points.memory).toBeUndefined();
+		const task = entries.find((t) => t.id === 'lexical_decision')!;
+		await db.insert(session).values({
+			id: 'next-cycle-lex',
+			testType: task.id,
+			userId: u.id,
+			meta: JSON.stringify({
+				protocol_version: '2',
+				eligible_for_profile: 'true',
+				score: '100'
+			})
+		});
+		await db.insert(dailyTrainingNew).values({
+			day: '2026-01-06',
+			timezone: 'UTC',
+			userId: u.id,
+			items: [{ ...task, completedSessionId: 'next-cycle-lex' }]
+		});
+		await db
+			.update(session)
+			.set({ meta: null })
+			.where(eq(session.id, 'cycle-lexical_decision'));
+		const next = await getCognitiveProfile(u.id);
+		expect(next.points.verbal_function).toEqual(first.points.verbal_function);
+		expect(next.cycles[1]).toMatchObject({ number: 2, end: null, completed: 1 });
+		expect(next.skills.find((s) => s.skill === 'verbal_function')).toMatchObject({
+			score: 100,
+			sources: 1
+		});
+	});
+	it('keeps partial days, finishes a short final selection and starts the next cycle', async () => {
+		const u = await newUser();
+		const catalog = (await getCognitiveProfile(u.id)).candidates;
+		const seen = new Set<string>();
+		for (let i = 0; i < 9; i++) {
+			const now = new Date(Date.UTC(2026, 0, 1 + i, 12));
+			const t = await getDailyTraining(u.id, 'UTC', now);
+			if (seen.size === catalog.length) {
+				expect(t.items).toHaveLength(6);
+				break;
+			}
+			expect(t.items).toHaveLength(Math.min(6, catalog.length - seen.size));
+			for (const item of t.items.slice(0, i === 0 ? 2 : 6)) {
+				expect(seen.has(item.id)).toBe(false);
+				seen.add(item.id);
+				await completeDailyTrainingStep(u.id, t.day, item.id, 'test-' + i + '-' + item.id);
+			}
+		}
+		expect(seen.size).toBe(catalog.length);
 	});
 	it('preserves legacy storage and excludes unfinished sessions from new metrics', async () => {
 		const u = await newUser();
@@ -367,6 +502,28 @@ describe('versioned storage and daily training', () => {
 	});
 });
 
+it('restores the layout and every card opening from a saved pairs game', async () => {
+	const player = await newUser();
+	const rows = [1, 2, 3].map((stage) => ({
+		stage,
+		cardsCount: 4,
+		durationMs: 5000,
+		flipsCount: 4,
+		mistakes: 0,
+		board: ['a', 'b', 'a', 'b'],
+		flips: [0, 1, 0, 2, 1, 3].map((position, i) => ({ position, elapsedMs: 100 * i }))
+	}));
+	const payload = nativePayload('memory-match', rows);
+	await postResult(payload as never, 'memoryMatchExercise', player.id);
+	const [run] = await getResults('memoryMatchExercise', player.id);
+	expect(run.attempts).toMatchObject(
+		rows.map((row) => ({
+			stimulus: { nativeRow: { ...row, flipsCount: 6, mistakes: 1 } }
+		}))
+	);
+	expect(run.meta).toMatchObject({ eligible_for_profile: 'true', score: '67' });
+});
+
 it('stores the restored N-back with the Excel eligibility and profile score', async () => {
 	const player = await newUser();
 	const attempts = Array.from({ length: 12 }, (_, i) => ({
@@ -383,7 +540,20 @@ it('stores the restored N-back with the Excel eligibility and profile score', as
 		durationMs: 60000,
 		totalStimuli: 100
 	}));
-	await postResult(attempts, 'nbackExercise', player.id, 'scored-nback');
+	const values = [1, 2];
+	for (let i = 0; i < attempts.length; i++) values.push(i % 2 ? 10 - values[i] : values[i]);
+	const sequence = values.map((value, idx) => ({
+		idx,
+		domain: 'numbers',
+		payload: { value },
+		truth: null
+	}));
+	const payload = {
+		results: attempts.map((row) => ({ ...row, totalStimuli: values.length, isCorrect: false })),
+		meta: { sequence: JSON.stringify(sequence), domain: 'numbers', n: '2', target: 'number' }
+	};
+	await postResult(payload, 'nbackExercise', player.id, 'scored-nback');
+	await postResult(payload, 'nbackExercise', player.id, 'scored-nback');
 	const [run] = await getResults('nbackExercise', player.id);
 	expect(run.meta).toMatchObject({
 		nback_version: '1',
@@ -391,6 +561,61 @@ it('stores the restored N-back with the Excel eligibility and profile score', as
 		score: '100'
 	});
 	expect(run.attempts).toHaveLength(12);
+	expect(
+		JSON.parse((run.meta as { sequence: string }).sequence).map(
+			(s: { payload: { value: number } }) => s.payload.value
+		)
+	).toEqual(values);
 	const profile = await getCognitiveProfile(player.id);
 	expect(profile.skills.find((item) => item.skill === 'memory')?.score).toBeNull();
+	await postResult(attempts, 'nbackExercise', player.id, 'legacy-nback');
+	const legacy = (await getResults('nbackExercise', player.id)).find(run => run.sessionId === 'legacy-nback');
+	expect(legacy?.meta).toMatchObject({ nback_version: '1', score: '100' });
+	const day = '2026-11-30';
+	await db.insert(dailyTrainingNew).values({
+		userId: player.id,
+		day,
+		timezone: 'UTC',
+		items: [
+			{
+				id: 'nback-stream',
+				section: 'exercises',
+				title: 'Повторы в ряду',
+				skill: 'memory',
+				reason: 'Первый замер',
+				completedAt: null
+			}
+		]
+	});
+	await completeDailyTrainingStep(player.id, day, 'nback-stream', 'scored-nback');
+	expect(
+		(await getCognitiveProfile(player.id)).skills.find((s) => s.skill === 'memory')?.score
+	).toBe(100);
+	const [daily] = await db
+		.select()
+		.from(dailyTrainingNew)
+		.where(eq(dailyTrainingNew.userId, player.id));
+	const frozen = {
+		number: 1,
+		start: day,
+		end: day,
+		total: 1,
+		completed: 1,
+		overall: null,
+		skills: [{ skill: 'memory', total: 1, tests: [], score: null }]
+	};
+	await db
+		.update(dailyTrainingNew)
+		.set({ items: [{ ...daily.items[0], cycleSummary: frozen }] })
+		.where(eq(dailyTrainingNew.id, daily.id));
+	const repaired = await getCognitiveProfile(player.id);
+	expect(repaired.skills.find((s) => s.skill === 'memory')?.score).toBe(100);
+	const [persisted] = await db
+		.select()
+		.from(dailyTrainingNew)
+		.where(eq(dailyTrainingNew.id, daily.id));
+	expect(persisted.items[0].cycleSummary).toMatchObject({
+		overall: 100,
+		skills: [{ score: 100, tests: [{ sessionId: 'scored-nback' }] }]
+	});
 });

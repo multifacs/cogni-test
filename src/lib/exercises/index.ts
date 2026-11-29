@@ -321,6 +321,15 @@ const exerciseLoaders: Record<string, ExerciseLoader> = {
 	}
 };
 
+for (const item of exercises) {
+	const task = catalog.tasks.find((t) =>
+		t.section === 'tests' ? trainerTestSlug(t.id) === item.name : t.id === item.name
+	);
+	if (task) {
+		item.primarySkill = task.primarySkill as SkillMetric;
+	}
+}
+
 export const exerciseRegistry: Record<string, ExerciseData & ExerciseLoader> = Object.fromEntries(
 	exercises.map((e) => [e.name, { ...e, ...exerciseLoaders[e.name] }])
 );
@@ -374,13 +383,4 @@ for (const item of exercises) {
 	if (isNativeType(item.name) || item.name === 'campimetry')
 		exerciseRegistry[item.name].playground = () =>
 			import('$lib/cognitive/NativePlayground.svelte');
-}
-
-for (const item of exercises) {
-	const task = catalog.tasks.find((t) =>
-		t.section === 'tests' ? trainerTestSlug(t.id) === item.name : t.id === item.name
-	);
-	if (task) {
-		item.primarySkill = task.primarySkill as SkillMetric;
-	}
 }

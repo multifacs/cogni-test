@@ -15,6 +15,7 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
 		{
 			completed: training.items.filter((item) => item.completedAt).length,
 			total: training.items.length,
+			speed: training.speed,
 			nextTestUrl: nextDailyTestUrl(training.day, training.items)
 		},
 		{

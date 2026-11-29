@@ -1,6 +1,6 @@
 <script lang="ts">
 	import NBackStreamGame from './NBackStreamGame.svelte';
-	import type { Domain, NBackTrialRow } from './types';
+	import type { Domain, NBackResult } from './types';
 
 	let {
 		gameEnd,
@@ -8,7 +8,7 @@
 		data
 	}: {
 		gameEnd: () => void;
-		sendResults: (results: NBackTrialRow[]) => void;
+		sendResults: (results: NBackResult) => void;
 		data?: { nbackDailyDomain?: Domain };
 	} = $props();
 </script>

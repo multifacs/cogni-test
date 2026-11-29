@@ -52,7 +52,11 @@ afterEach(() => {
  */
 async function tempDbDir(prefix: string): Promise<{ dir: string; relDir: string }> {
 	const dir = await mkdtemp(join(tmpdir(), prefix));
-	onTestFinished(() => rm(dir, { recursive: true, force: true }));
+	onTestFinished(() => {
+		// libSQL's native statement finalizers release Windows file handles during GC.
+		global.gc?.();
+		return rm(dir, { recursive: true, force: true, maxRetries: 5 });
+	});
 	return { dir, relDir: relative(process.cwd(), dir) };
 }
 
@@ -87,7 +91,13 @@ describe('$lib/server/db file-mode init', () => {
 		process.env.DATABASE_URL = `file:${join(relDir, 'fresh.db')}`;
 		vi.resetModules();
 
-		await expect(import('$lib/server/db')).resolves.toBeTruthy();
+		const { db } = await import('$lib/server/db');
+		const client = (db as typeof db & { $client: import('@libsql/client').Client }).$client;
+		try {
+			expect((await client.execute('SELECT 1')).rows[0][0]).toBe(1);
+		} finally {
+			client.close();
+		}
 	});
 
 	it('rejects listing many missing tables when the file has zero tables', async () => {

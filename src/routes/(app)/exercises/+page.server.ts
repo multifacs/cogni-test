@@ -1,14 +1,24 @@
 import { exercises, EXERCISE_SLUG_TO_TEST_TYPE } from '$lib/exercises';
+import { isStandaloneOnlyExercise } from '$lib/cognitive/versions';
+import { translate } from '$lib/utils/common';
 import { getFeaturesFromDB } from '$lib/server/age/getFeaturesFromDB';
 import { runAgeModel } from '$lib/server/age/runAgeModel';
 import { getTestSessionCounts } from '$lib/server/db/controllers/test';
 import type { PageServerLoad } from './$types';
 
+const catalog = exercises.filter((exercise) => exercise.name !== 'emoji').sort((a, b) => {
+	const group = Number(isStandaloneOnlyExercise(a.name)) - Number(isStandaloneOnlyExercise(b.name));
+	if (group) return group;
+	const skillA = translate(a.primarySkill ?? a.user_metrics?.[0] ?? '');
+	const skillB = translate(b.primarySkill ?? b.user_metrics?.[0] ?? '');
+	return skillA.localeCompare(skillB, 'ru') || a.title.localeCompare(b.title, 'ru');
+});
+
 export const load: PageServerLoad = async ({ cookies }) => {
 	const userId = cookies.get('user_id');
 	let predictedAge = null;
 	const exerciseSessionCounts: Record<string, number> = {};
-	if (!userId) return { exercises: exercises.filter((e) => e.name !== 'emoji') };
+	if (!userId) return { exercises: catalog };
 
 	const features = await getFeaturesFromDB(userId);
 	if (features) {
@@ -28,7 +38,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	}
 
 	return {
-		exercises: exercises.filter((e) => e.name !== 'emoji'),
+		exercises: catalog,
 		userId,
 		predictedAge,
 		exerciseSessionCounts

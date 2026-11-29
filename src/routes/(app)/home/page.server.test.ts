@@ -65,6 +65,10 @@ describe('/home page server load', () => {
 		);
 		vi.mocked(runAgeModel).mockResolvedValue(null);
 		vi.mocked(getCognitiveProfile).mockResolvedValue({
+			cycles: [],
+			points: {},
+			series: [],
+			days: [],
 			skills: [],
 			candidates: [],
 			sessions: [],
@@ -78,6 +82,10 @@ describe('/home page server load', () => {
 			{ skill: 'attention', score: null, updatedAt: null }
 		];
 		vi.mocked(getCognitiveProfile).mockResolvedValue({
+			cycles: [],
+			points: {},
+			series: [],
+			days: [],
 			skills,
 			candidates: [],
 			sessions: [],

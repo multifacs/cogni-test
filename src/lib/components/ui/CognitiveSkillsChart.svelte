@@ -1,20 +1,31 @@
 <script lang="ts">
-	import Chart from 'chart.js/auto';
+	import SkillRadar from './SkillRadar.svelte';
 	import { resolve } from '$app/paths';
-	import type { SkillState } from '$lib/cognitive/daily';
-	import { SKILL_METRICS, metricColor } from '$lib/shared/metricShares';
+	import SkillTrend from './SkillTrend.svelte';
+	import type { SkillPoint, SkillState } from '$lib/cognitive/daily';
+	import { DISPLAYED_SKILL_METRICS, metricColor } from '$lib/shared/metricShares';
 	import type { SkillMetric } from '$lib/types';
 	import { translate } from '$lib/utils/common';
 
-	let { skills, preview = false }: { skills: SkillState[]; preview?: boolean } = $props();
-	let canvas = $state<HTMLCanvasElement>();
+	let {
+		skills,
+		preview = false,
+		trends = {},
+		end
+	}: {
+		skills: SkillState[];
+		trends?: Record<string, SkillPoint[]>;
+		end?: string;
+		preview?: boolean;
+	} = $props();
+	let periods = $state<Record<string, number>>({});
 
 	const skillDescriptions: Record<SkillMetric, string[]> = {
 		executive_function: ['Переключение между правилами', 'и контроль автоматических ответов.'],
 		memory: ['Запоминание и воспроизведение', 'информации.'],
 		attention: ['Поиск нужных сигналов', 'среди отвлекающих элементов.'],
 		thinking: ['Поиск закономерностей', 'и решение логических задач.'],
-		reaction_speed: ['Скорость ответа', 'на появление сигнала.'],
+		reaction_speed: ['Скорость выбора правильного ответа', 'в заданиях с отметкой СР.'],
 		verbal_function: ['Распознавание слов', 'и работа со словесным материалом.'],
 		spacial_perception: ['Восприятие формы и положения', 'предметов в пространстве.'],
 		short_memory: ['Удержание информации', 'на короткое время.'],
@@ -24,7 +35,7 @@
 	};
 
 	const rows = $derived(
-		SKILL_METRICS.flatMap((key) => {
+		DISPLAYED_SKILL_METRICS.flatMap((key) => {
 			const skill = skills.find((item) => item.skill === key);
 			return skill
 				? [
@@ -45,81 +56,6 @@
 		return date.toLocaleDateString('ru-RU');
 	}
 
-	$effect(() => {
-		if (!canvas || !measuredCount) return;
-		const chartRows = rows;
-		const chart = new Chart<'radar', (number | null)[]>(canvas, {
-			type: 'radar',
-			data: {
-				labels: chartRows.map((row) => row.label.split(' ')),
-				datasets: [
-					{
-						data: chartRows.map((row) => row.score),
-						borderColor: '#355fbe',
-						backgroundColor: 'rgba(87, 129, 222, 0.20)',
-						borderWidth: 2,
-						fill: measuredCount >= 3,
-						spanGaps: true,
-						pointRadius: 5,
-						pointHoverRadius: 7,
-						pointHitRadius: 12,
-						pointBackgroundColor: chartRows.map((row) => row.color),
-						pointBorderColor: '#254784',
-						pointBorderWidth: 1.5
-					}
-				]
-			},
-			options: {
-				maintainAspectRatio: false,
-				animation: false,
-				interaction: { mode: 'nearest', intersect: true },
-				scales: {
-					r: {
-						min: 0,
-						max: 100,
-						ticks: {
-							stepSize: 25,
-							showLabelBackdrop: false,
-							color: '#64748b',
-							font: { size: 10 },
-							callback: (value) => (value === 0 ? '' : value)
-						},
-						grid: { color: '#d8e2f2' },
-						angleLines: { color: '#d8e2f2' },
-						pointLabels: {
-							color: (context) =>
-								chartRows[context.index]?.score === null ? '#64748b' : '#1e3a66',
-							font: { size: 11, weight: 600 },
-							padding: 8
-						}
-					}
-				},
-				plugins: {
-					legend: { display: false },
-					tooltip: {
-						displayColors: false,
-						backgroundColor: '#152849',
-						padding: 12,
-						callbacks: {
-							title: ([item]) => chartRows[item.dataIndex].label,
-							label: ({ dataIndex }) =>
-								`Оценка: ${chartRows[dataIndex].score} из 100`,
-							afterLabel: ({ dataIndex }) => {
-								const row = chartRows[dataIndex];
-								return [
-									...row.description,
-									...(row.updatedAt
-										? [`Замер: ${formatDate(row.updatedAt)}`]
-										: [])
-								];
-							}
-						}
-					}
-				}
-			}
-		});
-		return () => chart.destroy();
-	});
 </script>
 
 <section
@@ -141,21 +77,13 @@
 		{/if}
 	</div>
 
-	{#if measuredCount}
+	{#if measuredCount || (!preview && rows.length > 0)}
 		<div
 			class={preview
 				? 'mx-auto mt-4 w-full max-w-2xl'
 				: 'mt-4 grid items-center gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'}
 		>
-			<div
-				class={preview
-					? 'relative h-[clamp(240px,72vw,280px)] min-w-0 rounded-2xl bg-blue-50/50'
-					: 'relative h-[clamp(260px,80vw,370px)] min-w-0 rounded-2xl bg-blue-50/50'}
-				role="img"
-				aria-label="Лепестковая диаграмма когнитивных навыков"
-			>
-				<canvas bind:this={canvas} aria-hidden="true"></canvas>
-			</div>
+			<SkillRadar {rows} {preview} />
 			{#if preview}
 				<ul class="sr-only">
 					{#each rows as skill (skill.skill)}
@@ -207,10 +135,50 @@
 								<p class="mt-1 text-xs text-slate-600">
 									{skill.description.join(' ')}
 								</p>
-								{#if skill.updatedAt}
-									<p class="mt-1 text-xs text-slate-500">
-										Замер: {formatDate(skill.updatedAt)}
-									</p>
+								{#if skill.tests?.length}
+									<table class="my-2 w-full text-left text-sm">
+										<thead class="text-xs text-slate-600"
+											><tr
+												><th scope="col">Тест</th><th scope="col">Балл</th
+												><th scope="col">Замер</th></tr
+											></thead
+										>
+										<tbody>
+											{#each skill.tests ?? [] as test (test.id)}
+												<tr class="border-t border-slate-200"
+													><td class="py-1 pr-2">{test.title}</td><td
+														class="pr-2 tabular-nums"
+														>{Math.round(test.score)}/100</td
+													><td class="whitespace-nowrap tabular-nums"
+														>{formatDate(test.date)}</td
+													></tr
+												>
+											{/each}
+										</tbody>
+									</table>
+								{/if}
+								{#if end}
+									<label
+										class="mt-3 flex items-center gap-2 text-sm font-semibold"
+										>Динамика
+										<select
+											class="rounded border px-2 py-1"
+											value={periods[skill.skill] ?? 14}
+											onchange={(e) =>
+												(periods[skill.skill] = Number(
+													e.currentTarget.value
+												))}
+										>
+											<option value="14">14 дней</option><option value="30"
+												>30 дней</option
+											>
+										</select>
+									</label>
+									{#key periods[skill.skill]}<SkillTrend
+											points={trends[skill.skill] ?? []}
+											{end}
+											period={periods[skill.skill] ?? 14}
+										/>{/key}
 								{/if}
 							</details>
 						</li>

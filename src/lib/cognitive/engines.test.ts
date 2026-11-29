@@ -31,6 +31,55 @@ describe('catalog protocols', () => {
 		expect(p.meta.eligible_for_profile).toBe('true');
 		expect(Number(p.meta.score)).toBeGreaterThan(0);
 	});
+	it('validates offline memory and word-search attempts from the previous dictionary', () => {
+		const memory = new StreamEngine('memory', 'offline', 1, 'figures', {
+			legacyMemoryWords: true
+		});
+		memory.start(0);
+		memory.tick(20000);
+		memory.tick(23000);
+		memory.answer(memory.stimulus!.expected, 24000);
+		expect(memory.payload().meta.lexiconVersion).toBeUndefined();
+		expect(validateStream('memory', memory.payload()).results).toHaveLength(1);
+
+		const search = new SearchEngine('munsterberg', 'offline');
+		search.start(0);
+		search.tick(60000);
+		const payload = search.payload();
+		delete payload.meta.lexiconVersion;
+		payload.results[0].stimulus.board = searchBoard(
+			'munsterberg',
+			0,
+			randomFromSeed('offline'),
+			new Set(),
+			false
+		);
+		expect(validateStream('munsterberg', payload).results).toHaveLength(1);
+	});
+	it('replays attempts generated from the 990-word edition', () => {
+		const version = '2026-11-29';
+		const memory = new StreamEngine('memory', 'edition-one', 1, 'figures', {
+			memoryLexiconVersion: version
+		});
+		memory.start(0);
+		memory.tick(20000);
+		memory.tick(23000);
+		memory.answer(memory.stimulus!.expected, 24000);
+		expect(validateStream('memory', memory.payload()).meta.lexiconVersion).toBe(version);
+		const search = new SearchEngine('munsterberg', 'edition-one');
+		search.start(0);
+		search.tick(60000);
+		const payload = search.payload();
+		payload.meta.lexiconVersion = version;
+		payload.results[0].stimulus.board = searchBoard(
+			'munsterberg',
+			0,
+			randomFromSeed('edition-one'),
+			new Set(),
+			version
+		);
+		expect(validateStream('munsterberg', payload).results).toHaveLength(1);
+	});
 	it.each(adaptiveTypes)('preserves and verifies adaptive %s answers', (type) => {
 		const e = new AdaptiveEngine(type, 'seed');
 		e.start(0);

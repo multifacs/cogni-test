@@ -135,6 +135,54 @@ export function evaluateNative(
 				).length) /
 			Math.max(1, rows.length);
 	} else if (type === 'memory-match') {
+		for (const row of rows) {
+			if (row.board === undefined && row.flips === undefined) continue;
+			const { board, flips } = row;
+			if (
+				!Array.isArray(board) ||
+				board.length !== row.cardsCount ||
+				!board.every((key) => typeof key === 'string') ||
+				!Array.isArray(flips) ||
+				flips.length % 2 !== 0
+			) {
+				invalidReason ??= 'Некорректная история поля.';
+				continue;
+			}
+			const matched = new Set<number>();
+			let mistakes = 0;
+			let elapsed = 0;
+			for (let i = 0; i < flips.length; i++) {
+				const flip = flips[i];
+				if (
+					!flip ||
+					!Number.isInteger(flip.position) ||
+					flip.position < 0 ||
+					flip.position >= board.length ||
+					matched.has(flip.position) ||
+					!Number.isFinite(flip.elapsedMs) ||
+					flip.elapsedMs < elapsed ||
+					flip.elapsedMs > num(row, 'durationMs')
+				) {
+					invalidReason ??= 'Некорректное открытие карточки.';
+					break;
+				}
+				elapsed = flip.elapsedMs;
+				if (i % 2 === 0) continue;
+				const first = flips[i - 1].position;
+				if (first === flip.position) {
+					invalidReason ??= 'Одна карточка выбрана дважды в паре.';
+					break;
+				}
+				if (board[first] === board[flip.position]) {
+					matched.add(first);
+					matched.add(flip.position);
+				} else mistakes++;
+			}
+			if (matched.size !== board.length) invalidReason ??= 'Найдены не все пары.';
+			row.flipsCount = flips.length;
+			row.efficiency = flips.length ? (100 * board.length) / flips.length : 0;
+			row.mistakes = mistakes;
+		}
 		const first = rows.find((row) => row.stage === 1);
 		if (rows.length !== 3 || new Set(rows.map((row) => row.stage)).size !== 3 || !first)
 			invalidReason ??= 'Пройдены не все три этапа.';

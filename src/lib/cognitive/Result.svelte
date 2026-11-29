@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { measuresSpeed, splitMetrics, splitVersion } from './speed';
+	import { median } from './quality';
 	import TrialChart from '$lib/components/charts/TrialChart.svelte';
 	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
 	import {
@@ -17,6 +19,31 @@
 
 	let { results, meta }: { results: StreamTrial[]; meta?: Record<string, unknown> } = $props();
 	const task = $derived(String(meta?.task));
+	const split = $derived(
+		meta?.score_version === splitVersion && (measuresSpeed(task) || task === 'math')
+			? splitMetrics(task, results, String(meta?.completed) === 'true')
+			: null
+	);
+	const recognition = $derived.by(() => {
+		if (!['memory', 'math', 'nback-stream'].includes(task)) return [];
+		const sets = new Map<string, number[]>();
+		for (const t of results) {
+			if (!t.correct || t.rt === null || t.timeout || t.stimulus.context) continue;
+			const key =
+				task === 'math'
+					? String(t.stimulus.operation ?? t.stimulus.rule)
+					: t.stimulus.truth
+						? 'Совпадение'
+						: 'Без совпадения';
+			if (!sets.has(key)) sets.set(key, []);
+			sets.get(key)!.push(t.rt);
+		}
+		return Array.from(sets, ([label, times]) => ({
+			label,
+			median: median(times),
+			count: times.length
+		}));
+	});
 	const adaptive = $derived(isAdaptiveType(task));
 	const groups = $derived(
 		[...new Set(results.map((trial) => trial.part))].map((part) => ({
@@ -139,6 +166,27 @@
 		];
 	};
 </script>
+
+{#if split}
+	<p>
+		{task === 'math' ? 'Мышление' : 'Исполнительные функции'} · {split.score === null
+			? split.invalidReason
+			: Math.round(split.score) + '/100'}
+	</p>
+	{#if measuresSpeed(task)}
+		<p>
+			Скорость реакции · {split.speed === null
+				? split.speedReason
+				: Math.round(split.speed) + '/100'}
+		</p>
+		{#each split.groups as g (g.label)}<p>
+				{g.label}: {g.median === null ? '—' : g.median + ' мс'} · верных ответов от 300 мс: {g.count}
+			</p>{/each}
+	{/if}
+{/if}
+{#each recognition as r (r.label)}<p>
+		{r.label} · медиана верных ответов {r.median} мс ({r.count})
+	</p>{/each}
 
 {#if isNativeType(task)}
 	<NativeResult {results} {meta} />

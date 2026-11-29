@@ -19,6 +19,10 @@ export const SKILL_METRICS: SkillMetric[] = [
 	'color_perception'
 ];
 
+export const DISPLAYED_SKILL_METRICS = SKILL_METRICS.filter(
+	(metric) => metric !== 'short_memory' && metric !== 'working_memory' && metric !== 'long_memory'
+);
+
 export type MetricShare = {
 	metric: SkillMetric;
 	score: number;

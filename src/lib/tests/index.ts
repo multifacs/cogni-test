@@ -77,6 +77,7 @@ export const tests: TestData[] = [
 	},
 	{
 		name: 'numericStroop',
+		hidden: true,
 		title: 'Число и размер',
 		path: '/tests/numericStroop/about',
 		img: '/tests/numeric-stroop1.svg',

@@ -52,6 +52,7 @@ function vitestSsrExternalRestore(): Plugin {
 }
 
 export default defineConfig({
+	optimizeDeps: isTest ? { include: ['jspdf', 'xlsx'] } : undefined,
 	resolve: {
 		alias: isTest
 			? [
@@ -97,12 +98,14 @@ export default defineConfig({
 		inlineOnnxPlugin()
 	],
 	test: {
+		maxWorkers: 4,
 		expect: { requireAssertions: true },
 		projects: [
 			{
 				extends: './vite.config.ts',
 				test: {
 					name: 'client',
+					fileParallelism: false,
 					browser: {
 						enabled: true,
 						provider: playwright(),
@@ -117,6 +120,7 @@ export default defineConfig({
 				extends: './vite.config.ts',
 				test: {
 					name: 'server',
+					execArgv: process.platform === 'win32' ? ['--expose-gc'] : [],
 					environment: 'node',
 					include: ['src/**/*.{test,spec}.{js,ts}', 'scripts/**/*.{test,spec}.{js,ts}'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']

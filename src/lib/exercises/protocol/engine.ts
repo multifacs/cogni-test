@@ -3,7 +3,8 @@ import {
 	classification,
 	antiBoard,
 	memoryPattern,
-	draftLexicalPlan,
+	approvedLexicalPlan,
+	lexicalDictionaryVersion,
 	colorPair,
 	randomFromSeed,
 	shuffle,
@@ -54,7 +55,7 @@ export class ProtocolEngine {
 		if (this.phase !== 'ready') return;
 		this.started = now;
 		this.startedAt = Date.now();
-		if (this.type === 'lexical_decision') this.plan = draftLexicalPlan(this.rng);
+		if (this.type === 'lexical_decision') this.plan = approvedLexicalPlan(this.rng);
 		try {
 			this.next(now);
 		} catch {
@@ -446,9 +447,9 @@ export class ProtocolEngine {
 					generator_version: '1',
 					dictionary_version:
 						this.type === 'lexical_decision'
-							? 'temporary-unverified-1'
+							? lexicalDictionaryVersion
 							: dictionary.version,
-					dictionary_provisional: this.type === 'lexical_decision',
+					dictionary_provisional: false,
 					completed,
 					end_reason: this.endReason,
 					summary: JSON.stringify(this.summary),
@@ -459,7 +460,7 @@ export class ProtocolEngine {
 						technical_valid: technical,
 						complete: completed,
 						has_timeout: timeout,
-						provisional_dictionary: this.type === 'lexical_decision'
+						provisional_dictionary: false
 					}),
 					eligible_for_profile: evaluateProtocol(
 						this.type,

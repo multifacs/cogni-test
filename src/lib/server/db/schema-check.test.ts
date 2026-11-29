@@ -1,5 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, onTestFinished } from 'vitest';
@@ -24,14 +23,10 @@ const minimalUser = {
 		name: text('name')
 	})
 };
-async function createTempFileClient(): Promise<{ client: Client; cleanup: () => Promise<void> }> {
-	const dir = await mkdtemp(join(tmpdir(), 'schema-check-'));
-	const client = createClient({ url: `file:${join(dir, 'test.db')}` });
-	const cleanup = async () => {
-		client.close();
-		await rm(dir, { recursive: true, force: true });
-	};
-	return { client, cleanup };
+function createSchemaClient(): Client {
+	const client = createClient({ url: ':memory:' });
+	onTestFinished(() => client.close());
+	return client;
 }
 /** Latest drizzle/meta snapshot: file with the highest numeric prefix. */
 async function readLatestSnapshotTables(): Promise<Set<string>> {
@@ -133,14 +128,12 @@ describe('formatSchemaDiff', () => {
 });
 describe('assertDatabaseMatchesSchema (integration)', () => {
 	it('passes when the full migration chain matches the real schema', async () => {
-		const { client, cleanup } = await createTempFileClient();
-		onTestFinished(cleanup);
+		const client = createSchemaClient();
 		await migrate(drizzle(client), { migrationsFolder: join(repoRoot, 'drizzle') });
 		await expect(assertDatabaseMatchesSchema(client, schema)).resolves.toBeUndefined();
 	});
 	it('throws listing the missing column when a table lacks it', async () => {
-		const { client, cleanup } = await createTempFileClient();
-		onTestFinished(cleanup);
+		const client = createSchemaClient();
 		await client.execute('CREATE TABLE user (id TEXT PRIMARY KEY)');
 		const err: unknown = await assertDatabaseMatchesSchema(client, minimalUser).catch((e) => e);
 		expect(err).toBeInstanceOf(Error);
@@ -148,13 +141,11 @@ describe('assertDatabaseMatchesSchema (integration)', () => {
 		expect((err as Error).message).toContain('name');
 	});
 	it('throws listing the entirely absent table', async () => {
-		const { client, cleanup } = await createTempFileClient();
-		onTestFinished(cleanup);
+		const client = createSchemaClient();
 		await expect(assertDatabaseMatchesSchema(client, minimalUser)).rejects.toThrow(/user/);
 	});
 	it('uses the custom dbLabel in the thrown message', async () => {
-		const { client, cleanup } = await createTempFileClient();
-		onTestFinished(cleanup);
+		const client = createSchemaClient();
 		const err: unknown = await assertDatabaseMatchesSchema(
 			client,
 			minimalUser,
@@ -166,14 +157,12 @@ describe('assertDatabaseMatchesSchema (integration)', () => {
 		expect((err as Error).message).not.toContain('Файл БД DATABASE_URL');
 	});
 	it('does not throw when DB columns differ only by case', async () => {
-		const { client, cleanup } = await createTempFileClient();
-		onTestFinished(cleanup);
+		const client = createSchemaClient();
 		await client.execute('CREATE TABLE user (ID TEXT PRIMARY KEY, NAME TEXT)');
 		await expect(assertDatabaseMatchesSchema(client, minimalUser)).resolves.toBeUndefined();
 	});
 	it('returns immediately for an empty schema without querying', async () => {
-		const { client, cleanup } = await createTempFileClient();
-		onTestFinished(cleanup);
+		const client = createSchemaClient();
 		await expect(assertDatabaseMatchesSchema(client, {})).resolves.toBeUndefined();
 	});
 });

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TestData } from '$lib/tests';
 
-let mockBrowser = true;
+const environment = vi.hoisted(() => ({ browser: true }));
 
 vi.mock('$app/environment', () => ({
 	get browser() {
-		return mockBrowser;
+		return environment.browser;
 	}
 }));
 
@@ -39,7 +39,7 @@ function resetStore(): void {
 }
 
 beforeEach(() => {
-	mockBrowser = true;
+	environment.browser = true;
 	resetStore();
 });
 
@@ -157,7 +157,7 @@ describe('SSR-guard (browser = false)', () => {
 		startStreaming(fixture, {});
 		const queueBefore = [...streaming.queue];
 
-		mockBrowser = false;
+		environment.browser = false;
 
 		startStreaming([], {});
 		expect(streaming.queue).toEqual(queueBefore);
@@ -171,15 +171,15 @@ describe('SSR-guard (browser = false)', () => {
 	});
 
 	test('isStreamingActive без guard: false на пустой очереди, true на непустой', () => {
-		mockBrowser = false;
+		environment.browser = false;
 		startStreaming(fixture, {});
 		// browser=false → мутация не прошла, очередь пуста
 		expect(streaming.queue).toEqual([]);
 		expect(isStreamingActive()).toBe(false);
 
-		mockBrowser = true;
+		environment.browser = true;
 		startStreaming(fixture, {});
-		mockBrowser = false;
+		environment.browser = false;
 		// read-функция работает независимо от guard
 		expect(isStreamingActive()).toBe(true);
 	});

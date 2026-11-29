@@ -44,6 +44,8 @@ export type FullResult = {
 };
 
 export type MemoryMatchSummaryRow = {
+    board?: string[];
+    flips?: { position: number; elapsedMs: number }[];
     stage: number;
     cardsCount: number;
     flipsCount: number;

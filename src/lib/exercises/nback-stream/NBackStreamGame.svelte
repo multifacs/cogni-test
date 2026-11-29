@@ -1,7 +1,14 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import StreamBoard from './StreamBoard.svelte';
-	import type { Domain, TargetFeature, Stimulus, ClickEvent, NBackTrialRow } from './types';
+	import type {
+		Domain,
+		TargetFeature,
+		Stimulus,
+		ClickEvent,
+		NBackTrialRow,
+		NBackResult
+	} from './types';
 	import { nextStimulus } from './logic/generator';
 	import { domainLabel } from './results-adapter';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
@@ -12,7 +19,7 @@
 		dailyDomain
 	}: {
 		gameEnd: () => void;
-		sendResults: (results: NBackTrialRow[]) => void;
+		sendResults: (results: NBackResult) => void;
 		dailyDomain?: Domain;
 	} = $props();
 
@@ -128,7 +135,10 @@
 			totalStimuli
 		}));
 
-		sendResults(trialRows);
+		sendResults({
+			results: trialRows,
+			meta: { sequence: JSON.stringify(seq), domain, n: String(nBack), target }
+		});
 		gameEnd();
 	}
 

@@ -52,10 +52,10 @@
 				</main>
 
 				<section
-					class="low-content grid {gtoSessionId ? 'grid-cols-2' : 'grid-cols-3'} gap-4"
+					class="low-content grid grid-cols-2 {gtoSessionId ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-4"
 				>
 					<Button color="red" goto={backTarget}>Назад</Button>
-					<Button color="green" goto={playgroundUrl}>Перейти к прохождению</Button>
+					<Button class="max-sm:order-first max-sm:col-span-2" color="green" goto={playgroundUrl}>Перейти к прохождению</Button>
 					{#if !gtoSessionId}
 						<Button color="blue" goto={withFromAi(`/tests/${slug}/results`, page.url)}
 							>История</Button
