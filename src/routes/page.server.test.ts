@@ -233,6 +233,18 @@ describe('root +page.server login action ai flow', () => {
 			})
 		}) as unknown as ActionEvent;
 
+	it.each([
+		['/gto', '/gto'],
+		['/gto/session/12/results?tab=words', '/gto/session/12/results?tab=words'],
+		['//example.org/gto', '/home'],
+		['/gto/../admin', '/home']
+	])('handles login return target %s', async (returnTo, expected) => {
+		const { actions } = await import('./+page.server');
+		const event = makeLoginEvent('?/login', { returnTo });
+		const result = await catchRedirect(async () => (actions as Actions).login(event));
+		expect(result.location).toBe(expected);
+	});
+
 	it('redirects to /ai and sets ai_flow cookie when ai query param present (fallback path)', async () => {
 		const { actions } = await import('./+page.server');
 		const event = makeLoginEvent('?ai');

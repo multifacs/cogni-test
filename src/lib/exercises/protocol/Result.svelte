@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { median } from '$lib/cognitive/quality';
 	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
 	import {
 		accuracyMetric,
@@ -36,6 +37,18 @@
 </script>
 
 <div class="w-full space-y-4 p-3">
+	{#if exerciseType === 'lexical_decision'}
+		{#each [true, false] as real (real)}
+			{@const rt = correct
+				.filter((t) => t.stimulus.is_real_word === real && t.response_time_ms !== null)
+				.map((t) => t.response_time_ms!)}
+			<p>
+				{real ? 'Слова' : 'Псевдослова'} · медиана верных ответов: {rt.length
+					? median(rt) + ' мс (' + rt.length + ')'
+					: '—'}
+			</p>
+		{/each}
+	{/if}
 	{#if meta?.end_reason === 'aborted' || meta?.end_reason === 'technical_error'}<p>
 			Прохождение не завершено. Доступная история сохранена.
 		</p>{/if}

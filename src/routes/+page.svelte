@@ -58,6 +58,9 @@
 		</div>
 
 		<form class="login-form" method="POST" action="?/login" use:enhance>
+			{#if page.url.searchParams.has('returnTo')}
+				<input type="hidden" name="returnTo" value={page.url.searchParams.get('returnTo')} />
+			{/if}
 			{#if page.url.searchParams.has('ai')}
 				<!-- action="?/login" затирает query-строку: передаём ИИ-флаг через форму -->
 				<input type="hidden" name="ai" value="1" />

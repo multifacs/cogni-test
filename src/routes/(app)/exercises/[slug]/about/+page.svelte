@@ -65,17 +65,17 @@
 						<div></div>
 					</section>
 				{:else if exercise?.result && !gtoSessionId && !daily}
-					<section class="low-content grid grid-cols-3 gap-4">
+					<section class="low-content grid grid-cols-2 gap-4 sm:grid-cols-3">
 						<Button color="red" goto="/exercises">Назад</Button>
-						<Button color="green" goto={playgroundUrl}>Перейти к прохождению</Button>
+						<Button class="max-sm:order-first max-sm:col-span-2" color="green" goto={playgroundUrl}>Перейти к прохождению</Button>
 						<Button color="blue" goto={`/exercises/${slug}/results`}>История</Button>
 					</section>
 				{:else}
-					<section class="low-content grid grid-cols-2 gap-4">
+					<section class="low-content grid grid-cols-1 gap-4 sm:grid-cols-2">
 						<Button color="red" goto={gtoSessionId ? '/gto' : '/exercises'}
 							>{daily ? 'Выйти из тренировки' : 'Назад'}</Button
 						>
-						<Button color="green" goto={playgroundUrl}>Перейти к прохождению</Button>
+						<Button class="max-sm:order-first" color="green" goto={playgroundUrl}>Перейти к прохождению</Button>
 					</section>
 				{/if}
 			{:else}

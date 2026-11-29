@@ -27,6 +27,8 @@
 	let n = $state(1);
 	let material = $state('figures');
 	let submitted = false;
+	let lastInput = 'unknown';
+	const inputModes = new Set<string>();
 	const birdDirections = ['left', 'right', 'up', 'down'] as const;
 	const birdArrows = { up: '↑', down: '↓', left: '←', right: '→' };
 	const view = $derived.by(() => {
@@ -49,24 +51,45 @@
 		if (engine?.phase === 'finished' && !submitted) {
 			submitted = true;
 			gameEnd();
-			void sendResults(engine.payload());
+			const payload = engine.payload();
+			payload.meta.input_mode =
+				inputModes.size > 1 ? 'mixed' : ([...inputModes][0] ?? 'unknown');
+			void sendResults(payload);
 		}
 	}
 	function start() {
-		engine ??= new StreamEngine(type, crypto.randomUUID(), n, material);
+		engine ??= new StreamEngine(
+			type,
+			Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
+			n,
+			material
+		);
 		engine.start(performance.now());
 		update();
 	}
 	function answer(response: string) {
+		inputModes.add(lastInput);
 		engine?.answer(response, performance.now());
 		update();
 	}
 	onMount(() => {
+		const pointer = (event: PointerEvent) => {
+			lastInput = event.pointerType;
+		};
+		const key = () => {
+			lastInput = 'keyboard';
+		};
+		window.addEventListener('pointerdown', pointer, true);
+		window.addEventListener('keydown', key, true);
 		const timer = setInterval(() => {
 			engine?.tick(performance.now());
 			update();
 		}, 20);
-		return () => clearInterval(timer);
+		return () => {
+			clearInterval(timer);
+			window.removeEventListener('pointerdown', pointer, true);
+			window.removeEventListener('keydown', key, true);
+		};
 	});
 </script>
 

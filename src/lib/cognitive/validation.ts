@@ -1,3 +1,5 @@
+import { measuresSpeed, splitVersion } from './speed';
+import { lexiconVersion, previousLexiconVersion, secondLexiconVersion } from '$lib/lexicon';
 import { createTrialSource } from '$lib/exercises/simon/logic/engine';
 import { isNativeType, evaluateNative } from './native';
 import { isAdaptiveType, AdaptiveEngine, evaluateAdaptive, corsiResponseDetails } from './adaptive';
@@ -14,7 +16,13 @@ import {
 import { randomFromSeed } from '$lib/exercises/protocol/generators';
 import { isCatalogType } from './tasks';
 import { ProtocolValidationError } from '$lib/exercises/protocol/validation';
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+// Database projections can rebuild the same stimulus with a different property order.
+function canonical(_key: string, value: unknown): unknown {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+	return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
+}
+const same = (a: unknown, b: unknown) =>
+	JSON.stringify(a, canonical) === JSON.stringify(b, canonical);
 function validatePayload(type: string, input: unknown): StreamPayload {
 	const fail = (message: string): never => {
 		throw new ProtocolValidationError(message);
@@ -33,12 +41,25 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 		!['true', 'false'].includes(m.completed)
 	)
 		return fail('Invalid catalog payload');
+	if (
+		m.lexiconVersion !== undefined &&
+		m.lexiconVersion !== lexiconVersion &&
+		m.lexiconVersion !== previousLexiconVersion &&
+		m.lexiconVersion !== secondLexiconVersion
+	)
+		return fail('Unknown word dictionary version');
 	const completed = m.completed === 'true';
 	const timing = (rt: unknown, deadline: number, timeout: boolean) =>
 		timeout
 			? rt === null
 			: typeof rt === 'number' && Number.isFinite(rt) && rt >= 0 && rt < deadline;
-	let evaluation: { valid: boolean; score: number | null };
+	let evaluation: {
+		valid: boolean;
+		score: number | null;
+		invalidReason: string | null;
+		speed?: number | null;
+		speedReason?: string | null;
+	};
 	if (isNativeType(type)) {
 		if (
 			payload.results.some(
@@ -108,7 +129,7 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 		if (payload.results.length > 3) return fail('Invalid search count');
 		const rng = randomFromSeed(m.seed);
 		for (const [i, t] of payload.results.entries()) {
-			const board = searchBoard(type, i, rng, usedWords);
+			const board = searchBoard(type, i, rng, usedWords, m.lexiconVersion ?? false);
 			if (
 				t.trial !== i + 1 ||
 				!same(t.stimulus.board, board) ||
@@ -193,6 +214,8 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 		if (![1, 2, 3].includes(n) || !['figures', 'numbers', 'emoji'].includes(m.material))
 			return fail('Invalid settings');
 		const variants = {
+			legacyMemoryWords: m.lexiconVersion === undefined,
+			memoryLexiconVersion: m.lexiconVersion,
 			stroopPalette: m.stroopPalette === 'six' ? 'six' : 'four',
 			swallowDirections: m.swallowDirections === 'four' ? 'four' : 'two',
 			simonProtocol: m.simonProtocol === 'balanced' ? 'balanced' : 'legacy'
@@ -276,6 +299,16 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 		}
 		evaluation = evaluateStream(type, payload.results, completed, n);
 	} else return fail('Unsupported catalog task');
+	delete m.speed_score;
+	delete m.score_version;
+	if (measuresSpeed(type) || type === 'math') {
+		m.score_version = splitVersion;
+		m.skill_reason = evaluation.invalidReason ?? '';
+		if (measuresSpeed(type)) {
+			m.speed_score = JSON.stringify(evaluation.speed ?? null);
+			m.speed_reason = evaluation.speedReason ?? '';
+		}
+	}
 	m.eligible_for_profile = String(evaluation.valid);
 	m.score = JSON.stringify(evaluation.score);
 	return payload;
@@ -289,5 +322,23 @@ export function validateStream(type: string, input: unknown): StreamPayload {
 		throw new ProtocolValidationError(
 			error instanceof Error ? error.message : 'Malformed catalog payload'
 		);
+	}
+}
+
+export function historicalSplitMeta(
+	type: string,
+	meta: StreamPayload['meta'],
+	results: StreamPayload['results']
+) {
+	if (
+		meta.catalog_version !== '1' ||
+		meta.score_version !== undefined ||
+		(!measuresSpeed(type) && type !== 'math')
+	)
+		return meta;
+	try {
+		return validateStream(type, { meta, results }).meta;
+	} catch {
+		return { ...meta, score: 'null', eligible_for_profile: 'false', speed_score: 'null' };
 	}
 }

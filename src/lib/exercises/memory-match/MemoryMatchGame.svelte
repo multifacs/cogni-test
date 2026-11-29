@@ -22,6 +22,8 @@
 		cardsCount: number;
 		flipsCount: number;
 		mistakes: number;
+		board: string[];
+		flips: { position: number; elapsedMs: number }[];
 	}
 	export interface FullResult {
 		perStage: StageResult[];
@@ -53,6 +55,7 @@
 	let currentCards: Card[] = $state([]);
 	let openedIdx: number[] = $state([]); // индексы открытых карт (0..2)
 	let stageStartTs = 0;
+	let flips: StageResult['flips'] = [];
 	let flipsCount = $state(0);
 	let mistakes = $state(0);
 	let perStage: StageResult[] = $state([]);
@@ -167,6 +170,7 @@
 		currentCards = generateStageCards(cfg, `${seed}#stage${cfg.stage}`);
 		openedIdx = [];
 		flipsCount = 0;
+		flips = [];
 		mistakes = 0;
 		stageStartTs = performance.now();
 		printGridAndPairsToConsole(cfg, currentCards);
@@ -177,7 +181,15 @@
 		const durationMs = Math.round(performance.now() - stageStartTs);
 		perStage = [
 			...perStage,
-			{ stage: cfg.stage, durationMs, cardsCount: cfg.rows * cfg.cols, flipsCount, mistakes }
+			{
+				stage: cfg.stage,
+				durationMs,
+				cardsCount: cfg.rows * cfg.cols,
+				flipsCount,
+				mistakes,
+				board: currentCards.map((card) => card.key),
+				flips
+			}
 		];
 	}
 
@@ -198,6 +210,7 @@
 		];
 		openedIdx = [...openedIdx, i];
 		flipsCount++;
+		flips.push({ position: i, elapsedMs: Math.round(performance.now() - stageStartTs) });
 
 		if (openedIdx.length === 2) {
 			const [aIdx, bIdx] = openedIdx;
@@ -241,6 +254,8 @@
 				cardsCount: s.cardsCount,
 				flipsCount: s.flipsCount,
 				mistakes: s.mistakes,
+				board: s.board,
+				flips: s.flips,
 				durationMs: s.durationMs,
 				efficiency: (100 * s.cardsCount) / s.flipsCount
 			}));

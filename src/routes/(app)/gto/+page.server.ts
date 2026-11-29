@@ -1,3 +1,4 @@
+import { loginUrl } from '$lib/gto/login-return';
 import type { PageServerLoad, Actions } from './$types';
 import {
 	getActiveGtoSessionsForUser,
@@ -6,9 +7,9 @@ import {
 } from '$lib/server/db/controllers/gto';
 import { redirect, fail } from '@sveltejs/kit';
 
-export const load: PageServerLoad = async ({ cookies }) => {
+export const load: PageServerLoad = async ({ cookies, url }) => {
 	const userId = cookies.get('user_id');
-	if (!userId) redirect(307, '/');
+	if (!userId) redirect(303, loginUrl(url));
 
 	const [activeSessions, completedSessions] = await Promise.all([
 		getActiveGtoSessionsForUser(userId),
@@ -18,9 +19,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 };
 
 export const actions = {
-	saveGtoId: async ({ cookies, request }) => {
+	saveGtoId: async ({ cookies, request, url }) => {
 		const userId = cookies.get('user_id');
-		if (!userId) redirect(307, '/');
+		if (!userId) redirect(303, loginUrl(url));
 
 		const formData = await request.formData();
 		const gtoId = (formData.get('gtoId') as string | null)?.trim() ?? '';

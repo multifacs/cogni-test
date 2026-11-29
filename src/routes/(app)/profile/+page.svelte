@@ -15,6 +15,11 @@
 	}: {
 		data: {
 			predictedAge: number | null;
+			lastDay?: string;
+			trendEnd?: string;
+			trends?: Record<string, import('$lib/cognitive/daily').SkillPoint[]>;
+			total?: number;
+			streak?: number;
 			cognitiveSkills?: import('$lib/cognitive/daily').SkillState[];
 		};
 	} = $props();
@@ -100,7 +105,11 @@
 </script>
 
 <main class="main flex flex-col items-center justify-center-safe gap-4 sm:gap-6">
-	<CognitiveSkillsChart skills={data.cognitiveSkills ?? []} />
+	<CognitiveSkillsChart
+		skills={data.cognitiveSkills ?? []}
+		trends={data.trends}
+		end={data.trendEnd}
+	/>
 	{#await user}
 		<div class="flex justify-center p-8">
 			<p>Загрузка...</p>
@@ -151,18 +160,20 @@
 					</div>
 
 					<!-- Metrics -->
-					<div
-						class="grid grid-cols-[repeat(4,1fr)] gap-4 max-sm:grid-cols-[repeat(2,1fr)] sm:gap-6"
-					>
+					<div class="grid grid-cols-3 gap-4 max-sm:grid-cols-[repeat(2,1fr)] sm:gap-6">
 						<MetricTile
 							title="Когн. возраст"
 							value={data.predictedAge !== null && data.predictedAge !== undefined
 								? `${Math.round(data.predictedAge)} ${pluralAge(Math.round(data.predictedAge))}`
 								: undefined}
 						/>
-						<MetricTile title="Дата проверки" />
-						<MetricTile title="Тренировок" />
-						<MetricTile title="Серия" />
+						<MetricTile
+							title="Дата проверки"
+							value={data.lastDay?.split('-').reverse().join('.')}
+						/>
+						<a href="/profile/series"
+							><MetricTile title="Серия" value={data.streak} /></a
+						>
 					</div>
 
 					<!-- Settings -->

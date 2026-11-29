@@ -1,0 +1,205 @@
+{
+	"version": "ru-lexical-1",
+	"pseudo": [
+		{
+			"id": "pseudo_1_01",
+			"token": "нуреп",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_02",
+			"token": "вешум",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_03",
+			"token": "тилоп",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_04",
+			"token": "зувек",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_05",
+			"token": "фесун",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_06",
+			"token": "римук",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_07",
+			"token": "пелуш",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_08",
+			"token": "тавес",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_09",
+			"token": "кувас",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_10",
+			"token": "шовеп",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_11",
+			"token": "лувеш",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_12",
+			"token": "гавун",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_13",
+			"token": "мебош",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_14",
+			"token": "рофук",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_15",
+			"token": "сивеп",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_16",
+			"token": "дувом",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_17",
+			"token": "ношек",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_18",
+			"token": "велуп",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_19",
+			"token": "фимос",
+			"level": 1
+		},
+		{
+			"id": "pseudo_1_20",
+			"token": "бежут",
+			"level": 1
+		},
+		{
+			"id": "pseudo_2_01",
+			"token": "меровеш",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_02",
+			"token": "талувень",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_03",
+			"token": "ниворун",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_04",
+			"token": "савелуш",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_05",
+			"token": "келавун",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_06",
+			"token": "гуремень",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_07",
+			"token": "велошир",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_08",
+			"token": "таверен",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_09",
+			"token": "зуморель",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_10",
+			"token": "рисовель",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_11",
+			"token": "фамурек",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_12",
+			"token": "нолавир",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_13",
+			"token": "кеварус",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_14",
+			"token": "луверош",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_15",
+			"token": "ренавуш",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_16",
+			"token": "витолун",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_17",
+			"token": "шаворек",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_18",
+			"token": "фелунор",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_19",
+			"token": "пуварень",
+			"level": 2
+		},
+		{
+			"id": "pseudo_2_20",
+			"token": "девурем",
+			"level": 2
+		}
+	]
+}

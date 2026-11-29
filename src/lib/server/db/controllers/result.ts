@@ -1,8 +1,9 @@
 import { evaluateNBackRows } from '$lib/exercises/nback-stream/quality';
+import { validateNBackHistory } from '$lib/exercises/nback-stream/validate-history';
 import type { NBackTrialRow } from '$lib/exercises/nback-stream/types';
 import { isAgeResult, isTrainerResult, type Battery } from './test';
 import { isCatalogType, sessionToTask } from '$lib/cognitive/tasks';
-import { validateStream } from '$lib/cognitive/validation';
+import { validateStream, historicalSplitMeta } from '$lib/cognitive/validation';
 import { trainerTests } from '$lib/cognitive/versions';
 import { readTrainerTrials, writeTrainerV2 } from '../trainer-v2';
 import { cognitiveTrialNew } from '../models/cognitive-new';
@@ -254,14 +255,41 @@ export async function postResult(
 	}
 	const hasMeta = 'meta' in results;
 	const attempts = hasMeta ? results.results : results;
-	let meta = hasMeta ? JSON.stringify((results as AnyMetaResult).meta) : undefined;
+	const meta = hasMeta ? JSON.stringify((results as AnyMetaResult).meta) : undefined;
 	if (sessionType === 'nbackExercise') {
-		const evaluation = evaluateNBackRows(attempts as NBackTrialRow[]);
-		meta = JSON.stringify({
-			nback_version: '1',
-			eligible_for_profile: String(evaluation.valid),
-			score: JSON.stringify(evaluation.score)
+		const rows = attempts as NBackTrialRow[];
+		const evidence = validateNBackHistory(
+			rows,
+			hasMeta && !Array.isArray(results.meta) ? results.meta : undefined
+		);
+		const evaluation = evaluateNBackRows(rows);
+		const id = providedSessionId ?? generate();
+		await db.transaction(async (tx) => {
+			const existing = await tx.query.session.findFirst({
+				where: (s, { eq }) => eq(s.id, id)
+			});
+			if (existing) {
+				if (existing.userId !== userId || existing.testType !== sessionType)
+					throw new SessionOwnershipError(id);
+				return;
+			}
+			await tx.insert(session).values({
+				id,
+				userId,
+				testType: sessionType,
+				meta: JSON.stringify({
+					...evidence,
+					nback_version: '1',
+					eligible_for_profile: String(evaluation.valid),
+					score: JSON.stringify(evaluation.score)
+				})
+			});
+			for (let i = 0; i < rows.length; i += 50)
+				await tx
+					.insert(nbackExerciseAttempt)
+					.values(rows.slice(i, i + 50).map((row) => ({ ...row, sessionId: id })));
 		});
+		return id;
 	}
 
 	const sessionId = providedSessionId ?? generate();
@@ -359,7 +387,11 @@ export async function getResults(
 				sessionId: s.id,
 				createdAt: s.createdAt,
 				attempts: versioned.get(s.id) ?? [],
-				meta: sessionMeta
+				meta: historicalSplitMeta(
+					sessionToTask[sessionType] ?? sessionType,
+					sessionMeta,
+					versioned.get(s.id) ?? []
+				)
 			});
 			continue;
 		}

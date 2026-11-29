@@ -64,6 +64,7 @@
 		>
 			{#each data.tests as { name, title, path, label, img } (title)}
 				<ExerciseCard
+					showSpeedBadge={false}
 					{name}
 					{title}
 					path={withFromAi(path, page.url)}

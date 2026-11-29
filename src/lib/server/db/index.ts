@@ -60,7 +60,12 @@ switch (classified.mode) {
 		}
 		const client = createClient({ url: env.DATABASE_URL });
 		await enableWAL(client);
-		await assertDatabaseMatchesSchema(client, schema, resolved);
+		try {
+			await assertDatabaseMatchesSchema(client, schema, resolved);
+		} catch (error) {
+			client.close();
+			throw error;
+		}
 		db = drizzle(client, { schema });
 		break;
 	}

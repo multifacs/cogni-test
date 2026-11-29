@@ -1,3 +1,5 @@
+import { isMunsterbergWord } from '$lib/lexicon';
+import { filterWords } from '$lib/words';
 import { trainerTestSlug } from '$lib/cognitive/versions';
 import { error, redirect } from '@sveltejs/kit';
 import { testRegistry } from '$lib/tests';
@@ -29,11 +31,8 @@ export const load: PageServerLoad = async ({ params, fetch, url }) => {
 	if (slug == 'munsterberg' || slug == 'memory') {
 		const response = await fetch('/words'); // Путь к файлу
 		const text = await response.text();
-		const words = text
-			.split('\n')
-			.map((x) => x.replace(/(\r\n|\n|\r)/gm, ''))
-			.filter((x) => x.length <= 9 && x !== 'TRUE' && x !== 'true');
-		data.words = words;
+		const words = filterWords(text);
+		data.words = slug === 'munsterberg' ? words.filter(isMunsterbergWord) : words;
 	}
 
 	if (slug == 'campimetry') {

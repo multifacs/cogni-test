@@ -1,5 +1,13 @@
-import rawWords from '../../../static/words?raw';
-import { filterWords } from '$lib/words';
+import {
+	lexicon,
+	lexiconVersion,
+	previousLexicon,
+	previousLexiconVersion,
+	secondLexicon,
+	secondLexiconVersion,
+	isMunsterbergWord
+} from '$lib/lexicon';
+import legacySearchWords from './search-words-v1.json';
 import { randomFromSeed, shuffle, integer } from '$lib/exercises/protocol/generators';
 import type { StreamTrial, StreamPayload } from './stream';
 import { clampScore } from './quality';
@@ -14,13 +22,11 @@ export type SearchBoard = {
 	cells: string[];
 	targets: SearchTarget[];
 };
-const sharedWords = [
-	...new Set(
-		filterWords(rawWords)
-			.map((word) => word.trim().toLowerCase())
-			.filter((word) => /^[а-яё]{5,9}$/u.test(word))
-	)
-];
+const searchPool = (words: readonly string[]) =>
+	words.filter((word) => word.length >= 5 && word.length <= 9);
+const sharedWords = searchPool(lexicon).filter(isMunsterbergWord);
+const secondEditionSearchWords = searchPool(secondLexicon);
+const firstEditionSearchWords = searchPool(previousLexicon);
 const bank = [
 	'дом',
 	'кот',
@@ -63,7 +69,12 @@ const bank = [
 	'лодка',
 	'город'
 ];
-function sharedWordBoard(index: number, rng: () => number, usedWords: Set<string>): SearchBoard {
+function sharedWordBoard(
+	index: number,
+	rng: () => number,
+	usedWords: Set<string>,
+	pool: readonly string[]
+): SearchBoard {
 	const rows = [9, 11, 15][index];
 	const columns = [11, 13, 15][index];
 	const count = integer(rng, [7, 9, 13][index], [9, 13, 26][index]);
@@ -74,7 +85,7 @@ function sharedWordBoard(index: number, rng: () => number, usedWords: Set<string
 	);
 	const targets: SearchTarget[] = [];
 	const available = shuffle(
-		sharedWords.filter((word) => !usedWords.has(word)),
+		pool.filter((word) => !usedWords.has(word)),
 		rng
 	);
 	const rowOrder = shuffle(
@@ -128,7 +139,8 @@ export function searchBoard(
 	type: SearchType,
 	index: number,
 	rng: () => number,
-	usedWords?: Set<string>
+	usedWords?: Set<string>,
+	dictionaryVersion: string | false = lexiconVersion
 ): SearchBoard {
 	if (type === 'attention') {
 		const size = [20, 30, 40][index],
@@ -147,7 +159,19 @@ export function searchBoard(
 			).slice(0, count)
 		};
 	}
-	if (usedWords) return sharedWordBoard(index, rng, usedWords);
+	if (usedWords)
+		return sharedWordBoard(
+			index,
+			rng,
+			usedWords,
+			dictionaryVersion === false
+				? legacySearchWords
+				: dictionaryVersion === previousLexiconVersion
+					? firstEditionSearchWords
+					: dictionaryVersion === secondLexiconVersion
+						? secondEditionSearchWords
+						: sharedWords
+		);
 	const rows = [9, 11, 15][index],
 		columns = [11, 13, 15][index];
 	const count = integer(rng, [7, 9, 13][index], [9, 13, 26][index]);
@@ -273,7 +297,7 @@ export class SearchEngine {
 				finished_at: new Date().toISOString(),
 				catalog_version: '1',
 				...(this.type === 'munsterberg' &&
-					this.useSharedWords && { wordSource: 'shared' as const }),
+					this.useSharedWords && { wordSource: 'shared' as const, lexiconVersion }),
 				task: this.type,
 				seed: this.seed,
 				completed: String(this.completed),
