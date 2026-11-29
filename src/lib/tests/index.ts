@@ -1,14 +1,10 @@
-import catalog from '$lib/cognitive/catalog.json';
-import { isSearchType } from '$lib/cognitive/search';
-import { isChoiceType } from '$lib/cognitive/choice';
-import { isStreamType } from '$lib/cognitive/stream';
+import { trainerTestSlug } from '$lib/cognitive/versions';
 import type { SkillMetric } from '$lib/types';
 import type { Component } from 'svelte';
 import type { TestType } from './types';
 
 export type TestData = {
 	name: string;
-	primarySkill?: SkillMetric;
 	title: string;
 	path: string;
 	label?: string;
@@ -81,6 +77,7 @@ export const tests: TestData[] = [
 	},
 	{
 		name: 'numericStroop',
+		hidden: true,
 		title: 'Число и размер',
 		path: '/tests/numericStroop/about',
 		img: '/tests/numeric-stroop1.svg',
@@ -149,12 +146,12 @@ export const testRegistry: Record<string, TestData & TestLoader> = Object.fromEn
  * Maps each test type to its playground route prefix.
  */
 export const GTO_TEST_ORDER: { type: string; route: string }[] = [
-	{ type: 'stroop', route: '/tests/stroop' },
-	{ type: 'math', route: '/tests/math' },
-	{ type: 'munsterberg', route: '/tests/munsterberg' },
-	{ type: 'campimetry', route: '/tests/campimetry' },
-	{ type: 'memory', route: '/tests/memory' },
-	{ type: 'swallow', route: '/tests/swallow' },
+	{ type: 'stroop', route: `/exercises/${trainerTestSlug('stroop')}` },
+	{ type: 'math', route: `/exercises/${trainerTestSlug('math')}` },
+	{ type: 'munsterberg', route: `/exercises/${trainerTestSlug('munsterberg')}` },
+	{ type: 'campimetry', route: `/exercises/${trainerTestSlug('campimetry')}` },
+	{ type: 'memory', route: `/exercises/${trainerTestSlug('memory')}` },
+	{ type: 'swallow', route: `/exercises/${trainerTestSlug('swallow')}` },
 	{ type: 'ravenMatrices', route: '/exercises/raven-matrices' }
 ];
 
@@ -166,25 +163,4 @@ export function gtoTestAboutUrl(testType: string, index: number, gtoSessionId: s
 	const entry = GTO_TEST_ORDER[index] ?? GTO_TEST_ORDER.find((e) => e.type === testType);
 	if (!entry) return '/gto';
 	return `${entry.route}/about?gtoSessionId=${gtoSessionId}`;
-}
-
-for (const item of tests) {
-	if (isStreamType(item.name))
-		testRegistry[item.name].playground = () => import('$lib/cognitive/StreamPlayground.svelte');
-}
-
-for (const item of tests) {
-	if (isSearchType(item.name))
-		testRegistry[item.name].playground = () => import('$lib/cognitive/SearchPlayground.svelte');
-	if (isChoiceType(item.name))
-		testRegistry[item.name].playground = () => import('$lib/cognitive/ChoicePlayground.svelte');
-}
-
-testRegistry.campimetry.playground = () => import('$lib/cognitive/NativeTestPlayground.svelte');
-
-for (const item of tests) {
-	const task = catalog.tasks.find((t) => t.id === item.name && t.section === 'tests');
-	if (task) {
-		item.primarySkill = task.primarySkill as SkillMetric;
-	}
 }

@@ -1,6 +1,16 @@
 import { definitions, isProtocolType, protocolConfig, type ProtocolType } from './config';
 import type { ProtocolPayload } from './types';
-import { normalize, scan, pathKey, directions, hslToRgb, distance, dictionary } from './generators';
+import {
+	normalize,
+	scan,
+	pathKey,
+	directions,
+	hslToRgb,
+	distance,
+	lexicalEntries,
+	lexicalDictionaryVersion,
+	dictionary
+} from './generators';
 import { evaluateProtocol } from './scoring';
 import { summarize } from './summary';
 export class ProtocolValidationError extends Error {}
@@ -41,6 +51,15 @@ function validatePayload(type: ProtocolType, input: unknown): ProtocolPayload {
 		['completed', 'aborted', 'technical_error'].includes(m.end_reason),
 		'Invalid session end reason'
 	);
+	const provisional =
+		type === 'lexical_decision' && m.dictionary_version === 'temporary-unverified-1';
+	if (type === 'lexical_decision') {
+		assert(
+			provisional || m.dictionary_version === lexicalDictionaryVersion,
+			'Unknown lexical dictionary'
+		);
+		m.dictionary_provisional = String(provisional);
+	}
 	const completed = m.end_reason === 'completed';
 	assert(m.completed === String(completed), 'Completion mismatch');
 	assert(['mouse', 'touch', 'keyboard'].includes(m.input_mode), 'Invalid input mode');
@@ -165,7 +184,20 @@ function validatePayload(type: ProtocolType, input: unknown): ProtocolPayload {
 					[1, 2].includes(t.difficulty_level),
 				'Invalid lexical stimulus'
 			);
-			if (s.is_real_word)
+			assert(s.dictionary_provisional === provisional, 'Incorrect lexical edition');
+			if (!provisional)
+				assert(
+					s.morphology_lexicon_version === lexicalDictionaryVersion &&
+						lexicalEntries.some(
+							(e) =>
+								e.id === s.lexicon_entry_id &&
+								e.token === s.displayed_token &&
+								e.level === t.difficulty_level &&
+								e.is_real_word === s.is_real_word
+						),
+					'Unapproved lexical stimulus'
+				);
+			else if (s.is_real_word)
 				assert(
 					dictionary.real.some(
 						(e) =>
@@ -477,7 +509,7 @@ function validatePayload(type: ProtocolType, input: unknown): ProtocolPayload {
 		technical_valid: technical,
 		complete: completed,
 		has_timeout: timeout,
-		provisional_dictionary: type === 'lexical_decision'
+		provisional_dictionary: provisional
 	});
 	const evaluation = evaluateProtocol(type, payload.results, completed && technical);
 	m.eligible_for_profile = String(evaluation.valid);

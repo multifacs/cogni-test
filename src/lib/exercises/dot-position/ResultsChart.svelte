@@ -185,7 +185,7 @@
 </script>
 
 {#if results.length > 0}
-	<div class="grid w-full gap-2 sm:w-4/5">
+	<div class="mx-auto grid w-full gap-2 sm:w-4/5">
 		<canvas bind:this={canvas}></canvas>
 	</div>
 {/if}

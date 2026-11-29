@@ -1,32 +1,79 @@
 <script lang="ts">
-	let { name, title, path, label, img, testSessionCounts = {} } = $props();
+	import { measuresSpeed } from '$lib/cognitive/speed';
+	const tipId = $props.id();
+	let {
+		name,
+		title,
+		path,
+		label,
+		img,
+		skillLabel = '',
+		standaloneOnly = false,
+		showSpeedBadge = true,
+		testSessionCounts = {}
+	} = $props();
+	const hasSpeedBadge = $derived(showSpeedBadge && measuresSpeed(name));
 </script>
 
-<a href={path} class="card">
-	<div class="line"></div>
-	<div class="flex h-[80%] flex-col items-center justify-between p-[5%]">
-		<div>
-			<h2
-				class="text-center"
-				style="font-weight: var(--font-weight-bold); --tw-font-weight: var(--font-weight-bold)"
-			>
-				{title}
-			</h2>
-			<h3 class="text-center">
-				{label}
-			</h3>
+<div class="relative w-full">
+	<a href={path} class="card">
+		<div
+			class="line"
+			class:speed={hasSpeedBadge}
+			class:labeled={skillLabel}
+			class:standalone={standaloneOnly}
+		>
+			{skillLabel}
+			{#if standaloneOnly}<span class="sr-only">
+					Только для самостоятельного прохождения</span
+				>{/if}
 		</div>
+		<div
+			class="flex h-[80%] flex-col items-center justify-between p-[5%]"
+			class:grow={skillLabel}
+		>
+			<div>
+				<h2
+					class="text-center"
+					style="font-weight: var(--font-weight-bold); --tw-font-weight: var(--font-weight-bold)"
+				>
+					{title}
+				</h2>
+				<h3 class="text-center">
+					{label}
+				</h3>
+			</div>
 
-		<img src={img} alt={name} class="img" />
-		{#if testSessionCounts[name] && testSessionCounts[name] > 0}
-			<h3 class="text-center">
-				Пройдено: {testSessionCounts[name]}
-			</h3>
-		{:else}
-			<h3 class="text-center">Не пройдено</h3>
-		{/if}
-	</div>
-</a>
+			<img src={img} alt={name} class="img" />
+			{#if testSessionCounts[name] && testSessionCounts[name] > 0}
+				<h3 class="text-center">
+					Пройдено: {testSessionCounts[name]}
+				</h3>
+			{:else}
+				<h3 class="text-center">Не пройдено</h3>
+			{/if}
+		</div>
+	</a>
+	{#if hasSpeedBadge}
+		<button
+			class="absolute top-1 left-1 rounded-full bg-white px-1.5 py-1 text-xs font-semibold text-blue-900"
+			aria-label="СР — скорость реакции"
+			aria-describedby={tipId}
+			onfocus={(e) => {
+				if (e.currentTarget.matches(':focus-visible'))
+					document.getElementById(tipId)?.showPopover();
+			}}
+			popovertarget={tipId}>СР</button
+		>
+		<div
+			id={tipId}
+			popover="auto"
+			class="fixed inset-0 m-auto h-fit w-64 max-w-full rounded-xl bg-slate-900 p-4 text-sm text-white shadow-lg"
+		>
+			Здесь измеряется скорость реакции: как быстро вы выбираете правильный ответ.
+		</div>
+	{/if}
+</div>
 
 <style>
 	.card {
@@ -59,9 +106,31 @@
 		object-fit: contain;
 	}
 
+	.line.labeled {
+		display: grid;
+		place-items: center;
+		box-sizing: border-box;
+		height: auto;
+		min-height: 2.5rem;
+		flex-shrink: 0;
+		padding: 0.25rem 0.4rem;
+		color: white;
+		font-size: clamp(0.7rem, 2.4vw, 0.875rem);
+		font-weight: 600;
+		line-height: 1.15;
+		text-align: center;
+		overflow-wrap: anywhere;
+	}
+
 	.line {
 		background-color: var(--main-accent-color);
 		height: clamp(1rem, 3.5vw, 2rem);
 		width: 100%;
+	}
+	.line.speed {
+		padding-inline: 2.1rem;
+	}
+	.line.standalone {
+		background-color: #781c3a;
 	}
 </style>

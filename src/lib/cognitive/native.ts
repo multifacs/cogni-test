@@ -1,5 +1,10 @@
+import {
+	isRecallCorrect,
+	normalizePhrase
+} from '$lib/exercises/syllable-formation/logic/validation';
+import { PAIRS_PER_SESSION } from '$lib/exercises/syllable-formation/logic/generation';
 import { pictureAnswers } from '$lib/exercises/pictures/answers';
-import { clampScore, timingQuality } from './quality';
+import { clampScore, timingInvalidReason } from './quality';
 import { normalize } from '$lib/exercises/protocol/generators';
 import type { StreamPayload, StreamTrial } from './stream';
 export const nativeTypes = [
@@ -83,7 +88,7 @@ export function evaluateNative(
 	const rows = trials.map((t) => t.stimulus.nativeRow as Record<string, unknown>);
 	const num = (r: Record<string, unknown>, k: string) =>
 		typeof r[k] === 'number' ? (r[k] as number) : NaN;
-	let valid = meta.completed === 'true';
+	let invalidReason = meta.completed === 'true' ? null : 'Попытка не завершена.';
 	let score: number | null;
 	if (type === 'pictures') {
 		for (const [i, row] of rows.entries()) {
@@ -94,23 +99,33 @@ export function evaluateNative(
 			trials[i].correct = row.isCorrect === true;
 		}
 		const scored = rows.filter((r) => r.scored === true);
-		valid &&= scored.length === 5;
 		score = 20 * scored.filter((r) => r.isCorrect === true).length;
 	} else if (type === 'syllable-formation') {
-		valid &&= rows.length === 5 && new Set(rows.map((r) => r.pairIndex)).size === 5;
-		score =
-			20 *
-			rows.filter(
-				(r) => normalize(String(r.recalledPhrase ?? '')) === normalize(String(r.phrase))
-			).length;
+		const pairs = new Set(rows.map((row) => row.pairIndex));
+		if (
+			rows.length !== PAIRS_PER_SESSION ||
+			!Array.from({ length: PAIRS_PER_SESSION }, (_, i) => pairs.has(i + 1)).every(Boolean)
+		)
+			invalidReason ??= 'Пройдены не все пять сочетаний.';
+		for (const [index, row] of rows.entries()) {
+			const phrase = String(row.phrase ?? '');
+			const correct =
+				normalizePhrase(phrase) !== '' &&
+				isRecallCorrect(String(row.recalledPhrase ?? ''), phrase);
+			row.isCorrect = correct;
+			trials[index].correct = correct;
+		}
+		score = (100 / PAIRS_PER_SESSION) * trials.filter((trial) => trial.correct).length;
 	} else if (type === 'word-morphing') {
-		valid &&=
+		invalidReason ??=
 			rows.length === 3 &&
 			rows.every(
 				(r) =>
 					num(r, 'recallOpenedAt') - num(r, 'createdAtMs') >
 					num(r, 'durationSeconds') * 1000
-			);
+			)
+				? null
+				: 'Пройдены не все три задания или воспроизведение началось до окончания ожидания.';
 		score =
 			(100 *
 				rows.filter(
@@ -120,16 +135,69 @@ export function evaluateNative(
 				).length) /
 			Math.max(1, rows.length);
 	} else if (type === 'memory-match') {
-		valid &&=
-			rows.length === 3 &&
-			num(rows[0], 'flipsCount') / num(rows[0], 'cardsCount') <= 5 &&
-			rows.reduce((n, r) => n + num(r, 'durationMs'), 0) <= 600000;
+		for (const row of rows) {
+			if (row.board === undefined && row.flips === undefined) continue;
+			const { board, flips } = row;
+			if (
+				!Array.isArray(board) ||
+				board.length !== row.cardsCount ||
+				!board.every((key) => typeof key === 'string') ||
+				!Array.isArray(flips) ||
+				flips.length % 2 !== 0
+			) {
+				invalidReason ??= 'Некорректная история поля.';
+				continue;
+			}
+			const matched = new Set<number>();
+			let mistakes = 0;
+			let elapsed = 0;
+			for (let i = 0; i < flips.length; i++) {
+				const flip = flips[i];
+				if (
+					!flip ||
+					!Number.isInteger(flip.position) ||
+					flip.position < 0 ||
+					flip.position >= board.length ||
+					matched.has(flip.position) ||
+					!Number.isFinite(flip.elapsedMs) ||
+					flip.elapsedMs < elapsed ||
+					flip.elapsedMs > num(row, 'durationMs')
+				) {
+					invalidReason ??= 'Некорректное открытие карточки.';
+					break;
+				}
+				elapsed = flip.elapsedMs;
+				if (i % 2 === 0) continue;
+				const first = flips[i - 1].position;
+				if (first === flip.position) {
+					invalidReason ??= 'Одна карточка выбрана дважды в паре.';
+					break;
+				}
+				if (board[first] === board[flip.position]) {
+					matched.add(first);
+					matched.add(flip.position);
+				} else mistakes++;
+			}
+			if (matched.size !== board.length) invalidReason ??= 'Найдены не все пары.';
+			row.flipsCount = flips.length;
+			row.efficiency = flips.length ? (100 * board.length) / flips.length : 0;
+			row.mistakes = mistakes;
+		}
+		const first = rows.find((row) => row.stage === 1);
+		if (rows.length !== 3 || new Set(rows.map((row) => row.stage)).size !== 3 || !first)
+			invalidReason ??= 'Пройдены не все три этапа.';
+		else if (!(num(first, 'flipsCount') / num(first, 'cardsCount') <= 5))
+			invalidReason ??= 'На первом этапе было больше пяти открытий на карточку.';
+		else if (!(rows.reduce((n, row) => n + num(row, 'durationMs'), 0) <= 600000))
+			invalidReason ??= 'Общее время прохождения превысило 10 минут.';
 		score =
 			(100 * rows.reduce((n, r) => n + num(r, 'cardsCount') / num(r, 'flipsCount'), 0)) / 3;
 	} else if (type === 'dot-position') {
-		valid &&=
+		invalidReason ??=
 			rows.length === 9 &&
-			rows.filter((r) => r.distance === null || num(r, 'distance') > 0.5).length < 5;
+			rows.filter((r) => r.distance === null || num(r, 'distance') > 0.5).length < 5
+				? null
+				: 'Пройдены не все девять проб или в пяти и более пробах ответ пропущен либо отклонение больше половины стороны поля.';
 		score =
 			rows.reduce(
 				(n, r) =>
@@ -142,15 +210,17 @@ export function evaluateNative(
 		try {
 			repetitions = JSON.parse(meta.rhythm_repetitions ?? '[]');
 		} catch {
-			valid = false;
+			invalidReason ??= 'Данные повторений ритма повреждены.';
 		}
-		valid &&=
+		invalidReason ??=
 			meta.cycles === '8' &&
 			repetitions.length === 4 &&
 			repetitions.some((r) => r.taps.length > 0) &&
 			repetitions.every(
 				(r) => r.notes.length > 0 && [...r.notes, ...r.taps].every(Number.isFinite)
-			);
+			)
+				? null
+				: 'Не завершены все четыре повторения ритма или отсутствуют пригодные для оценки нажатия.';
 		const count = repetitions.reduce((n, r) => n + r.notes.length, 0);
 		score = count
 			? 100 *
@@ -159,7 +229,7 @@ export function evaluateNative(
 						(300 * count))
 			: null;
 	} else {
-		valid &&= rows.length > 0 && timingQuality(rows.map((r) => num(r, 'time')));
+		invalidReason ??= timingInvalidReason(rows.map((r) => num(r, 'time')));
 		const conceal = rows.filter((r) => r.stage === 2);
 		const bounds = conceal.map((r) => num(r, 'maxDelta'));
 		if (!conceal.length || bounds.some((d) => !Number.isFinite(d) || d <= 0)) score = null;
@@ -170,8 +240,10 @@ export function evaluateNative(
 					0
 				) / conceal.length;
 	}
+	const valid = invalidReason === null;
 	return {
 		valid,
+		invalidReason,
 		score: valid && score !== null && Number.isFinite(score) ? clampScore(score) : null
 	};
 }

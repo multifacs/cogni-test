@@ -1,4 +1,4 @@
-import { cognitiveTrialNew } from '$lib/server/db/models/cognitive-new';
+import { readTrainerTrials } from '$lib/server/db/trainer-v2';
 import type { StreamTrial } from '$lib/cognitive/stream';
 import { db } from '$lib/server/db';
 import { session, user, profileSurvey } from '$lib/server/db/schema';
@@ -20,7 +20,8 @@ import { ravenAttempt } from '$lib/server/db/models/exercises';
 import { TASK_CLASS_LABELS } from '$lib/exercises/raven-matrices/results-adapter';
 import type { TaskClass } from '$lib/exercises/raven-matrices/types';
 import { generate } from 'short-uuid';
-import { eq, and, desc, sql, inArray } from 'drizzle-orm';
+import { eq, and, asc, desc, sql, inArray, isNull } from 'drizzle-orm';
+import { computeRemainingMs } from '$lib/gto/words-cooldown';
 import { missingFieldLabels } from '$lib/survey-field-labels';
 import { getProfileSurvey, updateProfileSurvey } from './survey';
 import type { GtoVerdict } from '$lib/gto/norms';
@@ -197,6 +198,7 @@ export type GtoSessionParticipantDetail = {
 	wordScore: number | null;
 	submittedWords: string[] | null;
 	wordSetId: string | null;
+	wordSetSelectedAt: string | null;
 	editableMetrics: GtoEditableMetricDetail;
 };
 
@@ -233,6 +235,7 @@ export async function getGtoSessionById(id: string): Promise<GtoSessionDetail> {
 			wordScore: gtoSessionParticipant.wordScore,
 			submittedWords: gtoSessionParticipant.submittedWords,
 			wordSetId: gtoSessionParticipant.wordSetId,
+			wordSetSelectedAt: gtoSessionParticipant.wordSetSelectedAt,
 			firstname: user.firstname,
 			lastname: user.lastname,
 			birthday: user.birthday,
@@ -268,6 +271,7 @@ export async function getGtoSessionById(id: string): Promise<GtoSessionDetail> {
 		wordScore: row.wordScore,
 		submittedWords: row.submittedWords ? JSON.parse(row.submittedWords) : null,
 		wordSetId: row.wordSetId,
+		wordSetSelectedAt: row.wordSetSelectedAt,
 		editableMetrics: {
 			id: row.metricId,
 			balanceTest: row.balanceTest,
@@ -343,6 +347,9 @@ export async function resumeGtoSession(id: string): Promise<void> {
 // ─── 6. getActiveGtoSessionsForUser ────────────────────────────────
 
 export type ActiveGtoSessionForUser = {
+	isMemorizingWords: boolean;
+	wordSetId: string | null;
+	wordSetSelectedAt: string | null;
 	gtoSessionId: string;
 	name: string;
 	status: string;
@@ -361,7 +368,10 @@ export async function getActiveGtoSessionsForUser(
 			status: gtoSession.status,
 			hasCompletedTests: gtoSessionParticipant.hasCompletedTests,
 			hasSubmittedWords: gtoSessionParticipant.hasSubmittedWords,
-			currentTestIndex: gtoSessionParticipant.currentTestIndex
+			currentTestIndex: gtoSessionParticipant.currentTestIndex,
+			wordSetId: gtoSessionParticipant.wordSetId,
+			wordSetSelectedAt: gtoSessionParticipant.wordSetSelectedAt,
+			isMemorizingWords: gtoSessionParticipant.isMemorizingWords
 		})
 		.from(gtoSessionParticipant)
 		.innerJoin(gtoSession, eq(gtoSession.id, gtoSessionParticipant.gtoSessionId))
@@ -767,27 +777,16 @@ export async function getGtoSessionMetrics(gtoSessionId: string): Promise<Partic
 		.from(session)
 		.where(and(eq(session.gtoSessionId, gtoSessionId), inArray(session.userId, userIds)));
 
-	const versionedIds = allTestSessions
-		.filter((s) => {
+	const versionedBySession = await readTrainerTrials(
+		db,
+		allTestSessions.filter((run) => {
 			try {
-				return s.meta && JSON.parse(s.meta).catalog_version === '1';
+				return run.meta && JSON.parse(run.meta).catalog_version === '1';
 			} catch {
 				return false;
 			}
 		})
-		.map((s) => s.id);
-	const versionedRows = versionedIds.length
-		? await db
-				.select()
-				.from(cognitiveTrialNew)
-				.where(inArray(cognitiveTrialNew.sessionId, versionedIds))
-		: [];
-	const versionedBySession = new Map<string, StreamTrial[]>();
-	for (const row of versionedRows) {
-		const list = versionedBySession.get(row.sessionId) ?? [];
-		list.push(row.data);
-		versionedBySession.set(row.sessionId, list);
-	}
+	);
 	const versionedStats = (trials: StreamTrial[]) => {
 		const times = trials.flatMap((t) =>
 			t.correct && t.rt !== null && t.rt >= 300 ? [t.rt] : []
@@ -1264,6 +1263,78 @@ export async function getWordSets(): Promise<GtoWordSetListItem[]> {
 		words: [r.word1, r.word2, r.word3, r.word4, r.word5],
 		createdAt: r.createdAt
 	}));
+}
+
+export function getWordSetOptions() {
+	return db
+		.select({ id: gtoWordSet.id, number: gtoWordSet.setNumber })
+		.from(gtoWordSet)
+		.orderBy(asc(gtoWordSet.setNumber));
+}
+
+export async function selectParticipantWordSet(
+	sessionId: string,
+	userId: string,
+	wordSetId: string
+) {
+	const result = await db
+		.update(gtoSessionParticipant)
+		.set({ wordSetId, isMemorizingWords: true })
+		.where(
+			and(
+				eq(gtoSessionParticipant.gtoSessionId, sessionId),
+				eq(gtoSessionParticipant.userId, userId),
+				eq(gtoSessionParticipant.hasSubmittedWords, false),
+				isNull(gtoSessionParticipant.wordSetSelectedAt),
+				eq(gtoSessionParticipant.isMemorizingWords, false),
+				inArray(
+					gtoSessionParticipant.gtoSessionId,
+					db
+						.select({ id: gtoSession.id })
+						.from(gtoSession)
+						.where(inArray(gtoSession.status, ['active', 'paused']))
+				),
+				inArray(sql`${wordSetId}`, db.select({ id: gtoWordSet.id }).from(gtoWordSet))
+			)
+		);
+	return result.rowsAffected > 0;
+}
+
+export async function finishMemorizingGtoWords(sessionId: string, userId: string) {
+	const result = await db
+		.update(gtoSessionParticipant)
+		.set({ isMemorizingWords: false, wordSetSelectedAt: new Date().toISOString() })
+		.where(
+			and(
+				eq(gtoSessionParticipant.gtoSessionId, sessionId),
+				eq(gtoSessionParticipant.userId, userId),
+				eq(gtoSessionParticipant.isMemorizingWords, true),
+				inArray(
+					gtoSessionParticipant.gtoSessionId,
+					db
+						.select({ id: gtoSession.id })
+						.from(gtoSession)
+						.where(inArray(gtoSession.status, ['active', 'paused']))
+				)
+			)
+		);
+	return result.rowsAffected > 0;
+}
+
+export function canEnterGtoWords(
+	status: string,
+	participant: Pick<
+		GtoSessionParticipantDetail,
+		'hasSubmittedWords' | 'wordSetId' | 'wordSetSelectedAt'
+	>
+) {
+	return (
+		(status === 'active' || status === 'paused') &&
+		!participant.hasSubmittedWords &&
+		!!participant.wordSetId &&
+		!!participant.wordSetSelectedAt &&
+		computeRemainingMs(participant.wordSetSelectedAt, Date.now()) === 0
+	);
 }
 
 export async function generateWordSets(count: number, allWords: string[]): Promise<void> {

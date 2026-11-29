@@ -28,6 +28,7 @@ vi.mock('$app/state', () => ({
 }));
 
 vi.mock('$app/navigation', () => ({
+	beforeNavigate: vi.fn(),
 	goto: (...args: unknown[]) => navMocks.goto(...(args as [string, { invalidateAll?: boolean }]))
 }));
 
@@ -126,6 +127,7 @@ async function mountPage(data: Record<string, unknown>) {
 // ─── Хуки ─────────────────────────────────────────────────────────────
 
 beforeEach(() => {
+	sessionStorage.clear();
 	// дефолт: любой POST успешен (generate-random и save)
 	fetchMock.mockReset();
 	fetchMock.mockImplementation(async () => jsonResponse({ results: SAMPLE_RESULTS }));
@@ -310,7 +312,9 @@ describe('tests playground — await-before-navigate контракт onSendResu
 		// отказ очереди → общий catch → saveError без навигации
 		expect(navMocks.goto).not.toHaveBeenCalled();
 		await expect.element(page.getByText('Не удалось сохранить результаты')).toBeVisible();
-		await expect.element(page.getByRole('button', { name: 'Попробовать снова' })).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'Повторить сохранение' }))
+			.toBeVisible();
 	});
 
 	it('(c) GTO-режим: /gto/ fetch !ok — goto нет, error-UI', async () => {
@@ -352,89 +356,25 @@ describe('tests playground — await-before-navigate контракт onSendResu
 	});
 });
 
-describe('tests playground — Назад ведёт на /home в потоковом режиме', () => {
-	it('(i) очередь непуста без GTO: during-game «Назад» активна, клик ведёт на /home', async () => {
+describe('tests playground — выбор выхода', () => {
+	it('убирает выход во время серии и первой диагностики', async () => {
 		startStreaming(STREAM_TESTS, {});
-
-		await mountPage({ slug: 'stroop' });
-
-		// isGameEnd=false после mount — единственная «Назад» в DOM (нижняя панель)
-		const back = page.getByRole('button', { name: 'Назад' });
-		await expect.element(back).toBeEnabled();
-		await back.click();
-
-		// Button зовёт gotoSvelte(resolvePathname(goto), { invalidateAll })
-		expect(navMocks.goto).toHaveBeenCalledTimes(1);
-		expect(navMocks.goto).toHaveBeenCalledWith('/home', { invalidateAll: false });
-	});
-
-	it('(ii) очередь пуста: «Назад» активна, клик ведёт по backUrl (/tests/<slug>)', async () => {
+		const mounted = await mountPage({ slug: 'stroop' });
+		await expect.element(page.getByRole('button', { name: 'Назад' })).not.toBeInTheDocument();
+		mounted.unmount();
 		startStreaming([], {});
-
-		await mountPage({ slug: 'stroop' });
-
-		const back = page.getByRole('button', { name: 'Назад' });
-		await expect.element(back).toBeEnabled();
-		await back.click();
-
-		expect(navMocks.goto).toHaveBeenCalledTimes(1);
-		expect(navMocks.goto).toHaveBeenCalledWith('/tests/stroop', { invalidateAll: false });
+		await mountPage({ slug: 'stroop', undiagnosed: true });
+		await expect.element(page.getByRole('button', { name: 'Назад' })).not.toBeInTheDocument();
 	});
-
-	it('(iii) очередь непуста + gtoSessionId: «Назад» активна, ведёт по GTO backUrl', async () => {
-		startStreaming(STREAM_TESTS, {});
-		navMocks.url.searchParams = new URLSearchParams('gtoSessionId=42');
-
+	it('показывает выход из отдельной попытки и ведёт к инструкции', async () => {
 		await mountPage({ slug: 'stroop' });
-
-		const back = page.getByRole('button', { name: 'Назад' });
-		await expect.element(back).toBeEnabled();
-		await back.click();
-
-		// GTO не использует стрим — обычный backUrl (about-страница теста)
-		expect(navMocks.goto).toHaveBeenCalledTimes(1);
-		expect(navMocks.goto).toHaveBeenCalledWith('/tests/stroop/about?gtoSessionId=42', {
-			invalidateAll: false
-		});
-	});
-
-	it('(iv) очередь непуста + error-screen: «Назад» активна, клик ведёт на /home', async () => {
-		startStreaming(STREAM_TESTS, {});
-		// паттерн кейса (b2): save POST !ok + отвергнутая очередь → error-UI
-		fetchMock.mockImplementation(async () => failedResponse());
-		queueMocks.enqueueAttempt.mockImplementation(async () => {
-			throw new Error('quota exceeded');
-		});
-
-		await mountPage({ slug: 'stroop' });
-		await userEvent.click(page.getByTestId('stub-full-run'));
-		await settle();
-
-		await expect.element(page.getByText('Не удалось сохранить результаты')).toBeVisible();
-		const back = page.getByRole('button', { name: 'Назад' });
-		await expect.element(back).toBeEnabled();
-		await back.click();
-
-		// save-ошибка не вызвала goto — клик «Назад» единственная навигация
-		expect(navMocks.goto).toHaveBeenCalledTimes(1);
-		expect(navMocks.goto).toHaveBeenCalledWith('/home', { invalidateAll: false });
-	});
-
-	it('(v) очередь непуста + end-screen: «Назад» активна, клик ведёт на /home', async () => {
-		startStreaming(STREAM_TESTS, {});
-
-		await mountPage({ slug: 'stroop' });
-		// дефолтный fetch-мок: save успешен → end-screen без навигации (goto-мок)
-		await userEvent.click(page.getByTestId('stub-full-run'));
-		await settle();
-
-		await expect.element(page.getByRole('button', { name: 'Результаты' })).toBeVisible();
-		const back = page.getByRole('button', { name: 'Назад' });
-		await expect.element(back).toBeEnabled();
-		await back.click();
-
-		// goto уже звался из onSendResults (results) — проверяем целевой вызов
-		expect(navMocks.goto).toHaveBeenCalledWith('/home', { invalidateAll: false });
+		await page.getByRole('button', { name: 'Назад' }).click();
+		await expect.element(page.getByRole('dialog')).toBeVisible();
+		await page.getByRole('button', { name: 'Продолжить тест' }).click();
+		expect(navMocks.goto).not.toHaveBeenCalled();
+		await page.getByRole('button', { name: 'Назад' }).click();
+		await page.getByRole('button', { name: 'Прервать тест' }).click();
+		expect(navMocks.goto).toHaveBeenCalledWith('/tests/stroop/about');
 	});
 });
 
@@ -460,31 +400,15 @@ describe('tests playground — from=ai прокидывается в навиг�
 		expect(navMocks.goto).toHaveBeenCalledWith('/tests/stroop/results?from=ai');
 	});
 
-	it('?from=ai: кнопка «Результаты» на end-screen ведёт на results?from=ai', async () => {
-		navMocks.url.searchParams = new URLSearchParams('from=ai');
-		await mountPage({ slug: 'stroop' });
-
-		await userEvent.click(page.getByTestId('stub-full-run'));
-		await settle();
-
-		await expect.element(page.getByRole('button', { name: 'Результаты' })).toBeVisible();
-		await page.getByRole('button', { name: 'Результаты' }).click();
-
-		expect(navMocks.goto).toHaveBeenCalledWith('/tests/stroop/results?from=ai', {
-			invalidateAll: false
-		});
-	});
-
 	it('?from=ai: «Назад» (пустая очередь) ведёт на about?from=ai', async () => {
 		navMocks.url.searchParams = new URLSearchParams('from=ai');
 		await mountPage({ slug: 'stroop' });
 
 		const back = page.getByRole('button', { name: 'Назад' });
 		await back.click();
+		await page.getByRole('button', { name: 'Прервать тест' }).click();
 
-		expect(navMocks.goto).toHaveBeenCalledWith('/tests/stroop?from=ai', {
-			invalidateAll: false
-		});
+		expect(navMocks.goto).toHaveBeenCalledWith('/tests/stroop/about?from=ai');
 	});
 });
 
@@ -520,7 +444,7 @@ describe('tests playground — completeTest в save-оркестраторе (st
 		expect(navMocks.goto).toHaveBeenCalledWith('/tests/stroop/results');
 	});
 
-	it('(ii) offline-enqueue (POST не ок): тест снят с очереди, goto на results', async () => {
+	it('(ii) сбой в серии оставляет текущий тест в очереди до подтверждённого сохранения', async () => {
 		startStreaming(STREAM_TESTS, {});
 		fetchMock.mockImplementation(async () => failedResponse());
 
@@ -528,9 +452,10 @@ describe('tests playground — completeTest в save-оркестраторе (st
 		await userEvent.click(page.getByTestId('stub-full-run'));
 		await settle();
 
-		expect(queueMocks.enqueueAttempt).toHaveBeenCalledTimes(1);
-		expect(queueNames()).toEqual(['math']);
-		expect(navMocks.goto).toHaveBeenCalledWith('/tests/stroop/results');
+		expect(queueMocks.enqueueAttempt).not.toHaveBeenCalled();
+		expect(queueNames()).toEqual(['stroop', 'math']);
+		expect(navMocks.goto).not.toHaveBeenCalled();
+		await expect.element(page.getByRole('button', { name: 'Пройти заново' })).toBeVisible();
 	});
 
 	it('(iii) GTO-save: тест НЕ снимается с очереди', async () => {

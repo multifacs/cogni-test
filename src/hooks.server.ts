@@ -230,7 +230,7 @@ process.on('SIGINT', () => {
 });
 
 // Start the worker when the server starts
-startWorker();
+if (process.env.NODE_ENV !== 'test') startWorker();
 // Idempotent dev seed: creates default USR user with test results when MODE === 'DEV' (see src/lib/server/db/seed/default-user.ts)
 // fail-soft by design: must not block or crash server boot
 void seedDefaultUserOnStartup();

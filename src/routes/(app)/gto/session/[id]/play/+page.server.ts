@@ -1,11 +1,12 @@
+import { loginUrl } from '$lib/gto/login-return';
 import type { PageServerLoad } from './$types';
 import { getGtoSessionById } from '$lib/server/db/controllers/gto';
 import { error, redirect } from '@sveltejs/kit';
 import { GTO_TEST_ORDER, gtoTestAboutUrl } from '$lib/tests';
 
-export const load: PageServerLoad = async ({ params, cookies }) => {
+export const load: PageServerLoad = async ({ params, cookies, url }) => {
 	const userId = cookies.get('user_id');
-	if (!userId) redirect(307, '/');
+	if (!userId) redirect(303, loginUrl(url));
 
 	const sessionDetail = await getGtoSessionById(params.id);
 	if (!sessionDetail) error(404, 'Сессия не найдена');

@@ -272,7 +272,12 @@
 	</div>
 
 	{#if game.phase !== 'finished'}
-		<ProgressBar min={0} max={phaseDuration} progress={elapsed} />
+		<ProgressBar
+			min={0}
+			max={phaseDuration}
+			progress={elapsed}
+			remainingSeconds={timeLeft / 1000}
+		/>
 	{/if}
 </div>
 

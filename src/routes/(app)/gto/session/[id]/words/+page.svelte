@@ -1,22 +1,25 @@
 <script lang="ts">
 	import Button from '$lib/components/ui/Button.svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
+	import AttemptExit from '$lib/components/ui/AttemptExit.svelte';
 	import Toast from '$lib/components/ui/Toast.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { PathnameWithSearchOrHash } from '$app/types';
 	import { computeRemainingMs } from '$lib/gto/words-cooldown';
 	import { getContext, onMount } from 'svelte';
-	import About from '$lib/tests/math/About.svelte';
 	import TextInput from '$lib/components/ui/login-form/TextInput.svelte';
 
 	let { data } = $props();
 
 	let wordInputs = $state<string[]>([]);
+	let started = $state(false);
+	let saved = $state(false);
 	$effect(() => {
 		// сброс при переходе между сессиями — компонент переиспользуется
 		const wordCount = data.wordCount;
 		wordInputs = Array(wordCount).fill('');
+		started = false;
+		saved = false;
 	});
 	let isSubmitting = $state(false);
 	let toastMessage = $state<string | null>(null);
@@ -59,22 +62,29 @@
 	async function submitWords() {
 		isSubmitting = true;
 
-		const response = await fetch(`/gto/session/${data.sessionId}/words`, {
-			method: 'POST',
-			body: JSON.stringify({
-				words: wordInputs.map((w) => w.toLowerCase().replace(/ё/g, 'е'))
-			}),
-			headers: { 'Content-Type': 'application/json' }
-		});
-
-		if (response.ok) {
-			goto(resolve('/gto'), { invalidateAll: true });
-		} else {
-			const err = await response.json();
-			toastMessage = err.error || 'Ошибка отправки';
+		try {
+			const response = await fetch(`/gto/session/${data.sessionId}/words`, {
+				method: 'POST',
+				body: JSON.stringify({
+					words: wordInputs.map((w) => w.toLowerCase().replace(/ё/g, 'е'))
+				}),
+				headers: { 'Content-Type': 'application/json' }
+			});
+			if (!response.ok) {
+				const err = await response.json().catch(() => null);
+				throw new Error(err?.error || 'Не удалось сохранить слова. Попробуйте снова.');
+			}
+			saved = true;
+			await goto(resolve('/gto'), { invalidateAll: true });
+		} catch (error) {
+			toastMessage =
+				error instanceof TypeError || !(error instanceof Error)
+					? 'Не удалось сохранить слова. Попробуйте снова.'
+					: error.message;
 			toastType = 'error';
+		} finally {
+			isSubmitting = false;
 		}
-		isSubmitting = false;
 	}
 
 	const headerContext = getContext<{ value: string }>('headerText');
@@ -96,54 +106,63 @@
 	{/if}
 </section> -->
 
-<main class="main flex flex-col items-center justify-center gap-4">
-	{#if secondsRemaining > 0}
-		<!-- Ожидание перед вводом слов — проверка долгосрочной памяти -->
-		<div
-			class="flex w-full max-w-xs flex-col items-center gap-4 rounded-xl bg-white px-6 py-8 ring-1 ring-gray-600"
-		>
-			<p class="text-6xl font-bold tabular-nums sm:text-7xl">{countdownLabel}</p>
-			<p class="text-center text-sm text-gray-600">
-				Отдохните от тестов и займитесь другими делами — слова можно будет ввести через
-				{cooldownMinutes}
-				{cooldownMinutesLabel}, чтобы проверить долгосрочную память
-			</p>
-			<Button color="green" goto={questionaryUrl}>Пока отдыхаете — заполните анкету</Button>
-		</div>
-	{:else}
-		<div class="flex w-full max-w-xs flex-col gap-3">
-			{#each Array.from({ length: wordInputs.length }, (_, i) => i) as i (i)}
-				<div class="flex flex-col gap-1">
-					<label for="word-{i}" class="text-sm text-gray-600">{i + 1}-е слово</label>
-					<!-- <input
+<main class="main flex w-full flex-col items-center gap-4">
+	<AttemptExit
+		back={resolve('/gto')}
+		required={started}
+		canLeave={!started || saved}
+		discard={() => {}}
+	/>
+	<div class="flex w-full flex-1 flex-col items-center justify-center gap-4">
+		{#if secondsRemaining > 0}
+			<!-- Ожидание перед вводом слов — проверка долгосрочной памяти -->
+			<div
+				class="flex w-full max-w-xs flex-col items-center gap-4 rounded-xl bg-white px-6 py-8 ring-1 ring-gray-600"
+			>
+				<p class="text-6xl font-bold tabular-nums sm:text-7xl">{countdownLabel}</p>
+				<p class="text-center text-sm text-gray-600">
+					Отдохните от тестов и займитесь другими делами — слова можно будет ввести через
+					{cooldownMinutes}
+					{cooldownMinutesLabel}, чтобы проверить долгосрочную память
+				</p>
+				<Button color="green" goto={questionaryUrl}
+					>Пока отдыхаете — заполните анкету</Button
+				>
+			</div>
+		{:else if !started}
+			<h1>Последовательность слов</h1>
+			<Button color="green" onclick={() => (started = true)}>Готов</Button>
+		{:else}
+			<div class="flex w-full max-w-xs flex-col gap-3">
+				{#each Array.from({ length: wordInputs.length }, (_, i) => i) as i (i)}
+					<div class="flex flex-col gap-1">
+						<label for="word-{i}" class="text-sm text-gray-600">{i + 1}-е слово</label>
+						<!-- <input
 						id="word-{i}"
 						type="text"
 						bind:value={wordInputs[i]}
 						class="rounded-lg bg-gray-800 px-3 py-2 ring-1 ring-gray-600 outline-none focus:ring-blue-500"
 
 					/> -->
-					<TextInput
-						id="word-{i}"
-						bind:value={wordInputs[i]}
-						placeholder="Введите слово"
-					/>
-				</div>
-			{/each}
+						<TextInput
+							id="word-{i}"
+							bind:value={wordInputs[i]}
+							placeholder="Введите слово"
+						/>
+					</div>
+				{/each}
 
-			<Button
-				color="green"
-				onclick={submitWords}
-				disabled={isSubmitting || wordInputs.some((w) => !w.trim())}
-			>
-				{isSubmitting ? 'Отправка...' : 'Отправить'}
-			</Button>
-		</div>
-	{/if}
+				<Button
+					color="green"
+					onclick={submitWords}
+					disabled={isSubmitting || wordInputs.some((w) => !w.trim())}
+				>
+					{isSubmitting ? 'Отправка...' : 'Отправить'}
+				</Button>
+			</div>
+		{/if}
+	</div>
 </main>
-
-<section class="low-content flex items-center justify-center">
-	<Button color="red" goto="/gto" invalidateAll>Выйти</Button>
-</section>
 
 {#if toastMessage}
 	<Toast message={toastMessage} type={toastType} onDismiss={() => (toastMessage = null)} />

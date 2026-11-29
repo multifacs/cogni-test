@@ -26,7 +26,12 @@ export function summary(attempts: RotationAttemptRow[]) {
 	const correctCount = attempts.filter((a) => a.isCorrect).length;
 	const accuracy = totalQuestions ? correctCount / totalQuestions : 0;
 	const totalDurationMs = attempts.reduce((sum, a) => sum + a.responseTimeMs, 0);
-	const averageResponseTimeMs = totalQuestions ? Math.round(totalDurationMs / totalQuestions) : 0;
+	const correctTimes = attempts
+		.filter((a) => a.isCorrect && !a.timedOut && a.responseTimeMs >= 300)
+		.map((a) => a.responseTimeMs);
+	const averageResponseTimeMs = correctTimes.length
+		? Math.round(correctTimes.reduce((sum, time) => sum + time, 0) / correctTimes.length)
+		: null;
 	const timeouts = attempts.filter((a) => a.timedOut).length;
 
 	const perDifficulty = {

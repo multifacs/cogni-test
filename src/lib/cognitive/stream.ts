@@ -1,5 +1,22 @@
+import { measuresSpeed, splitMetrics } from './speed';
+import {
+	lexicon,
+	lexiconVersion,
+	previousLexicon,
+	previousLexiconVersion,
+	secondLexicon,
+	secondLexiconVersion
+} from '$lib/lexicon';
+import {
+	BLOCK_DURATIONS_MS,
+	createTrialSource,
+	type SimonTrialSource
+} from '$lib/exercises/simon/logic/engine';
+import type { SimonBlock } from '$lib/exercises/simon/types';
+import { evaluateNBack } from '$lib/exercises/nback-stream/quality';
 import { randomFromSeed, integer, shuffle } from '$lib/exercises/protocol/generators';
-import { clampScore, timingQuality } from './quality';
+import { stroopColors } from './stroop-colors';
+import { timingInvalidReason } from './quality';
 export const streamTypes = [
 	'stroop',
 	'math',
@@ -39,6 +56,12 @@ export type StreamTrial = {
 	correct: boolean;
 	timeout: boolean;
 	deadline: number;
+	corsi?: {
+		clicks: number[];
+		correctPrefix: number[];
+		firstError: { position: number; block: number } | null;
+		elapsedMs: number;
+	};
 };
 export type StreamPayload = {
 	results: StreamTrial[];
@@ -51,16 +74,46 @@ export type StreamPayload = {
 		n: string;
 		material: string;
 		score?: string;
+		input_mode?: string;
+		score_version?: string;
+		speed_score?: string;
+		skill_reason?: string;
+		speed_reason?: string;
 		eligible_for_profile?: string;
 		history?: string;
 		finished_at?: string;
 		memoryWords?: string;
+		stroopPalette?: 'six';
+		swallowDirections?: 'four';
+		simonProtocol?: 'balanced';
+		origamiProtocol?:
+			| 'two-punctures'
+			| 'uniform-fold'
+			| 'deepest-puncture'
+			| 'three-layer-puncture'
+			| 'puncture-clearance';
+		wordSource?: 'shared';
+		lexiconVersion?: string;
 	};
 };
 const colors = ['красный', 'синий', 'зелёный', 'жёлтый'];
 const css = ['#dc2626', '#2563eb', '#16a34a', '#ca8a04'];
 const arrows = ['←', '→', '↑', '↓'];
-const words = [
+const oppositeArrows = ['→', '←', '↓', '↑'];
+type StreamVariants = {
+	legacyMemoryWords?: boolean;
+	memoryLexiconVersion?: string;
+	stroopPalette?: 'four' | 'six';
+	swallowDirections?: 'two' | 'four';
+	simonProtocol?: 'legacy' | 'balanced';
+	simonSource?: SimonTrialSource;
+};
+const memoryPool = (words: readonly string[]) =>
+	words.filter((word) => word.length >= 3 && word.length <= 9);
+const memoryWords = memoryPool(lexicon);
+const secondEditionMemoryWords = memoryPool(secondLexicon);
+const firstEditionMemoryWords = memoryPool(previousLexicon);
+const legacyMemoryWords = [
 	'берёза',
 	'ракета',
 	'дорога',
@@ -90,7 +143,8 @@ export function generateStream(
 	n = 1,
 	material = 'figures',
 	memoryWords: string[] = [],
-	memoryPlan: string[] = []
+	memoryPlan: string[] = [],
+	variants: StreamVariants = {}
 ): StreamStimulus {
 	const pick = (max: number) => integer(rng, 0, max - 1);
 	if (type === 'math') {
@@ -114,16 +168,20 @@ export function generateStream(
 		};
 	}
 	if (type === 'stroop') {
-		const ink = pick(4),
-			word = part === 1 ? ink : pick(4);
+		const names =
+			variants.stroopPalette !== 'four' ? stroopColors.map((choice) => choice.name) : colors;
+		const inkColors =
+			variants.stroopPalette !== 'four' ? stroopColors.map((choice) => choice.color) : css;
+		const ink = pick(names.length),
+			word = part === 1 ? ink : pick(names.length);
 		return {
-			text: colors[word],
-			color: css[ink],
-			options: colors,
-			expected: colors[part === 2 ? word : ink],
+			text: names[word],
+			color: inkColors[ink],
+			options: names,
+			expected: names[part === 2 ? word : ink],
 			rule: part === 2 ? 'Выберите значение слова' : 'Выберите цвет надписи',
-			word: colors[word],
-			ink: colors[ink],
+			word: names[word],
+			ink: names[ink],
 			condition: ink === word ? 'Согласованный' : 'Конфликтный'
 		};
 	}
@@ -145,7 +203,8 @@ export function generateStream(
 		};
 	}
 	if (type === 'swallow' || type === 'flanker') {
-		const center = pick(2),
+		const directions = type === 'swallow' && variants.swallowDirections !== 'two' ? 4 : 2;
+		const center = pick(directions),
 			side = pick(2),
 			reverse = pick(2) === 1;
 		return {
@@ -153,11 +212,11 @@ export function generateStream(
 				type === 'swallow'
 					? `🐦 ${arrows[center]}`
 					: `${arrows[side]} ${arrows[side]} ${arrows[center]} ${arrows[side]} ${arrows[side]}`,
-			options: arrows.slice(0, 2),
+			options: arrows.slice(0, directions),
 			expected:
-				arrows[
-					type === 'swallow' ? (reverse ? 1 - center : center) : reverse ? side : center
-				],
+				type === 'swallow' && reverse
+					? oppositeArrows[center]
+					: arrows[type === 'flanker' && reverse ? side : center],
 			color: reverse ? '#dc2626' : '#2563eb',
 			rule:
 				type === 'swallow'
@@ -174,6 +233,25 @@ export function generateStream(
 		};
 	}
 	if (type === 'simon') {
+		if (variants.simonSource) {
+			const trial = variants.simonSource.next(part as SimonBlock);
+			const index = ['red', 'blue', 'green', 'yellow'].indexOf(trial.color);
+			return {
+				text: '●',
+				color: css[index],
+				options: arrows.slice(0, part === 3 ? 4 : 2),
+				expected: arrows[index],
+				position: trial.position,
+				rule: 'Отвечайте стрелкой по цвету кружка',
+				colorIndex: index,
+				condition:
+					trial.congruency === 'neutral'
+						? 'Нейтральное'
+						: trial.congruency === 'congruent'
+							? 'Совместимое'
+							: 'Несовместимое'
+			};
+		}
 		const index = pick(part === 3 ? 4 : 2),
 			position =
 				part === 1 ? 'center' : ['left', 'right', 'up', 'down'][pick(part === 3 ? 4 : 2)];
@@ -243,20 +321,32 @@ export class StreamEngine {
 		public type: StreamType,
 		public seed: string = crypto.randomUUID(),
 		public n = 1,
-		public material = 'figures'
+		public material = 'figures',
+		private variants: StreamVariants = {}
 	) {
 		this.rng = randomFromSeed(seed);
+		if (type === 'simon' && variants.simonProtocol !== 'legacy')
+			this.variants = { ...variants, simonSource: createTrialSource(this.rng) };
 		this.durations =
 			type === 'stroop'
 				? [10000, 60000, 60000]
 				: type === 'simon'
-					? [10000, 30000, 60000]
+					? Object.values(BLOCK_DURATIONS_MS)
 					: [60000];
 	}
 	start(now: number) {
 		if (this.phase !== 'intro') return;
 		if (this.type === 'memory') {
-			const selected = shuffle(words, this.rng);
+			const selected = shuffle(
+				this.variants.legacyMemoryWords
+					? legacyMemoryWords
+					: this.variants.memoryLexiconVersion === previousLexiconVersion
+						? firstEditionMemoryWords
+						: this.variants.memoryLexiconVersion === secondLexiconVersion
+							? secondEditionMemoryWords
+							: memoryWords,
+				this.rng
+			);
 			this.memoryWords = selected.slice(0, 6);
 			this.memoryPlan = shuffle(
 				[...this.memoryWords.slice(0, 5), ...selected.slice(6, 11)],
@@ -279,7 +369,8 @@ export class StreamEngine {
 			this.n,
 			this.material,
 			this.memoryWords,
-			this.memoryPlan
+			this.memoryPlan,
+			this.variants
 		);
 		this.stimulus.historyIndex = this.history.length;
 		this.stimulus.part = this.part;
@@ -347,6 +438,18 @@ export class StreamEngine {
 			meta: {
 				finished_at: new Date().toISOString(),
 				catalog_version: '1',
+				...(this.type === 'memory' &&
+					!this.variants.legacyMemoryWords && {
+						lexiconVersion: this.variants.memoryLexiconVersion ?? lexiconVersion
+					}),
+				...(this.type === 'stroop' &&
+					this.variants.stroopPalette !== 'four' && { stroopPalette: 'six' as const }),
+				...(this.type === 'swallow' &&
+					this.variants.swallowDirections !== 'two' && {
+						swallowDirections: 'four' as const
+					}),
+				...(this.type === 'simon' &&
+					this.variants.simonSource && { simonProtocol: 'balanced' as const }),
 				task: this.type,
 				seed: this.seed,
 				completed: String(this.completed),
@@ -360,48 +463,29 @@ export class StreamEngine {
 	}
 }
 export function evaluateStream(type: StreamType, trials: StreamTrial[], completed: boolean, n = 1) {
-	let valid = completed;
-	let score: number | null;
-	const times = trials.flatMap((t) => (t.rt === null ? [] : [t.rt]));
-	const good = trials.filter((t) => t.correct && (t.rt ?? 0) >= 300);
-	if (type === 'memory') {
-		valid &&=
-			trials.length === 10 &&
-			trials.filter((t) => t.correct).length >= 6 &&
-			timingQuality(times, 300, 0.85, 0.6);
-		score = 10 * trials.filter((t) => t.correct).length;
-	} else {
-		const minimum = type === 'stroop' ? [5, 12, 12] : type === 'simon' ? [5, 6, 12] : [12];
-		valid &&= minimum.every((min, index) => {
-			const ts = trials.filter((t) => t.part === index + 1);
-			return (
-				ts.length >= min &&
-				ts.filter((t) => t.correct).length / ts.length >
-					(type === 'nback-stream' && n > 1 ? 0.5 : 0.7) &&
-				timingQuality(
-					ts.flatMap((t) => (t.rt === null ? [] : [t.rt])),
-					300,
-					0.85,
-					0.6
-				)
-			);
-		});
-		if (type === 'nback-stream') {
-			const yes = trials.filter((t) => t.stimulus.truth),
-				no = trials.filter((t) => !t.stimulus.truth);
-			score =
-				yes.length && no.length
-					? 50 *
-						(yes.filter((t) => t.correct).length / yes.length +
-							no.filter((t) => t.correct).length / no.length)
-					: null;
-		} else if (type === 'stroop' || type === 'simon')
-			score =
-				(100 *
-					(good.filter((t) => t.part === 2).length / (type === 'simon' ? 0.5 : 1) +
-						good.filter((t) => t.part === 3).length)) /
-				120;
-		else score = (100 * good.length) / 60;
+	if (measuresSpeed(type) || type === 'math') return splitMetrics(type, trials, completed);
+	if (type === 'nback-stream' && completed) {
+		return evaluateNBack(
+			trials.flatMap((trial) =>
+				!trial.timeout && trial.rt !== null && trial.response !== null
+					? [{ correct: trial.correct, matches: !!trial.stimulus.truth, rt: trial.rt }]
+					: []
+			),
+			n
+		);
 	}
-	return { valid, score: valid && score !== null ? clampScore(score) : null };
+	const correct = trials.filter((t) => t.correct).length;
+	const times = trials.flatMap((t) => (t.rt === null ? [] : [t.rt]));
+	const invalidReason = !completed
+		? 'Попытка не завершена.'
+		: trials.length !== 10
+			? 'Пройдено меньше десяти проб.'
+			: correct < 6
+				? 'Меньше шести правильных ответов.'
+				: timingInvalidReason(times, 300, 0.85, 0.6);
+	return {
+		valid: invalidReason === null,
+		invalidReason,
+		score: invalidReason ? null : 10 * correct
+	};
 }

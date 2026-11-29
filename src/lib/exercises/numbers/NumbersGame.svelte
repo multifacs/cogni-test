@@ -204,6 +204,7 @@
 							min={0}
 							max={studySeconds}
 							progress={studySeconds - countdown}
+							remainingSeconds={countdown}
 						/>
 						<p class="text-sm leading-normal">
 							Смотрите на последовательность до конца отсчета, затем введите ее в том

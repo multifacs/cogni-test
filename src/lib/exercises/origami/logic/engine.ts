@@ -18,6 +18,7 @@ import {
 	lineFromNormalOffset,
 	pointInConvex,
 	polyArea,
+	polyCentroid,
 	reflectMat,
 	reflectPoint
 } from './geometry';
@@ -71,7 +72,7 @@ export function materializeLine(spec: FoldSpec): Line {
  * в координатах стола, а матрица в координаты листа получает отражение
  * справа: toSheet := toSheet ∘ reflectMat(line).
  */
-export function applyFold(pieces: Piece[], line: Line): { pieces: Piece[]; movedPolys: Pt[][] } {
+function applyLegacyFold(pieces: Piece[], line: Line): { pieces: Piece[]; movedPolys: Pt[][] } {
 	const next: Piece[] = [];
 	const movedPolys: Pt[][] = [];
 	const refl = reflectMat(line);
@@ -102,6 +103,33 @@ export function applyFold(pieces: Piece[], line: Line): { pieces: Piece[]; moved
 	return { pieces: next, movedPolys };
 }
 
+/** A crease moves the same side of every layer, including layers entirely on that side. */
+export function applyFold(pieces: Piece[], line: Line): { pieces: Piece[]; movedPolys: Pt[][] } {
+	const split = pieces.map((piece) => ({
+		piece,
+		positive: clipHalfPlane(piece.poly, line, 1),
+		negative: clipHalfPlane(piece.poly, line, -1)
+	}));
+	const positiveArea = split.reduce((sum, item) => sum + polyArea(item.positive), 0);
+	const negativeArea = split.reduce((sum, item) => sum + polyArea(item.negative), 0);
+	if (Math.min(positiveArea, negativeArea) < MIN_PIECE_AREA) return { pieces, movedPolys: [] };
+
+	const keepPositive = positiveArea + MIN_PIECE_AREA >= negativeArea;
+	const next: Piece[] = [];
+	const movedPolys: Pt[][] = [];
+	const reflection = reflectMat(line);
+	for (const { piece, positive, negative } of split) {
+		const stay = keepPositive ? positive : negative;
+		const move = keepPositive ? negative : positive;
+		if (polyArea(stay) >= MIN_PIECE_AREA) next.push({ poly: stay, toSheet: piece.toSheet });
+		if (polyArea(move) >= MIN_PIECE_AREA) {
+			const reflected = move.map((vertex) => applyMat(reflection, vertex));
+			next.push({ poly: reflected, toSheet: composeMat(piece.toSheet, reflection) });
+			movedPolys.push(reflected);
+		}
+	}
+	return { pieces: next, movedPolys };
+}
 /**
  * Прокол в точке p (координаты стола): дырка появляется в каждом слое,
  * содержащем p, на позиции toSheet(p) — уже в координатах листа.
@@ -155,12 +183,65 @@ function samplePointInBox(
 	return { x: int(rng, loX, hiX), y: int(rng, loY, hiY) };
 }
 
+function intersectConvex(subject: Pt[], clip: Pt[]): Pt[] {
+	const center = polyCentroid(clip);
+	let result = subject;
+	for (const [index, a] of clip.entries()) {
+		const b = clip[(index + 1) % clip.length];
+		const dx = b.x - a.x;
+		const dy = b.y - a.y;
+		const length = Math.hypot(dx, dy);
+		if (length < 1e-9) continue;
+		const line = { a: -dy / length, b: dx / length, c: (dy * a.x - dx * a.y) / length };
+		const sign = line.a * center.x + line.b * center.y + line.c >= 0 ? 1 : -1;
+		result = clipHalfPlane(result, line, sign);
+		if (result.length < 3) return [];
+	}
+	return result;
+}
+
+/** Find the deepest overlap with positive area, then choose a point in its interior. */
+export function deepestPuncturePoint(pieces: Piece[]): Pt | null {
+	let best = { depth: 0, area: 0, poly: [] as Pt[] };
+	function visit(index: number, depth: number, overlap: Pt[]) {
+		for (let i = index; i < pieces.length && depth + pieces.length - i >= best.depth; i++) {
+			const poly = depth ? intersectConvex(overlap, pieces[i].poly) : pieces[i].poly;
+			const area = polyArea(poly);
+			if (area < MIN_PIECE_AREA) continue;
+			const layerCount = depth + 1;
+			if (layerCount > best.depth || (layerCount === best.depth && area > best.area))
+				best = { depth: layerCount, area, poly };
+			visit(i + 1, layerCount, poly);
+		}
+	}
+	visit(0, 0, []);
+	return best.depth ? polyCentroid(best.poly) : null;
+}
+function hasPunctureClearance(point: Pt, pieces: Piece[]): boolean {
+	return pieces.every((piece) => distanceToPolyEdges(point, piece.poly) >= PUNCTURE_MARGIN);
+}
 /** Точка прокола: внутри стопки, с отступом от рёбер (безопасно для подсчёта слоёв). */
-function samplePuncturePoint(rng: Rng, pieces: Piece[]): Pt | null {
+function samplePuncturePoint(
+	rng: Rng,
+	pieces: Piece[],
+	avoid: Pt[] = [],
+	minLayers = 1,
+	requireClearance = false
+): Pt | null {
 	if (!pieces.length) return null;
 	const box = bboxOfPieces(pieces);
+	const isEligible = (point: Pt) =>
+		(!requireClearance || hasPunctureClearance(point, pieces)) &&
+		avoid.every((dot) => Math.hypot(point.x - dot.x, point.y - dot.y) >= PUNCTURE_MARGIN) &&
+		(minLayers === 1 ||
+			pieces.filter(
+				(piece) =>
+					pointInConvex(point, piece.poly) &&
+					distanceToPolyEdges(point, piece.poly) > 1e-6
+			).length >= minLayers);
 	for (let attempt = 0; attempt < 120; attempt += 1) {
 		const p = samplePointInBox(rng, box);
+		if (!isEligible(p)) continue;
 		for (const piece of pieces) {
 			if (
 				pointInConvex(p, piece.poly) &&
@@ -172,6 +253,7 @@ function samplePuncturePoint(rng: Rng, pieces: Piece[]): Pt | null {
 	}
 	for (let attempt = 0; attempt < 120; attempt += 1) {
 		const p = samplePointInBox(rng, box);
+		if (!isEligible(p)) continue;
 		for (const piece of pieces) {
 			if (pointInConvex(p, piece.poly)) return p;
 		}
@@ -211,41 +293,56 @@ function holesKey(holes: Pt[]): string {
 		.join(';');
 }
 
-/** Прогон сценария (сгибы + прокол в заданный момент) — возвращает дырки. */
-function simulate(folds: FoldSpec[], punctureAfter: number, point: Pt): Pt[] {
-	let pieces = [sheetPiece()];
-	let holes: Pt[] = [];
-	for (let i = 0; i < folds.length; i += 1) {
-		pieces = applyFold(pieces, materializeLine(folds[i])).pieces;
-		if (i + 1 === punctureAfter) holes = punctureHoles(pieces, point);
+function uniquePoints(points: Pt[]): Pt[] {
+	const seen = new Map<string, Pt>();
+	for (const point of points) {
+		const key = holesKey([point]);
+		if (!seen.has(key)) seen.set(key, point);
 	}
-	return holes;
+	return [...seen.values()];
 }
 
-function foldCountFor(difficulty: OrigamiDifficulty): number {
-	return difficulty === 'simple' ? 1 : 2;
+function visibleHoles(pieces: Piece[], holes: Pt[]): Pt[] {
+	return uniquePoints(
+		pieces.flatMap(({ poly, toSheet: m }) =>
+			holes.flatMap((hole) => {
+				// Folding composes reflections, so the inverse linear part is its transpose.
+				const dx = hole.x - m.e;
+				const dy = hole.y - m.f;
+				const point = { x: m.a * dx + m.b * dy, y: m.c * dx + m.d * dy };
+				return pointInConvex(point, poly) ? [point] : [];
+			})
+		)
+	);
 }
-
-/** Прокол после первого сгиба на hard; на simple/medium — после всех сгибов. */
-function punctureAfterFor(difficulty: OrigamiDifficulty): number {
-	return difficulty === 'hard' ? 1 : foldCountFor(difficulty);
-}
-
 function tryBuild(
 	rng: Rng,
 	seed: string,
 	taskIndex: number,
-	difficulty: OrigamiDifficulty
+	difficulty: OrigamiDifficulty,
+	legacy: boolean,
+	legacyFold: boolean,
+	legacyPuncture: boolean,
+	legacySecondPuncture: boolean,
+	legacyClearance: boolean
 ): OrigamiTask | null {
-	const foldCount = foldCountFor(difficulty);
-	const punctureAfter = punctureAfterFor(difficulty);
+	const twice = difficulty === 'hard' && !legacy;
+	const fold = legacy || legacyFold ? applyLegacyFold : applyFold;
+	const requireClearance =
+		!legacy && !legacyFold && !legacyPuncture && !legacySecondPuncture && !legacyClearance;
+	const foldCount = twice && chance(rng, 0.5) ? 3 : difficulty === 'simple' ? 1 : 2;
+	const punctureAfter = twice
+		? [foldCount - 1, foldCount]
+		: [difficulty === 'hard' ? 1 : foldCount];
 
 	const folds: FoldSpec[] = [];
 	const steps: OrigamiStep[] = [];
-	const dots: Pt[] = [];
+	let dots: Pt[] = [];
 	let pieces = [sheetPiece()];
 	let puncturePoint: Pt | null = null;
-	let correctHoles: Pt[] | null = null;
+	let correctHoles: Pt[] = [];
+	let earlierHoles: Pt[] = [];
+	let earlierDots: Pt[] = [];
 	let piecesAtPuncture: Piece[] | null = null;
 
 	steps.push({ kind: 'sheet', pieces: clonePieces(pieces), dots: [] });
@@ -255,7 +352,7 @@ function tryBuild(
 		let spec: FoldSpec | null = null;
 		for (let attempt = 0; attempt < 30; attempt += 1) {
 			const candidate = sampleFoldSpec(rng, allowFree);
-			if (applyFold(pieces, materializeLine(candidate)).movedPolys.length) {
+			if (fold(pieces, materializeLine(candidate)).movedPolys.length) {
 				spec = candidate;
 				break;
 			}
@@ -264,8 +361,9 @@ function tryBuild(
 		folds.push(spec);
 
 		const line = materializeLine(spec);
-		const { pieces: folded, movedPolys } = applyFold(pieces, line);
+		const { pieces: folded, movedPolys } = fold(pieces, line);
 		pieces = folded;
+		if (twice) dots = visibleHoles(pieces, correctHoles);
 		steps.push({
 			kind: 'fold',
 			pieces: clonePieces(pieces),
@@ -274,20 +372,43 @@ function tryBuild(
 			dots: [...dots]
 		});
 
-		if (i + 1 === punctureAfter) {
-			const p = samplePuncturePoint(rng, pieces);
+		if (punctureAfter.includes(i + 1)) {
+			const minLayers =
+				twice &&
+				!legacyFold &&
+				!legacyPuncture &&
+				!legacySecondPuncture &&
+				i + 1 === punctureAfter[1]
+					? 3
+					: 1;
+			const deepest =
+				twice && !legacyFold && !legacyPuncture && i + 1 === punctureAfter[0]
+					? deepestPuncturePoint(pieces)
+					: null;
+			const p =
+				deepest && (!requireClearance || hasPunctureClearance(deepest, pieces))
+					? deepest
+					: samplePuncturePoint(
+							rng,
+							pieces,
+							twice ? dots : [],
+							deepest ? punctureHoles(pieces, deepest).length : minLayers,
+							requireClearance
+						);
 			if (!p) return null;
 			const holes = punctureHoles(pieces, p);
 			if (!holes.length) return null;
 			puncturePoint = p;
-			correctHoles = holes;
+			earlierHoles = correctHoles;
+			earlierDots = [...dots];
+			correctHoles = twice ? uniquePoints([...earlierHoles, ...holes]) : holes;
 			piecesAtPuncture = pieces;
 			dots.push(p);
 			steps.push({ kind: 'puncture', pieces: clonePieces(pieces), dots: [...dots] });
 		}
 	}
 
-	if (!puncturePoint || !correctHoles || !piecesAtPuncture) return null;
+	if (!puncturePoint || !correctHoles.length || !piecesAtPuncture) return null;
 
 	// Дистракторы: та же последовательность действий, другая финальная точка прокола.
 	const stack = piecesAtPuncture;
@@ -311,8 +432,16 @@ function tryBuild(
 				? { x: puncturePoint.x + offsets[guard].x, y: puncturePoint.y + offsets[guard].y }
 				: samplePointInBox(rng, box);
 		guard += 1;
-		const holes = simulate(folds, punctureAfter, candidate);
-		if (!holes.length) continue;
+		if (
+			twice &&
+			earlierDots.some(
+				(dot) => Math.hypot(candidate.x - dot.x, candidate.y - dot.y) < PUNCTURE_MARGIN
+			)
+		)
+			continue;
+		const lastHoles = punctureHoles(stack, candidate);
+		if (!lastHoles.length) continue;
+		const holes = twice ? uniquePoints([...earlierHoles, ...lastHoles]) : lastHoles;
 		const key = holesKey(holes);
 		if (used.has(key)) continue;
 		used.add(key);
@@ -335,11 +464,26 @@ export function generateOrigamiTask(params: {
 	seed: string;
 	difficulty: OrigamiDifficulty;
 	taskIndex?: number;
+	legacy?: boolean;
+	legacyFold?: boolean;
+	legacyPuncture?: boolean;
+	legacySecondPuncture?: boolean;
+	legacyClearance?: boolean;
 }): OrigamiTask {
 	const taskIndex = params.taskIndex ?? 1;
 	for (let attempt = 0; attempt < 40; attempt += 1) {
 		const rng = createRng(`${params.seed}:${params.difficulty}:${taskIndex}:${attempt}`);
-		const task = tryBuild(rng, params.seed, taskIndex, params.difficulty);
+		const task = tryBuild(
+			rng,
+			params.seed,
+			taskIndex,
+			params.difficulty,
+			params.legacy ?? false,
+			params.legacyFold ?? false,
+			params.legacyPuncture ?? false,
+			params.legacySecondPuncture ?? false,
+			params.legacyClearance ?? false
+		);
 		if (task) return task;
 	}
 	throw new Error(`generateOrigamiTask: не удалось построить задачу (seed=${params.seed})`);

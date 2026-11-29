@@ -2,10 +2,21 @@ import { randomFromSeed, integer, shuffle } from '$lib/exercises/protocol/genera
 import { generateBoard, generateSequence } from '$lib/exercises/corsi-block/logic/engine';
 import type { StreamTrial, StreamPayload } from './stream';
 import { clampScore } from './quality';
+
 export const adaptiveTypes = ['numbers', 'letters', 'corsi-block'] as const;
 export type AdaptiveType = (typeof adaptiveTypes)[number];
 export const isAdaptiveType = (s: string): s is AdaptiveType =>
 	(adaptiveTypes as readonly string[]).includes(s);
+export function corsiResponseDetails(response: string[], sequence: string[], elapsedMs: number) {
+	const clicks = response.filter((item) => item !== '').map(Number);
+	const wrongIndex = clicks.findIndex((click, index) => String(click) !== sequence[index]);
+	return {
+		clicks,
+		correctPrefix: wrongIndex < 0 ? clicks : clicks.slice(0, wrongIndex),
+		firstError: wrongIndex < 0 ? null : { position: wrongIndex + 1, block: clicks[wrongIndex] },
+		elapsedMs
+	};
+}
 export class AdaptiveEngine {
 	phase: 'ready' | 'show' | 'countdown' | 'answer' | 'feedback' | 'finished' = 'ready';
 	level = 1;
@@ -36,17 +47,27 @@ export class AdaptiveEngine {
 			} else this.next(now);
 		}
 	}
+	private numberSequence() {
+		const numbers = Array.from({ length: this.length }, () => String(integer(this.rng, 0, 9)));
+		if (this.level < 4) return numbers;
+
+		numbers[0] = String(integer(this.rng, 10, 99));
+		if (this.level >= 7) numbers[1] = String(integer(this.rng, 100, 999));
+		return shuffle(numbers, this.rng);
+	}
 	private next(now: number) {
 		this.response = Array(this.length).fill('');
 		if (this.type === 'corsi-block') {
 			this.board = generateBoard(this.rng);
 			this.sequence = generateSequence(this.rng, this.length).map(String);
-		} else
-			this.sequence = Array.from({ length: this.length }, () =>
-				this.type === 'numbers'
-					? String(integer(this.rng, 0, 9))
-					: 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ'[integer(this.rng, 0, 25)]
+		} else if (this.type === 'numbers') {
+			this.sequence = this.numberSequence();
+		} else {
+			this.sequence = Array.from(
+				{ length: this.length },
+				() => 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ'[integer(this.rng, 0, 25)]
 			);
+		}
 		this.options =
 			this.type === 'letters'
 				? shuffle(
@@ -99,6 +120,7 @@ export class AdaptiveEngine {
 			this.tick(now);
 			return;
 		}
+		if (!Number.isInteger(id) || id < 0 || id >= this.board.length) return;
 		const position = this.response.findIndex((x) => x === '');
 		this.response[position] = String(id);
 		if (this.sequence[position] !== String(id) || position === this.length - 1)
@@ -129,6 +151,9 @@ export class AdaptiveEngine {
 			rt: timeout ? null : now - this.onset,
 			correct,
 			timeout,
+			...(this.type === 'corsi-block' && {
+				corsi: corsiResponseDetails(this.response, this.sequence, now - this.onset)
+			}),
 			deadline: this.type === 'corsi-block' ? 15000 : 30000
 		});
 		if (correct) {
@@ -157,8 +182,19 @@ export class AdaptiveEngine {
 export function evaluateAdaptive(type: AdaptiveType, trials: StreamTrial[], completed: boolean) {
 	const start = type === 'letters' ? 2 : 3;
 	const lengths = trials.filter((t) => t.correct).map((t) => Number(t.stimulus.length));
-	const valid =
-		completed && trials.length === 10 && [start, start + 1].every((n) => lengths.includes(n));
+	const invalidReason =
+		!completed || trials.length !== 10
+			? type === 'corsi-block'
+				? 'Пройдены не все десять заданий.'
+				: 'Пройдены не все десять проб.'
+			: [start, start + 1].every((n) => lengths.includes(n))
+				? null
+				: `Нужен хотя бы один правильный ответ на каждой из двух начальных длин ряда (${start} и ${start + 1}).`;
+	const valid = invalidReason === null;
 	const span = Math.max(0, ...lengths);
-	return { valid, score: valid ? clampScore((100 * (span - (start - 1))) / 10) : null };
+	return {
+		valid,
+		invalidReason,
+		score: valid ? clampScore((100 * (span - (start - 1))) / 10) : null
+	};
 }

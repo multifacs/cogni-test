@@ -1,10 +1,16 @@
 <script lang="ts">
+	import { interactionFeedback } from '$lib/cognitive/interaction-feedback';
+	import AttemptExit from '$lib/components/ui/AttemptExit.svelte';
+	import {
+		readRequiredAttempt,
+		storeRequiredAttempt
+	} from '$lib/client/pending-required-attempt';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import type { MetaResult, RegularResults } from '$lib/tests/types.js';
-	import { getContext, type Component as ComponentType } from 'svelte';
+	import { getContext, onDestroy, type Component as ComponentType } from 'svelte';
 	import { testRegistry } from '$lib/tests';
 	import { completeTest, isStreamingActive } from '$lib/stores/streaming.svelte';
 	import { enqueueAttempt } from '$lib/client/offline-queue';
@@ -20,40 +26,75 @@
 	let isGameEnd = $state(false);
 	let isSaving = $state(false);
 	let saveError = $state(false);
+	let canLeave = $state(false);
+	let recovered = $state(false);
+	let attemptNumber = $state(0);
 	let pendingResults: RegularResults | MetaResult | null = $state(null);
 	// Not rendered — plain variable is enough; retry reuses it to stay idempotent
 	let pendingSessionId: string | undefined;
+	let discarded = false;
+
+	function discardAttempt() {
+		discarded = true;
+	}
+	onDestroy(discardAttempt);
 
 	// GTO session integration: read gtoSessionId from URL params
 	const gtoSessionId = $derived(page.url.searchParams.get('gtoSessionId') ?? undefined);
 
-	// Streaming (runAll) mode: «Назад» ведёт на /home — выход из серии
-	// без остановки стрима: очередь живёт в streaming-store, и возврат
-	// на /tests продолжит серию. В GTO-сессии «Назад» реально работает (backUrl).
 	const isStreaming = $derived(isStreamingActive() && !gtoSessionId);
-
+	const required = $derived(
+		Boolean(gtoSessionId || data.undiagnosed || isStreaming || recovered)
+	);
+	const attemptKey = $derived(`pending-required:${data.user?.id ?? ''}:tests:${slug}`);
 	import type { PathnameWithSearchOrHash } from '$app/types';
 	import { resolve } from '$app/paths';
+	const backUrl = $derived(resolve(`/tests/${slug}/about` satisfies PathnameWithSearchOrHash));
+	const backTarget = $derived(withFromAi(backUrl, page.url));
 
-	const backUrl = $derived(
-		(gtoSessionId
-			? `/tests/${slug}/about?gtoSessionId=${gtoSessionId}`
-			: `/tests/${slug}`) satisfies PathnameWithSearchOrHash
-	);
+	function resetAttempt() {
+		discarded = false;
 
-	// Единая цель «Назад»: в потоковом режиме — /home (стрим не останавливается),
-	// иначе обычный backUrl (about в GTO-сессии / список тестов).
-	const backTarget = $derived(withFromAi(isStreaming ? '/home' : backUrl, page.url));
+		isGameEnd = false;
+		isSaving = false;
+		saveError = false;
+		canLeave = false;
+		recovered = false;
+		pendingResults = null;
+		pendingSessionId = undefined;
+	}
+
+	function restartAttempt() {
+		storeRequiredAttempt(attemptKey, null);
+		resetAttempt();
+		attemptNumber += 1;
+	}
+
+	function allowExit() {
+		storeRequiredAttempt(attemptKey, null);
+		canLeave = true;
+	}
 
 	$effect(() => {
-		// Reset game state when the test changes (e.g. GTO navigating between tests)
-		isGameEnd = false;
-		Component = null;
-		if (test) {
-			test.playground().then((mod) => {
-				Component = mod.default;
-			});
+		const key = attemptKey;
+		const loader = test?.playground;
+		resetAttempt();
+		const saved = readRequiredAttempt<RegularResults | MetaResult>(key);
+		if (saved) {
+			pendingResults = saved.results;
+			pendingSessionId = saved.sessionId;
+			recovered = true;
+			isGameEnd = true;
+			saveError = true;
 		}
+		Component = null;
+		let active = true;
+		void loader?.().then((module) => {
+			if (active) Component = module.default;
+		});
+		return () => {
+			active = false;
+		};
 	});
 
 	// Shared header context (owned by (app) layout): DEV-only banner slot
@@ -105,7 +146,8 @@
 	}
 
 	async function onSendResults(results: RegularResults | MetaResult) {
-		if (isSaving) return;
+		if (isSaving || canLeave || discarded) return;
+		isGameEnd = true;
 		// Sync before the first await: games call gameEnd() right before
 		// sendResults() in the same tick, so the saving state must be visible
 		// in the same render batch (no button flicker).
@@ -113,12 +155,18 @@
 		saveError = false;
 		pendingResults = results;
 		pendingSessionId ??= generate();
+		if (required) storeRequiredAttempt(attemptKey, { sessionId: pendingSessionId, results });
 		try {
 			if (gtoSessionId) {
 				// GTO mode: save result and link to GTO session, advance checkpoint
 				const response = await fetch(`/gto/session/${gtoSessionId}/play`, {
 					method: 'POST',
-					body: JSON.stringify({ action: 'save-result', testType: slug, results }),
+					body: JSON.stringify({
+						action: 'save-result',
+						testType: slug,
+						sessionId: pendingSessionId,
+						results
+					}),
 					headers: {
 						'Content-Type': 'application/json'
 					}
@@ -131,6 +179,7 @@
 				}
 
 				const result = await response.json();
+				allowExit();
 
 				if (result.nextTestUrl) {
 					// Navigate to next test's about page in GTO sequence
@@ -140,38 +189,24 @@
 					goto(resolve(`/gto/session/${gtoSessionId}/words`));
 				}
 			} else {
-				// Standalone mode: save, then navigate — the results page load
-				// must see the fresh attempt, so goto only after response.ok
-				// (on !ok the offline queue takes over, see fallback below)
-				const response = await fetch(`/tests/${slug}/playground`, {
-					method: 'POST',
-					body: JSON.stringify({ results, sessionId: pendingSessionId }),
-					headers: {
-						'Content-Type': 'application/json'
-					}
-				});
-
-				if (!response.ok) {
-					console.error('Failed to save test results', response.status);
-					// Offline fallback: очередь надёжнее повторных POST —
-					// результаты уйдут на сервер при следующем flush, а
-					// пользователь уже видит страницу результатов с бейджем
-					// «Ожидает загрузки». Rejection падает в общий catch
-					// (saveError-UI, без навигации).
-					await enqueueAttempt(
-						slug,
-						{ sessionId: pendingSessionId ?? generate(), results },
-						'test'
-					);
-					// Save-порядок (offline): сначала снять тест с streaming-очереди,
-					// затем goto — results-страница должна увидеть очередь без этого теста.
-					completeTest(slug);
-					goto(withFromAi(resolve(`/tests/${slug}/results`), page.url));
-					return;
+				let response: Response | undefined;
+				try {
+					response = await fetch(`/tests/${slug}/playground`, {
+						method: 'POST',
+						body: JSON.stringify({ results, sessionId: pendingSessionId }),
+						headers: { 'Content-Type': 'application/json' }
+					});
+				} catch {
+					// Standalone tests can still use the offline queue.
 				}
-
-				// Save-порядок (online): сначала снять тест с streaming-очереди,
-				// затем goto — results-страница должна увидеть очередь без этого теста.
+				if (!response?.ok) {
+					if (required) {
+						saveError = true;
+						return;
+					}
+					await enqueueAttempt(slug, { sessionId: pendingSessionId, results }, 'test');
+				}
+				allowExit();
 				completeTest(slug);
 				goto(withFromAi(resolve(`/tests/${slug}/results`), page.url));
 			}
@@ -188,53 +223,40 @@
 	}
 </script>
 
-{#if Component}
-	<main class="main relative flex flex-col items-center justify-evenly text-[--main-text-color]">
-		<Component gameEnd={onGameEnd} sendResults={onSendResults} {data}></Component>
-	</main>
-
-	{#if isGameEnd}
-		{#if isSaving}
-			<section class="low-content flex flex-col items-center justify-center gap-4">
-				<Spinner></Spinner>
-				<p>Сохранение результатов…</p>
-			</section>
-		{:else if saveError}
-			<section class="low-content flex flex-col items-center justify-center gap-4">
-				<p role="alert">Не удалось сохранить результаты</p>
-				<div class="grid grid-cols-2 gap-4">
-					<Button color="blue" onclick={retrySave}>Попробовать снова</Button>
-					<Button color="red" goto={backTarget}>Назад</Button>
-				</div>
-			</section>
-		{:else}
-			<section class="low-content grid grid-cols-2 gap-4">
-				<Button color="red" goto={backTarget}>Назад</Button>
-				{#if gtoSessionId}
-					<Button color="blue" goto="/gto">К сессиям ГТО</Button>
-				{:else}
-					<Button color="blue" goto={withFromAi(`/tests/${slug}/results`, page.url)}
-						>Результаты</Button
-					>
-				{/if}
-			</section>
+<main class="main flex w-full flex-col">
+	<AttemptExit
+		back={backTarget}
+		required={required || isSaving}
+		canLeave={canLeave || (isGameEnd && !pendingResults && !required)}
+		discard={discardAttempt}
+	/>
+	<div class="flex w-full flex-1 flex-col items-center justify-evenly" use:interactionFeedback>
+		{#if Component && !recovered}
+			{#key attemptNumber}
+				<Component gameEnd={onGameEnd} sendResults={onSendResults} {data} />
+			{/key}
+		{:else if !recovered}
+			<Spinner />
+			<p>Загрузка теста…</p>
 		{/if}
-	{:else}
-		<section class="low-content grid grid-cols-3 gap-4">
-			<div></div>
-			<Button color="red" goto={backTarget}>Назад</Button>
-			<div></div>
-		</section>
-	{/if}
-{:else}
-	<main class="main relative flex flex-col items-center justify-center gap-4">
-		<Spinner></Spinner>
-		<p>Загрузка теста {slug}...</p>
-	</main>
+	</div>
+</main>
 
-	<section class="low-content grid grid-cols-3 gap-4">
-		<div></div>
-		<Button color="red" goto={backTarget}>Назад</Button>
-		<div></div>
+{#if isSaving}
+	<section class="low-content flex flex-col items-center justify-center gap-2" aria-live="polite">
+		<Spinner />
+		<p>Сохранение результатов…</p>
+	</section>
+{:else if saveError}
+	<section class="low-content flex flex-col items-center gap-4">
+		<p role="alert">
+			{recovered
+				? 'Результат прошлой попытки ждёт сохранения.'
+				: 'Не удалось сохранить результаты'}
+		</p>
+		<div class="flex flex-wrap justify-center gap-3">
+			<Button color="blue" onclick={retrySave}>Повторить сохранение</Button>
+			{#if required}<Button color="green" onclick={restartAttempt}>Пройти заново</Button>{/if}
+		</div>
 	</section>
 {/if}

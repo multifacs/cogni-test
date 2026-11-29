@@ -1,3 +1,4 @@
+import { gtoDestination } from '$lib/gto/login-return';
 import { fail, redirect } from '@sveltejs/kit';
 import { createUser, getUserById, getUsersAnalytics } from '$lib/server/db';
 import { checkFormData, formDataToUser } from '$lib/utils';
@@ -19,7 +20,7 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 	const userId = cookies.get('user_id');
 	if (userId) {
 		const user: User | null = await getUserById(userId);
-		if (user) redirect(307, url.searchParams.has('ai') ? '/ai' : '/home');
+		if (user) redirect(307, gtoDestination(url.searchParams.get('returnTo')) ?? (url.searchParams.has('ai') ? '/ai' : '/home'));
 		// Кука есть, но пользователя нет — чистим и показываем логин,
 		// вместо редиректа на /home (иначе петля: /home → / → /home).
 		cookies.delete('user_id', { path: '/' });
@@ -75,6 +76,8 @@ export const actions = {
 					maxAge: 60 * 60 * 24 * 30
 				});
 			}
+			const destination = gtoDestination(data.get('returnTo'));
+			if (destination) redirect(303, destination);
 			redirect(307, aiFlow ? '/ai' : '/home');
 		}
 

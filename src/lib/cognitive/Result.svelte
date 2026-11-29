@@ -1,237 +1,361 @@
 <script lang="ts">
+	import { measuresSpeed, splitMetrics, splitVersion } from './speed';
+	import { median } from './quality';
+	import TrialChart from '$lib/components/charts/TrialChart.svelte';
+	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
+	import {
+		accuracyMetric,
+		averageTime,
+		formatTime,
+		timeMetric
+	} from '$lib/components/charts/result-metrics';
+	import SimonResult from '$lib/exercises/simon/Result.svelte';
+	import { simonResultRows } from '$lib/exercises/simon/results-adapter';
 	import NativeResult from './NativeResult.svelte';
 	import { isNativeType } from './native';
-	import { isAdaptiveType } from './adaptive';
+	import { corsiResponseDetails, isAdaptiveType } from './adaptive';
 	import { isSearchType, type SearchBoard } from './search';
 	import type { StreamTrial } from './stream';
+
 	let { results, meta }: { results: StreamTrial[]; meta?: Record<string, unknown> } = $props();
-	const correct = $derived(results.filter((t) => t.correct));
-	const times = $derived(correct.flatMap((t) => (t.rt !== null && t.rt >= 300 ? [t.rt] : [])));
-	const average = $derived(
-		times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null
+	const task = $derived(String(meta?.task));
+	const split = $derived(
+		meta?.score_version === splitVersion && (measuresSpeed(task) || task === 'math')
+			? splitMetrics(task, results, String(meta?.completed) === 'true')
+			: null
 	);
-	const parts = $derived([...new Set(results.map((t) => t.part))]);
-	const maximum = $derived(Math.max(1000, ...results.map((t) => t.rt ?? t.deadline)));
+	const recognition = $derived.by(() => {
+		if (!['memory', 'math', 'nback-stream'].includes(task)) return [];
+		const sets = new Map<string, number[]>();
+		for (const t of results) {
+			if (!t.correct || t.rt === null || t.timeout || t.stimulus.context) continue;
+			const key =
+				task === 'math'
+					? String(t.stimulus.operation ?? t.stimulus.rule)
+					: t.stimulus.truth
+						? 'Совпадение'
+						: 'Без совпадения';
+			if (!sets.has(key)) sets.set(key, []);
+			sets.get(key)!.push(t.rt);
+		}
+		return Array.from(sets, ([label, times]) => ({
+			label,
+			median: median(times),
+			count: times.length
+		}));
+	});
+	const adaptive = $derived(isAdaptiveType(task));
+	const groups = $derived(
+		[...new Set(results.map((trial) => trial.part))].map((part) => ({
+			part,
+			trials: results.filter((trial) => trial.part === part)
+		}))
+	);
+	const fields = $derived.by(() => {
+		if (!isSearchType(task)) return [];
+		return results.map((trial) => {
+			const targets = (trial.stimulus.board as SearchBoard).targets;
+			const hits = new Set(
+				(JSON.parse(trial.response ?? '[]') as { target: number }[]).map(
+					(hit) => hit.target
+				)
+			);
+			return {
+				trial: trial.trial,
+				targets: targets.map((target, index) => ({ ...target, found: hits.has(index) })),
+				found: targets.filter((_, index) => hits.has(index)).length,
+				total: targets.length,
+				elapsed: trial.rt === null ? null : trial.rt / 1000
+			};
+		});
+	});
+	const fieldPressCounts = $derived(results.map((trial) => trial.stimulus.extraPresses));
+	const extraPresses = $derived(
+		fieldPressCounts.length && fieldPressCounts.every((count) => typeof count === 'number')
+			? fieldPressCounts.reduce((sum, count) => sum + count, 0)
+			: '—'
+	);
+	const answeredOnly = $derived(
+		['stroop', 'simon', 'math', 'swallow', 'numericStroop', 'flanker', 'nback-stream'].includes(
+			task
+		)
+	);
+	const orderLabels = $derived(
+		['raven-matrices', 'origami', 'rotation', 'corsi-block'].includes(task)
+	);
+	const groupBy = $derived(
+		task === 'flanker'
+			? 'condition'
+			: ['swallow', 'numericStroop'].includes(task)
+				? 'rule'
+				: null
+	);
+	const breakdown = $derived.by(() => {
+		if (!groupBy) return [];
+		const key = groupBy;
+		return [...new Set(results.map((trial) => trial.stimulus[key]).filter(Boolean))].map(
+			(label) => ({
+				label,
+				trials: results.filter((trial) => trial.stimulus[key] === label)
+			})
+		);
+	});
+	const corsiAccuracy = $derived.by(() => {
+		if (task !== 'corsi-block') return null;
+		let correct = 0;
+		let total = 0;
+		for (const trial of results) {
+			const sequence = trial.stimulus.sequence;
+			total += Array.isArray(sequence) ? sequence.length : Number(trial.stimulus.length) || 0;
+			if (trial.corsi) {
+				correct += trial.corsi.correctPrefix.length;
+			} else if (Array.isArray(sequence)) {
+				try {
+					const response: unknown = JSON.parse(trial.response ?? '[]');
+					if (
+						Array.isArray(response) &&
+						response.every((item) => typeof item === 'string')
+					)
+						correct += corsiResponseDetails(response, sequence, 0).correctPrefix.length;
+				} catch {
+					// Older attempts may not have a recoverable response.
+				}
+			}
+		}
+		return accuracyMetric(correct, total, 'Точность нажатий');
+	});
+	const maxLength = $derived(
+		Math.max(
+			0,
+			...results
+				.filter((trial) => trial.correct)
+				.map((trial) => Number(trial.stimulus.length))
+		)
+	);
+	const materials: Record<string, string> = {
+		figures: 'Фигуры',
+		numbers: 'Числа',
+		emoji: 'Эмодзи'
+	};
+	const inks: Record<string, string> = {
+		red: 'red',
+		cyan: '#22d3ee',
+		blue: 'blue',
+		magenta: '#ec4899',
+		green: 'green',
+		yellow: '#facc15'
+	};
+	const answerTime = (trials: StreamTrial[]) =>
+		averageTime(
+			trials.flatMap((trial) =>
+				trial.correct && trial.rt !== null && (adaptive || trial.rt >= 300)
+					? [trial.rt]
+					: []
+			)
+		);
+	const metrics = (all: StreamTrial[]) => {
+		const trials = answeredOnly
+			? all.filter((trial) => !trial.timeout && trial.response !== null)
+			: all;
+		return [
+			accuracyMetric(
+				trials.filter((trial) => trial.correct).length,
+				task === 'origami' ? 10 : trials.length
+			),
+			timeMetric(answerTime(trials))
+		];
+	};
 </script>
 
-{#if isNativeType(String(meta?.task))}<NativeResult {results} {meta} />
-{:else if isSearchType(String(meta?.task))}
-	<div class="w-full space-y-4 p-3">
-		<p>Скор: {meta?.score === 'null' ? 'Нет зачётного скора' : String(meta?.score ?? '—')}</p>
-		{#each results as trial (trial.trial)}
-			{@const board = trial.stimulus.board as SearchBoard}
-			{@const found = JSON.parse(trial.response ?? '[]') as {
-				target: number;
-				time: number;
-			}[]}
-			<details open>
-				<summary
-					>Поле {trial.trial}: {found.length} из {board.targets.length} · {Math.round(
-						(trial.rt ?? 0) / 1000
-					)} с</summary
-				>
-				<ul>
-					{#each board.targets as target, i (`${trial.trial}:${i}`)}<li
-							class={found.some((f) => f.target === i)
-								? 'text-green-700'
-								: 'text-red-700'}
-						>
-							{target.value}
-						</li>{/each}
-				</ul>
-			</details>
-		{/each}
+{#if split}
+	<p>
+		{task === 'math' ? 'Мышление' : 'Исполнительные функции'} · {split.score === null
+			? split.invalidReason
+			: Math.round(split.score) + '/100'}
+	</p>
+	{#if measuresSpeed(task)}
 		<p>
-			Всего найдено {results.reduce(
-				(n, t) => n + (JSON.parse(t.response ?? '[]') as unknown[]).length,
-				0
-			)} из {results.reduce(
-				(n, t) => n + (t.stimulus.board as SearchBoard).targets.length,
-				0
-			)}
+			Скорость реакции · {split.speed === null
+				? split.speedReason
+				: Math.round(split.speed) + '/100'}
 		</p>
-	</div>
-{:else if isAdaptiveType(String(meta?.task))}
-	<div class="w-full space-y-4 p-3">
-		<p>
-			Полностью верных: {correct.length} из 10 · Max span: {Math.max(
-				0,
-				...correct.map((t) => Number(t.stimulus.length))
-			)}
-		</p>
-		<p>Скор: {meta?.score === 'null' ? 'Нет зачётного скора' : String(meta?.score ?? '—')}</p>
-		{#if meta?.task === 'corsi-block'}<p>
-				Общее время воспроизведения: {Math.round(
-					results.reduce((n, t) => n + (t.rt ?? t.deadline), 0)
-				)} мс
-			</p>{/if}
-		{#if meta?.task === 'corsi-block'}
-			<svg
-				viewBox="0 0 640 210"
-				class="w-full"
-				role="img"
-				aria-label="Длительность воспроизведения по пробам"
-			>
-				<text x="4" y="14" font-size="12">15000 мс</text><text x="4" y="198" font-size="12"
-					>0</text
-				>
-				<polyline
-					fill="none"
-					stroke="#94a3b8"
-					points={results
-						.map(
-							(t, i) =>
-								`${35 + (i * 580) / 9},${190 - (170 * (t.rt ?? 15000)) / 15000}`
-						)
-						.join(' ')}
-				/>
-				{#each results as trial, i (trial.trial)}<circle
-						cx={35 + (i * 580) / 9}
-						cy={190 - (170 * (trial.rt ?? 15000)) / 15000}
-						r="5"
-						fill={trial.correct ? '#15803d' : '#dc2626'}
-						><title
-							>Длина {String(trial.stimulus.length)} · {trial.rt ?? 15000} мс</title
-						></circle
-					>{/each}
-			</svg>{/if}
-		<div class="overflow-x-auto">
-			<table class="w-full text-left text-sm">
-				<thead
-					><tr
-						><th>№</th><th>Длина</th><th>Ряд</th><th>Ответ по позициям</th><th>Исход</th
-						></tr
-					></thead
-				><tbody
-					>{#each results as trial (trial.trial)}<tr
-							><td>{trial.trial}</td><td>{String(trial.stimulus.length)}</td><td
-								>{trial.stimulus.text}</td
-							><td
-								>{(JSON.parse(trial.response ?? '[]') as string[])
-									.map((v) => v || '□')
-									.join(' · ')}</td
-							><td
-								>{trial.timeout
-									? 'Время вышло'
-									: trial.correct
-										? 'Верно'
-										: 'Ошибка'}</td
-							></tr
-						>{/each}</tbody
-				>
-			</table>
-		</div>
-	</div>
+		{#each split.groups as g (g.label)}<p>
+				{g.label}: {g.median === null ? '—' : g.median + ' мс'} · верных ответов от 300 мс: {g.count}
+			</p>{/each}
+	{/if}
+{/if}
+{#each recognition as r (r.label)}<p>
+		{r.label} · медиана верных ответов {r.median} мс ({r.count})
+	</p>{/each}
+
+{#if isNativeType(task)}
+	<NativeResult {results} {meta} />
+{:else if task === 'simon'}
+	<div class="w-full p-3 sm:p-5"><SimonResult results={simonResultRows(results)} /></div>
 {:else}
-	<div class="w-full space-y-4 p-3">
-		<p>
-			Верных {correct.length} из {results.length} · Точность {results.length
-				? Math.round((100 * correct.length) / results.length)
-				: 0}% · Среднее ВР {average === null ? '—' : `${average} мс`}
-		</p>
-		{#if meta?.score !== undefined}<p>
-				Скор: {meta.score === 'null' ? 'Нет зачётного скора' : String(meta.score)}
-			</p>{/if}
-		{#if ['swallow', 'numericStroop', 'flanker'].includes(String(meta?.task))}
-			{#each [...new Set(results.map( (t) => (meta?.task === 'flanker' ? (t.stimulus.condition ?? '') : t.stimulus.rule) ))] as condition (condition)}
-				{@const group = results.filter(
-					(t) =>
-						(meta?.task === 'flanker'
-							? (t.stimulus.condition ?? '')
-							: t.stimulus.rule) === condition
-				)}
-				{@const rt = group.flatMap((t) =>
-					t.correct && t.rt !== null && t.rt >= 300 ? [t.rt] : []
-				)}
-				<p>
-					{condition}: верных {group.filter((t) => t.correct).length} из {group.length} · {group.length
-						? Math.round((100 * group.filter((t) => t.correct).length) / group.length)
-						: 0}% · Среднее ВР {rt.length
-						? `${Math.round(rt.reduce((a, b) => a + b, 0) / rt.length)} мс`
-						: '—'}
-				</p>
-			{/each}{/if}
-		{#if meta?.task === 'numericStroop'}<p>
-				В согласованной паре один ответ верен по обоим признакам. В конфликтной паре ответ
-				зависит от вопроса.
-			</p>{/if}
-		{#each parts as part (part)}
-			{@const trials = results.filter((t) => t.part === part)}
-			{@const validTimes = trials
-				.filter((t) => t.correct && t.rt !== null && t.rt >= 300)
-				.map((t) => t.rt!)}
-			<p>
-				Часть {part}: верных {trials.filter((t) => t.correct).length} из {trials.length} · {Math.round(
-					(100 * trials.filter((t) => t.correct).length) / trials.length
-				)}% · Среднее ВР {validTimes.length
-					? `${Math.round(validTimes.reduce((a, b) => a + b, 0) / validTimes.length)} мс`
-					: '—'}
-			</p>
-			<svg
-				viewBox="0 0 640 210"
-				role="img"
-				aria-label={`Время ответа в миллисекундах, часть ${part}`}
-				class="w-full"
-			>
-				<text x="4" y="15" font-size="12">{maximum} мс</text><text
-					x="4"
-					y="198"
-					font-size="12">0</text
-				>
-				<polyline
-					fill="none"
-					stroke="#94a3b8"
-					stroke-width="1"
-					points={trials
-						.map(
-							(t, i) =>
-								`${40 + (i * 580) / Math.max(1, trials.length - 1)},${190 - (170 * (t.rt ?? t.deadline)) / maximum}`
-						)
-						.join(' ')}
-				/>
-				{#each trials as trial, i (trial.trial)}<circle
-						cx={40 + (i * 580) / Math.max(1, trials.length - 1)}
-						cy={190 - (170 * (trial.rt ?? trial.deadline)) / maximum}
-						r="4"
-						fill={trial.correct ? '#15803d' : '#dc2626'}
-						><title
-							>{trial.stimulus.text} · {trial.stimulus.rule} · {trial.stimulus
-								.condition ?? ''} · {trial.rt ?? trial.deadline} мс · {trial.correct
-								? 'Верно'
-								: 'Ошибка'}</title
-						></circle
-					>{/each}
-			</svg>
-		{/each}
-		<details>
-			<summary>Разбор ответов</summary>
+	<div class="w-full space-y-5 p-3 sm:p-5">
+		{#if isSearchType(task)}
+			<ResultMetrics
+				metrics={[
+					{
+						label:
+							task === 'munsterberg' ? 'Всего найдено слов' : 'Всего найдено чисел',
+						value: `${fields.reduce((n, field) => n + field.found, 0)} из ${fields.reduce((n, field) => n + field.total, 0)}`
+					},
+					...(task === 'attention'
+						? [{ label: 'Лишние нажатия', value: extraPresses }]
+						: [])
+				]}
+			/>
+			<div class="space-y-2">
+				{#each fields as field (field.trial)}
+					<details class="rounded-xl border border-slate-200 px-3 py-2">
+						<summary class="cursor-pointer text-sm font-medium"
+							>Поле {field.trial} · {field.found} из {field.total} · {formatTime(
+								field.elapsed,
+								'с'
+							)}</summary
+						>
+						<ul class="mt-2 flex flex-wrap gap-2">
+							{#each field.targets as target, index (index)}
+								<li
+									class={target.found
+										? 'rounded-lg bg-emerald-50 px-2 py-1 text-emerald-800'
+										: 'rounded-lg bg-rose-50 px-2 py-1 text-rose-800'}
+								>
+									<span class="sr-only"
+										>{target.found ? 'Найдено' : 'Не найдено'}
+									</span>{target.value}
+								</li>
+							{/each}
+						</ul>
+					</details>
+				{/each}
+			</div>
+		{:else if task === 'letters' || task === 'numbers'}
+			<ResultMetrics metrics={[{ label: 'Максимальная длина', value: maxLength || '—' }]} />
 			<div class="overflow-x-auto">
 				<table class="w-full text-left text-sm">
 					<thead
-						><tr
-							><th>№</th><th>Стимул и правило</th><th>Ответ</th><th>Результат</th><th
-								>ВР, мс</th
-							></tr
-						></thead
-					><tbody
-						>{#each results as trial (trial.trial)}<tr
-								><td>{trial.trial}</td><td
-									>{trial.stimulus.text} · {trial.stimulus.rule}</td
-								><td>{trial.response ?? 'Нет ответа'}</td><td
-									>{trial.correct ? 'Верно' : 'Ошибка'}</td
-								><td>{trial.rt ?? trial.deadline}</td></tr
-							>{/each}</tbody
+						><tr><th>Длина</th><th>Ряд</th><th>Ответ</th><th>Результат</th></tr></thead
 					>
+					<tbody>
+						{#each results as trial (trial.trial)}
+							{@const answer = JSON.parse(trial.response ?? '[]') as string[]}
+							<tr class="border-t border-slate-200">
+								<td class="py-2">{String(trial.stimulus.length)}</td><td
+									>{trial.stimulus.text}</td
+								>
+								<td
+									>{Array.from(
+										{ length: Number(trial.stimulus.length) },
+										(_, i) => answer[i] || '□'
+									).join(' · ')}</td
+								>
+								<td
+									>{trial.timeout
+										? 'Время вышло'
+										: trial.correct
+											? 'Верно'
+											: 'Ошибка'}</td
+								>
+							</tr>
+						{/each}
+					</tbody>
 				</table>
 			</div>
-		</details>
-		{#if meta?.task === 'nback-stream'}<p>
-				Материал: {(
-					{ figures: 'Фигуры', numbers: 'Числа', emoji: 'Эмодзи' } as Record<
-						string,
-						string
-					>
-				)[String(meta.material)] ?? String(meta.material)} · N = {String(meta.n)}
-			</p>{/if}
+		{:else}
+			{#if groups.length > 1}
+				<h3 class="text-base font-semibold text-slate-900">Итоги попытки</h3>
+			{/if}
+			{#if task === 'nback-stream'}
+				<p class="text-sm text-slate-600">
+					{materials[String(meta?.material)] ?? ''} · N = {String(meta?.n ?? '—')}
+				</p>
+			{/if}
+			<ResultMetrics
+				metrics={corsiAccuracy
+					? [
+							{
+								label: 'Верные задания',
+								value: `${results.filter((trial) => trial.correct).length} из 10`
+							},
+							corsiAccuracy,
+							{ label: 'Максимальная длина', value: maxLength || '—' },
+							timeMetric(
+								results.reduce((n, trial) => n + (trial.rt ?? trial.deadline), 0),
+								'Общее время воспроизведения'
+							)
+						]
+					: metrics(results)}
+			/>
+			{#if breakdown.length > 1}
+				<div class="grid gap-3 sm:grid-cols-2">
+					{#each breakdown as group (group.label)}
+						<div class="space-y-2">
+							<h3 class="text-sm font-semibold">{group.label}</h3>
+							<ResultMetrics metrics={metrics(group.trials)} />
+						</div>
+					{/each}
+				</div>
+			{/if}
+			{#if task === 'numericStroop'}
+				<p class="text-sm text-slate-600">
+					В согласованной паре один ответ подходит по обоим признакам. В конфликтной паре
+					ответ зависит от вопроса.
+				</p>
+			{/if}
+			{#each groups as { part, trials } (part)}
+				{@const mean = answerTime(trials)}
+				<section class="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+					{#if groups.length > 1}
+						<h3 class="text-base font-semibold text-slate-900">Часть {part}</h3>
+						<ResultMetrics metrics={metrics(trials)} />
+					{/if}
+					<TrialChart
+						label={groups.length > 1
+							? `Время ответа, часть ${part}`
+							: task === 'corsi-block'
+								? 'Время воспроизведения по заданиям'
+								: 'Время ответа по пробам'}
+						yLabel={adaptive ? 'Время воспроизведения (мс)' : undefined}
+						points={(answeredOnly
+							? trials.filter((trial) => !trial.timeout && trial.response !== null)
+							: trials
+						).map((trial) => ({
+							x: trial.trial,
+							y: trial.rt ?? trial.deadline,
+							correct: trial.correct,
+							stimulus:
+								task === 'origami' && trial.stimulus.level
+									? `Уровень ${trial.stimulus.level}`
+									: orderLabels
+										? undefined
+										: trial.stimulus.text,
+							swatches:
+								task === 'stroop' && inks[String(trial.stimulus.color)]
+									? [inks[String(trial.stimulus.color)]]
+									: undefined,
+							description: [
+								adaptive
+									? `Длина ряда ${trial.stimulus.length}`
+									: task === 'origami'
+										? undefined
+										: trial.stimulus.rule,
+								trial.stimulus.level && task !== 'origami'
+									? `Уровень ${trial.stimulus.level}`
+									: undefined,
+								trial.timeout ? 'Время вышло' : trial.stimulus.condition
+							]
+								.filter(Boolean)
+								.join(' · ')
+						}))}
+						reference={mean === null
+							? undefined
+							: { value: mean, label: 'Среднее время' }}
+					/>
+				</section>
+			{/each}
+		{/if}
 	</div>
 {/if}

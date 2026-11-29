@@ -1,4 +1,5 @@
 import { getCognitiveProfile } from '$lib/server/db/controllers/cognitive';
+import { isStandaloneOnlyExercise, trainerTestSlug } from '$lib/cognitive/versions';
 import { isProtocolType } from '$lib/exercises/protocol/config';
 import type { SkillMetric } from '$lib/types';
 import { tests } from '$lib/tests';
@@ -6,17 +7,11 @@ import { exercises, EXERCISE_SLUG_TO_TEST_TYPE } from '$lib/exercises';
 import { getResults } from '$lib/server/db/controllers/result';
 import type { TestType } from '$lib/tests/types';
 import { SKILL_METRICS } from './metricShares.js';
-import { clamp, getMedian } from '$lib/utils/index.js';
+import { evaluateRotationRows } from '$lib/exercises/rotation/quality';
+import type { RotationAttemptRow } from '$lib/exercises/rotation/results-adapter';
+import { computeSessionScore, type AttemptLike } from './session-score';
+export { computeReactionSpeed, computeSessionScore } from './session-score';
 import { validateSession } from './validation.js';
-
-type AttemptLike = {
-	isCorrect?: boolean;
-	guessed?: boolean;
-	stage?: number;
-	efficiency?: number;
-	time?: number; // читает getFeaturesFromDB (munsterberg/stroop/swallow)
-	background?: string; // читает getFeaturesFromDB (swallow)
-};
 
 export type SessionResult = {
 	sessionId: string;
@@ -24,73 +19,6 @@ export type SessionResult = {
 	attempts: AttemptLike[];
 	meta?: unknown;
 };
-
-export function computeReactionSpeed(attempts: AttemptLike[]): number {
-	const correctTimes = attempts
-		.filter((a) => a.isCorrect === true)
-		.map((a) => a.time)
-		.filter((t): t is number => t !== undefined);
-
-	if (!correctTimes.length) return 0;
-
-	const medianCorrectRt = getMedian(correctTimes);
-	const effectiveRt = Math.max(medianCorrectRt, 400);
-	return Math.round(clamp((100 * (2400 - effectiveRt)) / 2000, 0, 100));
-}
-
-export function computeSessionScore(
-	sessionType: string,
-	attempts: AttemptLike[],
-	metric?: string
-): number {
-	if (!attempts?.length) return 0;
-
-	// this still kinda sucks, especially will be in the future
-	// when there will be more metrics computed
-	if (metric === 'reaction_speed') return computeReactionSpeed(attempts);
-
-	switch (sessionType) {
-		// Accuracy-based tests
-		case 'math':
-		case 'stroop':
-		case 'memory':
-		case 'swallow':
-		case 'numericStroop':
-		case 'attention':
-		case 'emoji':
-		case 'flanker':
-		case 'letters':
-		case 'numbers':
-		case 'pictures':
-		case 'ravenMatrices':
-		case 'origamiExercise':
-		case 'rotation':
-		case 'wordMorphingExercise':
-		case 'nbackExercise':
-		case 'syllableFormation': {
-			const correct = attempts.filter((a) => a.isCorrect).length;
-			return Math.round((correct / attempts.length) * 100);
-		}
-
-		case 'munsterberg': {
-			const guessed = attempts.filter((a) => a.guessed).length;
-			return Math.round((guessed / attempts.length) * 100);
-		}
-
-		case 'campimetry':
-		case 'campimetryExercise': {
-			const maxStage = Math.max(...attempts.map((a) => a.stage ?? 0));
-			return Math.min(100, Math.round((maxStage / 2) * 100));
-		}
-
-		case 'memoryMatchExercise': {
-			return Math.round(attempts[attempts.length - 1]?.efficiency ?? 0);
-		}
-
-		default:
-			return 0;
-	}
-}
 
 export type MetricScores = Record<SkillMetric, number>;
 
@@ -133,7 +61,9 @@ async function gatherSessionScores(
 	const allowSet = new Set(allowed);
 
 	const testPromises = tests
-		.filter((test) => pick(test)?.length)
+		.filter(
+			(test) => pick(test)?.length && !isStandaloneOnlyExercise(trainerTestSlug(test.name))
+		)
 		.map(async (test) => {
 			const sessions = await getResults(test.name as TestType, userId);
 			for (const session of sessions) {
@@ -143,7 +73,9 @@ async function gatherSessionScores(
 				if (
 					session.meta &&
 					typeof session.meta === 'object' &&
-					('catalog_version' in session.meta || 'protocol_version' in session.meta)
+					('catalog_version' in session.meta ||
+						'protocol_version' in session.meta ||
+						'nback_version' in session.meta)
 				)
 					continue;
 				if (!validateSession(session.attempts)) continue;
@@ -157,7 +89,10 @@ async function gatherSessionScores(
 		});
 
 	const exercisePromises = exercises
-		.filter((ex) => pick(ex)?.length && !isProtocolType(ex.name))
+		.filter(
+			(ex) =>
+				pick(ex)?.length && !isProtocolType(ex.name) && !isStandaloneOnlyExercise(ex.name)
+		)
 		.map(async (ex) => {
 			const sessionType = EXERCISE_SLUG_TO_TEST_TYPE[ex.name];
 			if (!sessionType) return;
@@ -169,10 +104,17 @@ async function gatherSessionScores(
 				if (
 					session.meta &&
 					typeof session.meta === 'object' &&
-					('catalog_version' in session.meta || 'protocol_version' in session.meta)
+					('catalog_version' in session.meta ||
+						'protocol_version' in session.meta ||
+						'nback_version' in session.meta)
 				)
 					continue;
-				if (!validateSession(session.attempts)) continue;
+				const valid =
+					sessionType === 'rotation'
+						? evaluateRotationRows(session.attempts as RotationAttemptRow[])
+								.invalidReason === null
+						: validateSession(session.attempts);
+				if (!valid) continue;
 				for (const metric of metrics) {
 					if (!allowSet.has(metric)) continue;
 

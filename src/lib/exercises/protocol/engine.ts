@@ -3,7 +3,8 @@ import {
 	classification,
 	antiBoard,
 	memoryPattern,
-	draftLexicalPlan,
+	approvedLexicalPlan,
+	lexicalDictionaryVersion,
 	colorPair,
 	randomFromSeed,
 	shuffle,
@@ -54,7 +55,7 @@ export class ProtocolEngine {
 		if (this.phase !== 'ready') return;
 		this.started = now;
 		this.startedAt = Date.now();
-		if (this.type === 'lexical_decision') this.plan = draftLexicalPlan(this.rng);
+		if (this.type === 'lexical_decision') this.plan = approvedLexicalPlan(this.rng);
 		try {
 			this.next(now);
 		} catch {
@@ -367,6 +368,11 @@ export class ProtocolEngine {
 		t.end_reason = reason;
 		t.is_correct = reason === 'all_found';
 		this.trials.push(t);
+		if (reason === 'time_limit') {
+			this.phase = 'feedback';
+			this.phaseUntil = now + (this.trials.length === 3 ? 5000 : 3000);
+			return;
+		}
 		this.current = null;
 		if (this.trials.length === 3) this.finish('completed');
 		else
@@ -441,9 +447,9 @@ export class ProtocolEngine {
 					generator_version: '1',
 					dictionary_version:
 						this.type === 'lexical_decision'
-							? 'temporary-unverified-1'
+							? lexicalDictionaryVersion
 							: dictionary.version,
-					dictionary_provisional: this.type === 'lexical_decision',
+					dictionary_provisional: false,
 					completed,
 					end_reason: this.endReason,
 					summary: JSON.stringify(this.summary),
@@ -454,7 +460,7 @@ export class ProtocolEngine {
 						technical_valid: technical,
 						complete: completed,
 						has_timeout: timeout,
-						provisional_dictionary: this.type === 'lexical_decision'
+						provisional_dictionary: false
 					}),
 					eligible_for_profile: evaluateProtocol(
 						this.type,

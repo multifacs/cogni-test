@@ -12,6 +12,7 @@ export class GameState {
 	private score = 0;
 	DURATION = 5;
 	private timeLeft = $state(this.DURATION);
+	private stimulusNumber = $state(0);
 	private showResults = $state(false);
 	private timer: ReturnType<typeof setInterval> | null = null;
 
@@ -32,13 +33,15 @@ export class GameState {
 			currentLeft: this.currentLeft,
 			currentSign: this.currentSign,
 			currentRight: this.currentRight,
-			timeLeft: this.timeLeft
+			timeLeft: this.timeLeft,
+			stimulusNumber: this.stimulusNumber
 		};
 	}
 
 	public resetGame() {
 		this.game = new MathGame();
 		this.score = 0;
+		this.stimulusNumber = 0;
 		this.isGameRunning = true;
 		this.nextTask();
 	}
@@ -85,6 +88,7 @@ export class GameState {
 
 		this.game.startNextTask();
 		const { left, sign, right } = this.game.getCurrentTask();
+		if (left !== 'stage') this.stimulusNumber++;
 		this.updateState(left, sign, right);
 		this.startTimer();
 	}

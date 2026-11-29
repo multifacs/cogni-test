@@ -51,6 +51,7 @@ vi.mock('$lib/tests', async () => {
 		testRegistry: {
 			stroop: {
 				title: 'Струп',
+				user_metrics: ['executive_function'],
 				resultsChart: async () => ({ default: GameStub })
 			}
 		}
@@ -262,4 +263,29 @@ describe('tests results — лейбл кнопки из streaming-store', () =>
 		expect(navMocks.goto).toHaveBeenCalledTimes(1);
 		expect(navMocks.goto).toHaveBeenCalledWith('/tests', { invalidateAll: false });
 	});
+});
+
+it('shows the validity decision below the expanded attempt', async () => {
+	queueMocks.getPendingAttempts.mockResolvedValue([]);
+	const { container } = await render(Page, {
+		props: {
+			data: {
+				slug: 'stroop',
+				results: [{ ...SERVER_SESSIONS[0], attempts: [{ time: 800, isCorrect: false }] }]
+			}
+		} as never
+	});
+	await settle();
+	const card = container.querySelector('main button')?.parentElement;
+	expect(card?.lastElementChild?.textContent).toContain('Доля правильных ответов');
+});
+
+it('keeps the cognitive function score visible when the attempt is collapsed', async () => {
+	const { container } = await mountPage();
+	const heading = container.querySelector<HTMLButtonElement>('main button')!;
+	expect(heading.textContent).toContain('Исполнительные функции — 100');
+	heading.click();
+	await settle();
+	expect(heading.textContent).toContain('Исполнительные функции — 100');
+	expect(heading.getAttribute('aria-expanded')).toBe('false');
 });

@@ -251,11 +251,9 @@
 
 {#if isGameRunning}
 	<div class="mb-3 flex w-full max-w-md flex-col items-center gap-2">
-		<ProgressBar min={0} max={60} progress={60 - timer} />
+		<ProgressBar min={0} max={60} progress={60 - timer} remainingSeconds={timer} />
 		<div class="flex w-full items-center justify-between gap-3">
-			<p class="text-sm sm:text-base" style="color: var(--main-text-color);">
-				Найдите слова
-			</p>
+			<p class="text-sm sm:text-base" style="color: var(--main-text-color);">Найдите слова</p>
 			<p class="text-sm font-bold sm:text-base" style="color: var(--button-green-text);">
 				{guessedCount} / {generatedWords.length}
 			</p>

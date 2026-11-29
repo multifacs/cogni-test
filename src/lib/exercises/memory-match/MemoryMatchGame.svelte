@@ -22,6 +22,8 @@
 		cardsCount: number;
 		flipsCount: number;
 		mistakes: number;
+		board: string[];
+		flips: { position: number; elapsedMs: number }[];
 	}
 	export interface FullResult {
 		perStage: StageResult[];
@@ -53,6 +55,7 @@
 	let currentCards: Card[] = $state([]);
 	let openedIdx: number[] = $state([]); // индексы открытых карт (0..2)
 	let stageStartTs = 0;
+	let flips: StageResult['flips'] = [];
 	let flipsCount = $state(0);
 	let mistakes = $state(0);
 	let perStage: StageResult[] = $state([]);
@@ -167,6 +170,7 @@
 		currentCards = generateStageCards(cfg, `${seed}#stage${cfg.stage}`);
 		openedIdx = [];
 		flipsCount = 0;
+		flips = [];
 		mistakes = 0;
 		stageStartTs = performance.now();
 		printGridAndPairsToConsole(cfg, currentCards);
@@ -177,7 +181,15 @@
 		const durationMs = Math.round(performance.now() - stageStartTs);
 		perStage = [
 			...perStage,
-			{ stage: cfg.stage, durationMs, cardsCount: cfg.rows * cfg.cols, flipsCount, mistakes }
+			{
+				stage: cfg.stage,
+				durationMs,
+				cardsCount: cfg.rows * cfg.cols,
+				flipsCount,
+				mistakes,
+				board: currentCards.map((card) => card.key),
+				flips
+			}
 		];
 	}
 
@@ -198,6 +210,7 @@
 		];
 		openedIdx = [...openedIdx, i];
 		flipsCount++;
+		flips.push({ position: i, elapsedMs: Math.round(performance.now() - stageStartTs) });
 
 		if (openedIdx.length === 2) {
 			const [aIdx, bIdx] = openedIdx;
@@ -241,6 +254,8 @@
 				cardsCount: s.cardsCount,
 				flipsCount: s.flipsCount,
 				mistakes: s.mistakes,
+				board: s.board,
+				flips: s.flips,
 				durationMs: s.durationMs,
 				efficiency: (100 * s.cardsCount) / s.flipsCount
 			}));
@@ -266,19 +281,13 @@
 <div class="flex flex-col items-center justify-center gap-4">
 	{#if !currentCards.length}
 		<div class="flex flex-col items-center justify-center gap-4">
-			<div class="muted">Этапы: {stages.map((s) => `${s.rows}×${s.cols}`).join(' · ')}</div>
-			<button class="btn btn-primary" onclick={startGame}>Начать</button>
+			<h1 class="text-center text-xl font-semibold">Найди пару</h1>
+			<button class="btn btn-primary" onclick={startGame}>Готов</button>
 		</div>
 	{:else}
-		<div class="muted flex flex-col items-center justify-center gap-2">
-			<p>
-				Этап {stages[currentStageIndex].stage} из {stages.length} ({stages[
-					currentStageIndex
-				].cols}×{stages[currentStageIndex].rows})
-			</p>
-			<p>Открытий: {flipsCount}</p>
-			<p>Ошибок: {mistakes}</p>
-		</div>
+		<h2 class="text-center text-2xl font-bold text-slate-900 sm:text-3xl">
+			Этап {stages[currentStageIndex].stage}
+		</h2>
 
 		<div class="board" style={`grid-template-columns:${grid};`}>
 			{#each currentCards as c, i (c.id)}

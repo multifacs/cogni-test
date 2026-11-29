@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { stimulusFeedback } from '$lib/cognitive/interaction-feedback';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { GameState } from './logic/controller.svelte';
 	import { onDestroy, onMount } from 'svelte';
@@ -54,6 +55,7 @@
 					min={0}
 					max={gameState.DURATION}
 					progress={gameState.DURATION - gameState.getState().timeLeft}
+					remainingSeconds={gameState.getState().timeLeft}
 				/>
 			</div>
 
@@ -67,14 +69,14 @@
 					>
 						Тест сейчас начнётся
 					</h2>
-					<p class="text-center text-base" style="opacity: 0.7;">
-						Приготовьтесь...
-					</p>
+					<p class="text-center text-base" style="opacity: 0.7;">Приготовьтесь...</p>
 				</div>
 			{:else}
 				<!-- Игровое поле с цифрами -->
+				<p class="text-sm tabular-nums">Стимул {gameState.getState().stimulusNumber}</p>
 				<div class="flex flex-1 items-center justify-center">
 					<div
+						use:stimulusFeedback={gameState.getState().stimulusNumber}
 						class="inequality grid grid-cols-[1fr_auto_1fr] items-center gap-4 sm:gap-6"
 						style="
 							font-family: 'Fira Code', monospace;
@@ -138,9 +140,7 @@
 				/>
 			</svg>
 			<h1 class="text-center text-2xl font-bold">Тест окончен</h1>
-			<p class="text-center text-base" style="opacity: 0.6;">
-				Результаты отправлены
-			</p>
+			<p class="text-center text-base" style="opacity: 0.6;">Результаты отправлены</p>
 		</div>
 	</div>
 {/if}

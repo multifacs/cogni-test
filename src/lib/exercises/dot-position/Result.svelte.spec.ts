@@ -23,38 +23,19 @@ const fixture: DotPositionResult[] = [
 	{ attempt: 9, stage: 3, reactionMs: 2500, correct: false, distance: 0.4 }
 ];
 
-/** Ячейка единственной сводной строки (tbody td:nth-child(column)). */
-function summaryCell(column: number): HTMLElement {
-	const table = page.getByRole('table').element();
-	return table.querySelector(`tbody tr:nth-child(1) td:nth-child(${column})`)!;
-}
-
 describe('Dot position Result', () => {
-	it('renders summary table with correct count, average reaction and hit window', async () => {
-		await render(Result, {
-			results: fixture,
-			meta: { dotsPerStage: '3', windowSize: '0.1' }
-		});
-
-		const table = page.getByRole('table').element();
-		const headers = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent);
-		expect(headers).toEqual(['Верно', 'Средняя реакция', 'Окно попадания']);
-
-		// Верно 5 из 9; средняя 12570/9 ≈ 1396.7 мс → «1.4 с»; окно 0.1 → «10%»
-		expect(summaryCell(1).textContent).toBe('5 из 9');
-		expect(summaryCell(2).textContent).toBe('1.4 с');
-		expect(summaryCell(3).textContent).toBe('10%');
-	});
-
-	it('renders without meta: empty hit-window cell, no throw', async () => {
-		await render(Result, { results: fixture, meta: null });
-
-		// meta=null → windowText='' (пустая ячейка, не блок целиком)
-		expect(summaryCell(1).textContent).toBe('5 из 9');
-		expect(summaryCell(3).textContent).toBe('');
+	it('renders overall accuracy and mean reaction as cards above the chart', async () => {
+		const { container } = await render(Result, { results: fixture, meta: null });
+		expect([...container.querySelectorAll('dt')].map((label) => label.textContent)).toEqual([
+			'Точность',
+			'Среднее время'
+		]);
+		await expect.element(page.getByText('56%', { exact: true })).toBeVisible();
+		await expect.element(page.getByText('5 из 9', { exact: true })).toBeVisible();
+		await expect.element(page.getByText(/397 мс/)).toBeVisible();
+		expect(container.querySelector('table')).toBeNull();
 	});
 });
-
 describe('Dot position ResultsChart', () => {
 	const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

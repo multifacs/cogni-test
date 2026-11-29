@@ -87,7 +87,7 @@ describe('(app) tests/[slug]/results load — ai_flow redirect', () => {
 		const event = makeEvent({ userId: 'user-1', aiFlow: '1', aiFlowDone: '1' });
 		const result = await load(event);
 		expect(result).toBeDefined();
-		expect(getResults).toHaveBeenCalledWith('stroop', 'user-1');
+		expect(getResults).toHaveBeenCalledWith('stroop', 'user-1', 'age');
 	});
 
 	it('does NOT redirect when ai_flow cookie is absent', async () => {
@@ -96,6 +96,6 @@ describe('(app) tests/[slug]/results load — ai_flow redirect', () => {
 
 		const result = await load(makeEvent({ userId: 'user-1' }));
 		expect(result).toBeDefined();
-		expect(getResults).toHaveBeenCalledWith('stroop', 'user-1');
+		expect(getResults).toHaveBeenCalledWith('stroop', 'user-1', 'age');
 	});
 });

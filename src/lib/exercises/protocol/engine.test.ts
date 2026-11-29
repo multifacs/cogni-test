@@ -1,17 +1,67 @@
 import { describe, it, expect } from 'vitest';
 import { ProtocolEngine } from './engine';
+
 import { validateProtocolPayload } from './validation';
 import {
 	antiBoard,
+	classification,
 	scan,
 	directions,
 	normalize,
-	draftLexicalPlan,
+	approvedLexicalPlan,
 	randomFromSeed,
 	colorPair,
 	distance
 } from './generators';
 import { protocolTypes, type ProtocolType } from './config';
+
+it('offers all twelve measuring instruments in distinct three-word prompts', () => {
+	const offered = new Set<string>();
+	const rng = randomFromSeed('instruments');
+	for (let i = 0; i < 2000 && offered.size < 12; i++) {
+		const { stimulus } = classification(rng, []);
+		if (stimulus.feature_id !== 'feature_20') continue;
+		const words = stimulus.displayed_words!;
+		expect(new Set(words).size).toBe(3);
+		for (const word of words) offered.add(word);
+	}
+	expect([...offered].sort()).toEqual(
+		[
+			'термометр',
+			'весы',
+			'барометр',
+			'секундомер',
+			'амперметр',
+			'вольтметр',
+			'линейка',
+			'рулетка',
+			'щуп',
+			'бюретка',
+			'пипетка',
+			'эккер'
+		].sort()
+	);
+});
+
+it('shows timed-out word fields for three seconds, and the final field for five', () => {
+	const engine = new ProtocolEngine('anti_munsterberg', 'reveal-timed-out-words');
+	engine.start(0);
+	for (const delayMs of [3000, 3000, 5000]) {
+		const field = engine.current;
+		const deadline = engine.deadline;
+		engine.tick(deadline);
+		expect(engine.current).toBe(field);
+		expect(engine.phase).toBe('feedback');
+		expect(engine.trials.at(-1)?.response_elapsed_ms).toBe(60000);
+		expect(engine.trials.at(-1)?.events).toEqual([]);
+		engine.tick(deadline + delayMs - 1);
+		expect(engine.phase).toBe('feedback');
+		engine.tick(deadline + delayMs);
+		expect(engine.phase).toBe(delayMs === 5000 ? 'finished' : 'answer');
+	}
+	expect(engine.trials).toHaveLength(3);
+});
+
 function validate(e: ProtocolEngine) {
 	const p = validateProtocolPayload(e.type, e.payload());
 	expect(p.meta.protocol_version).toBe('2');
@@ -88,8 +138,19 @@ describe('search and generation', () => {
 		expect(normalize('  « ЁЛКИ  и СОСНЫ! » ')).toBe('елки и сосны');
 		expect(normalize('цвита')).not.toBe('цвета');
 	});
-	it('balances the temporary lexical plan and never repeats stimuli', () => {
-		const plan = draftLexicalPlan(randomFromSeed('lex'));
+	it('credits an approved lexical run and rejects a substituted pseudo word', () => {
+		const e = new ProtocolEngine('lexical_decision', 'approved');
+		e.start(0);
+		for (let i = 1; i <= 10; i++) e.answer(e.current!.stimulus.is_real_word!, i * 800);
+		const run = validate(e);
+		expect(run.meta.eligible_for_profile).toBe('true');
+		expect(run.meta.score).toBe('100');
+		const pseudo = run.results.find((trial) => !trial.stimulus.is_real_word)!;
+		pseudo.stimulus.displayed_token = 'дом';
+		expect(() => validateProtocolPayload(e.type, run)).toThrow();
+	});
+	it('balances the approved lexical plan and never repeats stimuli', () => {
+		const plan = approvedLexicalPlan(randomFromSeed('lex'));
 		expect(plan).toHaveLength(10);
 		expect(new Set(plan.map((s) => s.displayed_token)).size).toBe(10);
 		expect(plan.filter((s) => s.is_real_word)).toHaveLength(5);

@@ -1,7 +1,7 @@
 import type { SyllablePair } from '../types';
 import { SYLLABLES } from './syllables';
 
-const PAIRS_PER_SESSION = 5;
+export const PAIRS_PER_SESSION = 5;
 const WORDS_PER_PAIR = 2;
 
 /**

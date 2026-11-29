@@ -16,5 +16,6 @@ export interface CampimetryResult extends CampimetryCommon {
 	color: string;
 	delta: number;
 	maxDelta?: number;
+	pressesAfterMerge?: number;
 	time: number;
 }

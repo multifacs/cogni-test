@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { stimulusFeedback } from '$lib/cognitive/interaction-feedback';
 	import { onDestroy, onMount } from 'svelte';
 	import { MemoryGame } from './logic/memory-game';
 	import Button from '$lib/components/ui/Button.svelte';
@@ -81,6 +82,8 @@
 		nextWord();
 	}
 
+	let stimulusNumber = $state(0);
+
 	function nextWord() {
 		if (game.isGameOver()) {
 			stopGame();
@@ -89,6 +92,7 @@
 
 		game.startNextTask();
 		currentWord = game.getCurrentTask().value;
+		stimulusNumber++;
 		timeLeft = TASK_DURATION;
 
 		if (timer) clearInterval(timer);
@@ -122,21 +126,31 @@
 	});
 
 	const currentDuration = $derived(
-	phase === 'waiting'
-		? WAITING_DURATION
-		: phase === 'memorize'
-			? MEMORIZE_DURATION
-			: phase === 'task'
-				? TASK_DURATION
-				: 0
-);
+		phase === 'waiting'
+			? WAITING_DURATION
+			: phase === 'memorize'
+				? MEMORIZE_DURATION
+				: phase === 'task'
+					? TASK_DURATION
+					: 0
+	);
 </script>
 
 {#if phase === 'waiting'}
 	<p class="sm:text-2xl">Слова появятся через {timeLeft} секунд...</p>
-<ProgressBar min={0} max={currentDuration} progress={currentDuration - timeLeft} />
+	<ProgressBar
+		min={0}
+		max={currentDuration}
+		progress={currentDuration - timeLeft}
+		remainingSeconds={timeLeft}
+	/>
 {:else if phase === 'memorize'}
-	<ProgressBar min={0} max={currentDuration} progress={currentDuration - timeLeft} />
+	<ProgressBar
+		min={0}
+		max={currentDuration}
+		progress={currentDuration - timeLeft}
+		remainingSeconds={timeLeft}
+	/>
 
 	<p class="sm:text-2xl">Запомните слова:</p>
 	<div class="flex flex-col gap-2">
@@ -152,14 +166,19 @@
 		</div>
 	</div>
 {:else if phase === 'task'}
-<ProgressBar min={0} max={currentDuration} progress={currentDuration - timeLeft} />
+	<ProgressBar
+		min={0}
+		max={currentDuration}
+		progress={currentDuration - timeLeft}
+		remainingSeconds={timeLeft}
+	/>
 	<p class="sm:text-2xl">Было ли это слово?</p>
-	<h1 class="text-center">{currentWord}</h1>
+	<p class="text-sm tabular-nums">Стимул {stimulusNumber}</p>
+	<h1 class="rounded-lg px-3 text-center" use:stimulusFeedback={stimulusNumber}>{currentWord}</h1>
 	<div class="color-grid">
 		<Button color="green" onclick={() => handleAnswer(true)}>ДА</Button>
 		<Button color="red" onclick={() => handleAnswer(false)}>НЕТ</Button>
 	</div>
-	
 {:else}
 	<h1 class="text-center">Конец теста</h1>
 {/if}

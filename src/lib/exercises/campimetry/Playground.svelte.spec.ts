@@ -6,6 +6,7 @@ import TestsPlayground from '$lib/tests/campimetry/Playground.svelte';
 import '../../../app.css';
 import type { CampimetryResult } from '$lib/tests/campimetry/types';
 import { colors } from '$lib/tests/campimetry/logic/lab-color.svelte';
+import { CampimetryGame } from '$lib/tests/campimetry/logic/campimetry-game';
 
 /**
  * Silhouette data as delivered by the route load() functions:
@@ -58,6 +59,50 @@ function readBoard(): { buttons: ChoiceButton[]; centreUrl: string } {
 	const centreUrl = centre ? centre.style.webkitMaskImage || centre.style.maskImage || '' : '';
 	return { buttons, centreUrl };
 }
+
+it('retries on the same background and counts presses after an exact color match', async () => {
+	const answer = vi.spyOn(CampimetryGame.prototype, 'handleAnswer');
+	try {
+		await render(TestsPlayground, { props: { ...makeProps(), revised: true } });
+		const timer = document.querySelector('[role="progressbar"]')!.getBoundingClientRect();
+		const dots = document.querySelector('.progress-dot')!.getBoundingClientRect();
+		expect(dots.top - timer.bottom).toBeGreaterThanOrEqual(12);
+		const reveal = page.getByRole('button', { name: 'Проявить фигуру' });
+		const background = document.querySelector<HTMLElement>('.background')!;
+		const code = background.style.backgroundColor;
+		const previous = readBoard().centreUrl;
+		await reveal.click();
+		const wrong = readBoard().buttons.find((button) => button.url !== previous)!;
+		await page.getByRole('button', { name: wrong.label }).click();
+		await expect.element(page.getByRole('dialog')).toBeVisible();
+		expect(document.querySelector('dialog')?.matches(':modal')).toBe(true);
+		await page.getByRole('button', { name: 'Повторить пробу' }).click();
+		expect(background.style.backgroundColor).toBe(code);
+		expect(readBoard().centreUrl).not.toBe(previous);
+		expect(answer).not.toHaveBeenCalled();
+
+		await reveal.click();
+		const board = readBoard();
+		await page
+			.getByRole('button', {
+				name: board.buttons.find((button) => button.url === board.centreUrl)!.label
+			})
+			.click();
+		const hide = page.getByRole('button', { name: 'Скрыть фигуру' });
+		const silhouette = background.firstElementChild as HTMLElement;
+		expect(silhouette.style.backgroundColor).not.toBe(code);
+		for (let i = 0; i < 11 && silhouette.style.backgroundColor !== code; i++)
+			await hide.click();
+		expect(silhouette.style.backgroundColor).toBe(code);
+		await hide.click();
+		await hide.click();
+		expect(silhouette.style.backgroundColor).toBe(code);
+		await page.getByRole('button', { name: 'Больше не видно' }).click();
+		expect(answer).toHaveBeenLastCalledWith(0, true, 2);
+	} finally {
+		answer.mockRestore();
+	}
+});
 
 /** Reads the progress dots: one per unique color, exactly one highlighted. */
 function readDots(): { total: number; current: number } {

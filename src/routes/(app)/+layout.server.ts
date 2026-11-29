@@ -1,3 +1,4 @@
+import { loginUrl } from '$lib/gto/login-return';
 import { getUserById } from '$lib/server/db';
 import type { User } from '$lib/types/index.js';
 import { redirect } from '@sveltejs/kit';
@@ -11,7 +12,7 @@ import { env } from '$env/dynamic/private';
 export const load: LayoutServerLoad = async ({ cookies, url }) => {
 	const userId = cookies.get('user_id');
 	if (!userId) {
-		redirect(307, '/');
+		redirect(307, loginUrl(url));
 	}
 
 	const user: User | null = await getUserById(userId);
@@ -19,7 +20,7 @@ export const load: LayoutServerLoad = async ({ cookies, url }) => {
 		await getProfileSurvey(userId);
 	if (!user) {
 		cookies.delete('user_id', { path: '/' });
-		redirect(307, '/');
+		redirect(307, loginUrl(url));
 	}
 
 	// Kinda repeats logic from the load in /tests route
@@ -27,7 +28,7 @@ export const load: LayoutServerLoad = async ({ cookies, url }) => {
 	const visibleTests = tests.filter((t) => !t.hidden);
 	const testSessionCounts = await getTestSessionCounts(userId);
 
-	const hasUnfinishedTests = Object.keys(testSessionCounts).length < visibleTests.length;
+	const hasUnfinishedTests = visibleTests.some((test) => !testSessionCounts[test.name]);
 	const loggedInAdmin = cookies.get('logged_in_admin'); // logged in admins should be able to access all pages
 
 	const undiagnosed = hasUnfinishedTests && !loggedInAdmin;

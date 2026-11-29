@@ -1,4 +1,6 @@
+import { isCatalogWord, lexicon } from '$lib/lexicon';
 import dictionary from './dictionary.json';
+import approved from './lexical-approved.json';
 import type { Stimulus } from './types';
 import type { ProtocolType } from './config';
 export { dictionary };
@@ -33,12 +35,16 @@ export function shuffle<T>(items: readonly T[], rng: () => number): T[] {
 export function integer(rng: () => number, min: number, max: number): number {
 	return min + Math.floor(rng() * (max - min + 1));
 }
+const playableFeatures = dictionary.features
+	.map((feature) => ({ ...feature, words: feature.words.filter(isCatalogWord) }))
+	.filter((feature) => feature.words.length >= 3);
+
 export function classification(
 	rng: () => number,
 	used: string[]
 ): { stimulus: Stimulus; level: number } {
 	const level = integer(rng, 1, 3);
-	const pool = dictionary.features.filter((f) => f.level === level);
+	const pool = playableFeatures.filter((f) => f.level === level);
 	const fresh = pool.filter((f) => !used.includes(f.id));
 	const f = shuffle(fresh.length ? fresh : pool, rng)[0];
 	const words = shuffle(f.words, rng).slice(0, 3);
@@ -92,11 +98,12 @@ export function scan(grid: string[], word: string, dirs: number[][]): number[][]
 			}
 	return [...found.values()];
 }
+const antiWords = lexicon.filter(
+	(word) => word.length >= 5 && word.length <= 8 && new Set(word).size >= 4
+);
+
 export function antiBoard(level: number, rng: () => number): Stimulus {
-	const word = shuffle(
-		['береза', 'машина', 'ракета', 'солнце', 'дорога', 'шалаш', 'молоко', 'картина'],
-		rng
-	)[0];
+	const word = antiWords[integer(rng, 0, antiWords.length - 1)];
 	const n = 14;
 	for (let attempt = 0; attempt < 100; attempt++) {
 		const grid: (string | null)[][] = Array.from({ length: n }, () => Array(n).fill(null));
@@ -309,71 +316,18 @@ export function colorPair(type: ProtocolType, index: number, rng: () => number):
 			: {})
 	};
 }
-export function draftLexicalPlan(rng: () => number): Stimulus[] {
-	const entries: LexiconEntry[] = dictionary.real.map((e) => ({
-		...e,
-		is_real_word: true,
-		review_status: 'approved',
-		morphology_lexicon_version: dictionary.version
-	}));
-	const seen = new Set(entries.map((e) => normalize(e.token)));
-	const syllables = [
-		'ба',
-		'во',
-		'ги',
-		'ду',
-		'же',
-		'ки',
-		'лу',
-		'ме',
-		'но',
-		'па',
-		'ри',
-		'со',
-		'ту',
-		'фе',
-		'ха',
-		'чу',
-		'ша',
-		'бро',
-		'пле',
-		'кри'
-	];
-	const endings = [
-		'ный',
-		'та',
-		'а',
-		'о',
-		'ор',
-		'ер',
-		'кор',
-		'топ',
-		'ство',
-		'ить',
-		'ать',
-		'оть',
-		'еть'
-	];
-	for (const level of [1, 2])
-		for (let i = 0; i < 20; i++) {
-			let token: string;
-			do {
-				token =
-					Array.from(
-						{ length: level === 1 ? 2 : 3 },
-						() => syllables[integer(rng, 0, syllables.length - 1)]
-					).join('') + endings[integer(rng, 0, endings.length - 1)];
-			} while (seen.has(normalize(token)));
-			seen.add(normalize(token));
-			entries.push({
-				id: `draft_${level}_${i}`,
-				token,
-				level,
-				is_real_word: false,
-				review_status: 'approved',
-				morphology_lexicon_version: 'temporary-unverified-1',
-				generation_pattern: { syllables: 'CV/CCV', endings, version: '1', temporary: true }
-			});
-		}
-	return lexicalPlan(entries, rng).map((s) => ({ ...s, dictionary_provisional: true }));
+export const lexicalDictionaryVersion = approved.version;
+export const lexicalEntries: LexiconEntry[] = [
+	...dictionary.real
+		.filter((e) => isCatalogWord(e.token))
+		.map((e) => ({ ...e, is_real_word: true })),
+	...approved.pseudo.map((e) => ({ ...e, is_real_word: false }))
+].map((e) => ({
+	...e,
+	review_status: 'approved',
+	morphology_lexicon_version: lexicalDictionaryVersion
+}));
+
+export function approvedLexicalPlan(rng: () => number): Stimulus[] {
+	return lexicalPlan(lexicalEntries, rng).map((s) => ({ ...s, dictionary_provisional: false }));
 }

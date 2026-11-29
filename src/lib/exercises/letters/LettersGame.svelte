@@ -216,7 +216,12 @@
 		</div>
 
 		<!-- Полоска на запоминание -->
-		<ProgressBar min={0} max={SHOW_SECONDS} progress={SHOW_SECONDS - showTime} />
+		<ProgressBar
+			min={0}
+			max={SHOW_SECONDS}
+			progress={SHOW_SECONDS - showTime}
+			remainingSeconds={showTime}
+		/>
 
 		<div
 			class="flex max-w-4xl flex-wrap justify-center gap-3 rounded-3xl bg-white/8 p-5 backdrop-blur-sm"
@@ -244,7 +249,12 @@
 				{userAnswer.length ? userAnswer.join('') : '—'}
 			</p>
 		</div>
-		<ProgressBar min={0} max={MAX_GAME_SECONDS} progress={elapsed} />
+		<ProgressBar
+			min={0}
+			max={MAX_GAME_SECONDS}
+			progress={elapsed}
+			remainingSeconds={MAX_GAME_SECONDS - elapsed}
+		/>
 
 		<div class="flex max-w-3xl flex-wrap justify-center gap-3 rounded-3xl bg-white/8 p-5">
 			{#each gridLetters as letter, i (i)}

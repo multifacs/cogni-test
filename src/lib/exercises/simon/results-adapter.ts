@@ -1,3 +1,5 @@
+import type { StreamTrial } from '$lib/cognitive/stream';
+import { COLOR_TO_POSITION } from './logic/engine';
 import type { SimonBlock, SimonResult } from './types';
 
 /**
@@ -143,4 +145,32 @@ export function summarize(results: SimonResult[]): SimonSummary {
 		effect: effectOf(conflictRows),
 		effectByBlock
 	};
+}
+
+export function simonResultRows(trials: StreamTrial[]): SimonResult[] {
+	const colors = ['red', 'blue', 'green', 'yellow'] as const;
+	return trials.flatMap((trial) => {
+		if (trial.timeout || trial.rt === null || trial.response === null) return [];
+		const color = colors[Number(trial.stimulus.colorIndex)];
+		const position = trial.stimulus.position as SimonResult['position'] | undefined;
+		if (!color || !position || (trial.part !== 1 && trial.part !== 2 && trial.part !== 3))
+			return [];
+		return [
+			{
+				block: trial.part,
+				trialIndex: trial.trial,
+				color,
+				position,
+				congruency:
+					position === 'center'
+						? 'neutral'
+						: position === COLOR_TO_POSITION[color]
+							? 'congruent'
+							: 'incongruent',
+				isCorrect: trial.correct,
+				responseTimeMs: trial.rt,
+				timedOut: false
+			}
+		];
+	});
 }

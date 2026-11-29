@@ -6,6 +6,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import * as schema from './schema';
 import { classifyDatabaseUrl } from './db-url';
 import { assertDatabaseMatchesSchema } from './schema-check';
+import { migrateTrainerTrials } from './trainer-v2';
 import { migrate } from 'drizzle-orm/libsql/migrator';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -59,7 +60,12 @@ switch (classified.mode) {
 		}
 		const client = createClient({ url: env.DATABASE_URL });
 		await enableWAL(client);
-		await assertDatabaseMatchesSchema(client, schema, resolved);
+		try {
+			await assertDatabaseMatchesSchema(client, schema, resolved);
+		} catch (error) {
+			client.close();
+			throw error;
+		}
 		db = drizzle(client, { schema });
 		break;
 	}
@@ -70,3 +76,5 @@ switch (classified.mode) {
 		break;
 	}
 }
+
+await migrateTrainerTrials(db);

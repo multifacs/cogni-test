@@ -149,9 +149,20 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Задание'
+							text: 'Уровень сложности'
 						},
 						ticks: {
+							callback: (index) => {
+								const attempt = attempts[Number(index)];
+								return attempt
+									? ((
+											{ simple: '1', medium: '2', hard: '3' } as Record<
+												string,
+												string
+											>
+										)[attempt.difficulty] ?? '')
+									: '';
+							},
 							color: (ctx) => {
 								const r = parsed[ctx.index];
 								if (!r) return 'white';

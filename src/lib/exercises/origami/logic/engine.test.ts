@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { OrigamiDifficulty, Piece, Pt } from '../types';
-import { lineFromHV, polyArea } from './geometry';
-import { applyFold, generateOrigamiTask, materializeLine, punctureHoles } from './engine';
+import { distanceToPolyEdges, pointInConvex, lineFromHV, polyArea } from './geometry';
+import {
+	applyFold,
+	deepestPuncturePoint,
+	generateOrigamiTask,
+	materializeLine,
+	punctureHoles
+} from './engine';
 
 const SQUARE: Pt[] = [
 	{ x: 0, y: 0 },
@@ -47,23 +53,36 @@ describe('generateOrigamiTask: детерминизм и структура', ()
 		expect(a).not.toEqual(b);
 	});
 
-	it('структура steps по сложности: прокол между сгибами только на hard', () => {
-		const expected: Record<OrigamiDifficulty, string[]> = {
-			simple: ['sheet', 'fold', 'puncture'],
-			medium: ['sheet', 'fold', 'fold', 'puncture'],
-			hard: ['sheet', 'fold', 'puncture', 'fold']
-		};
-		for (const difficulty of DIFFICULTIES) {
-			for (const seed of seeds(3)) {
-				const task = generateOrigamiTask({ seed, difficulty });
-				expect(task.steps.map((s) => s.kind)).toEqual(expected[difficulty]);
-				expect(task.folds.length).toBe(
-					expected[difficulty].filter((k) => k === 'fold').length
-				);
-			}
+	it('uses both two-puncture sequences on hard and preserves the legacy generator', () => {
+		const seen = new Set<number>();
+		for (const seed of seeds(20)) {
+			const hard = generateOrigamiTask({ seed, difficulty: 'hard' });
+			seen.add(hard.folds.length);
+			expect(hard.steps.map((step) => step.kind)).toEqual([
+				'sheet',
+				...Array(hard.folds.length - 1).fill('fold'),
+				'puncture',
+				'fold',
+				'puncture'
+			]);
 		}
+		expect(seen).toEqual(new Set([2, 3]));
+		expect(
+			generateOrigamiTask({ seed: 'legacy', difficulty: 'hard', legacy: true }).steps.map(
+				(step) => step.kind
+			)
+		).toEqual(['sheet', 'fold', 'puncture', 'fold']);
+		expect(
+			generateOrigamiTask({ seed: 'simple', difficulty: 'simple' }).steps.map(
+				(step) => step.kind
+			)
+		).toEqual(['sheet', 'fold', 'puncture']);
+		expect(
+			generateOrigamiTask({ seed: 'medium', difficulty: 'medium' }).steps.map(
+				(step) => step.kind
+			)
+		).toEqual(['sheet', 'fold', 'fold', 'puncture']);
 	});
-
 	it('опции уникальны, дистракторы отличаются от correct, correctIndex корректен', () => {
 		for (const difficulty of DIFFICULTIES) {
 			for (const seed of seeds(8)) {
@@ -110,15 +129,18 @@ describe('generateOrigamiTask: детерминизм и структура', ()
 		}
 	});
 
-	it('дырки воспроизводятся из puncture-шага: punctureHoles(pieces, dot) = correct option', () => {
+	it('combines all punctures into the correct unfolded option', () => {
 		for (const difficulty of DIFFICULTIES) {
 			for (const seed of seeds(8)) {
 				const task = generateOrigamiTask({ seed, difficulty });
-				const punctureStep = task.steps.find((s) => s.kind === 'puncture');
-				expect(punctureStep).toBeDefined();
-				// На hard после прокола есть ещё сгиб — но дырки уже в координатах листа и не двигаются.
-				const holes = punctureHoles(punctureStep!.pieces, punctureStep!.dots[0]);
+				const holes = task.steps
+					.filter((step) => step.kind === 'puncture')
+					.flatMap((step) => punctureHoles(step.pieces, step.dots.at(-1)!));
 				expectHolesEqual(holes, task.options[task.correctIndex].holes);
+				if (difficulty === 'hard') {
+					const last = task.steps.at(-1)!;
+					expect(last.dots.length).toBeGreaterThan(1);
+				}
 			}
 		}
 	});
@@ -225,4 +247,82 @@ describe('punctureHoles', () => {
 			{ x: 25, y: 25 }
 		]);
 	});
+});
+
+it('keeps every layer on the same side after a diagonal fold on an uneven stack', () => {
+	const sheet: Piece = { poly: SQUARE, toSheet: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 } };
+	const stack = applyFold([sheet], lineFromHV('v', 30)).pieces;
+	const crease = materializeLine({ kind: 'diag', corner: 'tl' });
+	const folded = applyFold(stack, crease);
+	const projections = folded.pieces.flatMap(({ poly }) =>
+		poly.map(({ x, y }) => crease.a * x + crease.b * y + crease.c)
+	);
+	expect(
+		projections.every((value) => value >= -1e-8) || projections.every((value) => value <= 1e-8)
+	).toBe(true);
+	expect(folded.pieces.reduce((area, piece) => area + polyArea(piece.poly), 0)).toBeCloseTo(
+		10000
+	);
+});
+
+it('finds a positive-area maximum overlap even when no whole layer overlaps the others', () => {
+	const matrix = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+	const pieces: Piece[] = [
+		{ poly: SQUARE, toSheet: matrix },
+		{ poly: SQUARE.map(({ x, y }) => ({ x: x + 70, y })), toSheet: matrix },
+		{ poly: SQUARE.map(({ x, y }) => ({ x, y: y + 85 })), toSheet: matrix },
+		{ poly: SQUARE.map(({ x, y }) => ({ x: x + 100, y })), toSheet: matrix }
+	];
+	const p = deepestPuncturePoint(pieces)!;
+	expect(p.x).toBeGreaterThan(70);
+	expect(p.x).toBeLessThan(100);
+	expect(p.y).toBeGreaterThan(85);
+	expect(p.y).toBeLessThan(100);
+	expect(punctureHoles(pieces, p)).toHaveLength(3);
+});
+
+it('puts the first hard puncture into a maximally layered area for both fold counts', () => {
+	const foldCounts = new Set<number>();
+	for (const seed of seeds(20)) {
+		const task = generateOrigamiTask({ seed, difficulty: 'hard' });
+		foldCounts.add(task.folds.length);
+		const first = task.steps.find((step) => step.kind === 'puncture')!;
+		const point = first.dots.at(-1)!;
+		const depth = punctureHoles(first.pieces, point).length;
+		expect(depth).toBeGreaterThanOrEqual(2);
+		for (let x = 0.5; x < 100; x += 3) {
+			for (let y = 0.5; y < 100; y += 3)
+				expect(punctureHoles(first.pieces, { x, y }).length).toBeLessThanOrEqual(depth);
+		}
+	}
+	expect(foldCounts).toEqual(new Set([2, 3]));
+});
+
+it('puts the second hard puncture strictly inside at least three layers for both scenarios', () => {
+	const foldCounts = new Set<number>();
+	for (const seed of seeds(100)) {
+		const task = generateOrigamiTask({ seed, difficulty: 'hard' });
+		foldCounts.add(task.folds.length);
+		const second = task.steps.filter((step) => step.kind === 'puncture')[1];
+		const point = second.dots.at(-1)!;
+		const layers = second.pieces.filter(
+			(piece) =>
+				pointInConvex(point, piece.poly) && distanceToPolyEdges(point, piece.poly) > 1e-6
+		);
+		expect(layers.length).toBeGreaterThanOrEqual(3);
+	}
+	expect(foldCounts).toEqual(new Set([2, 3]));
+});
+
+it('keeps the full puncture area away from every folded layer edge', () => {
+	for (const difficulty of DIFFICULTIES) {
+		for (const seed of seeds(50)) {
+			const task = generateOrigamiTask({ seed, difficulty });
+			for (const step of task.steps.filter((step) => step.kind === 'puncture')) {
+				const point = step.dots.at(-1)!;
+				for (const piece of step.pieces)
+					expect(distanceToPolyEdges(point, piece.poly)).toBeGreaterThanOrEqual(5);
+			}
+		}
+	}
 });

@@ -1,11 +1,13 @@
 import '../../../app.css';
 import { page, userEvent } from 'vitest/browser';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import Playground from './Playground.svelte';
 import { SYLLABLES } from './logic/syllables';
 import { validateAssociation } from './logic/validation';
 import type { SyllableFormationAttemptRow, SyllablePair } from './types';
+
+afterEach(() => vi.restoreAllMocks());
 
 /** Протокол мока воркера интервалов (см. vi.mock ниже). */
 type MockIntervalWorker = {
@@ -163,8 +165,12 @@ describe('Syllable formation playground — click-through', () => {
 			timeLimitMs: 60_000
 		});
 
-		await userEvent.click(page.getByRole('button')); // «Начать»
+		await userEvent.click(page.getByRole('button', { name: 'Готов' }));
 
+		await expect
+			.element(page.getByRole('progressbar'))
+			.toHaveAttribute('aria-valuetext', '60 с');
+		expect(page.getByRole('heading', { name: 'Слогообразование' }).elements()).toHaveLength(0);
 		const associationToPhrase = new Map<string, string>();
 		for (let i = 0; i < 5; i++) {
 			await waitFor(`memorize input ${i + 1}`, () => memorizeInput() !== null);
@@ -202,14 +208,14 @@ describe('Syllable formation playground — click-through', () => {
 		const { unmount } = await render(Playground, {
 			gameEnd: props.gameEnd,
 			sendResults: props.sendResults,
-			// Тик воркера раз в секунду: каждый неотвеченный шаг завершается первым тиком.
+			// Короткий лимит позволяет пройти все шаги с таймаутами.
 			timeLimitMs: 300
 		});
 
-		await userEvent.click(page.getByRole('button')); // «Начать»
+		await userEvent.click(page.getByRole('button', { name: 'Готов' }));
 		await waitFor('memorize input', () => memorizeInput() !== null);
 
-		// Ничего не вводим: 5 авто-переходов ≈ 5-6 с.
+		// Пустой ввод сохраняется на всех десяти шагах.
 		await waitFor('sendResults', () => props.sendResults.mock.calls.length === 1, 20_000);
 
 		const result = rows(props);
@@ -239,18 +245,26 @@ describe('Syllable formation playground — click-through', () => {
 		const { unmount } = await render(Playground, {
 			gameEnd: props.gameEnd,
 			sendResults: props.sendResults,
-			timeLimitMs: 300
+			timeLimitMs: 60_000
 		});
 
-		await userEvent.click(page.getByRole('button')); // «Начать»
+		await userEvent.click(page.getByRole('button', { name: 'Готов' }));
 		await waitFor('memorize input', () => memorizeInput() !== null);
 
-		// Шаг 1: запоминаем показанное сочетание, успеваем ответить до первого тика (~1 с).
+		// Шаг 1: запоминаем показанное сочетание и отвечаем вручную.
 		memorizePhrase();
 		const known = new Map<string, string>();
 		await answerMemorizeStep(known);
 
-		// Шаги 2-5: таймауты без ввода.
+		// Шаги 2–5: прокручиваем часы воркера, чтобы проверить дедлайн без ожидания.
+		await userEvent.fill(page.getByRole('textbox'), 'частичный ввод');
+		const realTime = Date.now;
+		let offset = 0;
+		const clock = vi.spyOn(Date, 'now').mockImplementation(() => realTime() + offset);
+		for (let i = 0; i < 4; i++) {
+			offset += 60_000;
+			workerInstances.at(-1)!.onmessage?.({ data: 'tick' });
+		}
 		await waitFor('recall input', () => recallInput() !== null, 20_000);
 
 		// Все пять сочетаний доступны в случайном порядке, включая таймауты ассоциаций.
@@ -276,15 +290,17 @@ describe('Syllable formation playground — click-through', () => {
 
 		const timedOutRows = result.filter((r) => r.associationTimedOut);
 		expect(timedOutRows).toHaveLength(4);
+		expect(timedOutRows[0].association).toBe('частичный ввод');
 		for (const r of timedOutRows) {
 			expect(r.timedOut).toBe(false);
 			expect(r.isCorrect).toBe(false);
-			expect(r.associationMs).toBe(300);
+			expect(r.associationMs).toBe(60_000);
 			expect(r.recalledPhrase).toBe('не помню');
 		}
 		expect(props.gameEnd).toHaveBeenCalledTimes(1);
 
 		unmount();
+		clock.mockRestore();
 	}, 30_000);
 
 	it('worker cleanup: unmount во время memorize вызывает terminate и не порождает результатов', async () => {
@@ -295,7 +311,7 @@ describe('Syllable formation playground — click-through', () => {
 			timeLimitMs: 60_000
 		});
 
-		await userEvent.click(page.getByRole('button')); // «Начать»
+		await userEvent.click(page.getByRole('button', { name: 'Готов' }));
 		await waitFor('memorize input', () => memorizeInput() !== null);
 
 		const worker = workerInstances.at(-1);

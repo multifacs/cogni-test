@@ -1,7 +1,7 @@
 <script lang="ts">
+	import WordSearchBoard from '$lib/cognitive/WordSearchBoard.svelte';
+	import { flashInteraction, stimulusFeedback } from '$lib/cognitive/interaction-feedback';
 	import { onMount, tick as flush } from 'svelte';
-	import { beforeNavigate, goto } from '$app/navigation';
-	import { resolve, base } from '$app/paths';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { enqueueAttempt, flushQueue } from '$lib/client/offline-queue';
 	import { ProtocolEngine } from './engine';
@@ -28,20 +28,17 @@
 	let revision = $state(0);
 	let now = $state(0);
 	let answerText = $state('');
-	let firstCell = $state<number | null>(null);
-	let zoom = $state(1);
+
 	let saving = $state(false);
 	let saveError = $state('');
 	let finishedPayload = $state.raw<ProtocolPayload | null>(null);
 	let inputMode: 'mouse' | 'touch' | 'keyboard' = 'mouse';
 	let submitted = false;
-	let leaving = false;
 	let sessionId = '';
 	let animationFrame = 0;
 	let scheduledTrial = -1;
 	let mounted = false;
 	let displayedTrial = -1;
-	let lastCheckpoint = -Infinity;
 
 	const view = $derived.by(() => {
 		void revision;
@@ -65,9 +62,10 @@
 	const stimulus = $derived(view?.current?.stimulus);
 	const currentRound = $derived(view?.current?.rounds?.at(-1));
 	const gridSize = $derived(stimulus?.grid_size ?? stimulus?.grid_snapshot?.[0]?.length ?? 10);
+	const letters = $derived(stimulus?.grid_snapshot?.join('').split(''));
 	const cells = $derived(
 		stimulus?.values_snapshot ??
-			stimulus?.grid_snapshot?.join('').split('') ??
+			letters ??
 			Array.from({ length: gridSize * gridSize }, () => '')
 	);
 	const foundCells = $derived(
@@ -96,36 +94,18 @@
 		inputMode = event.pointerType === 'touch' ? 'touch' : 'mouse';
 	}
 
-	function checkpoint(timestamp: number) {
-		if (!engine || submitted || engine.phase === 'ready' || engine.phase === 'finished') return;
-		if (timestamp - lastCheckpoint < 1000) return;
-		lastCheckpoint = timestamp;
-		try {
-			const results = engine.interruptedPayload(timestamp);
-			results.meta.input_mode = inputMode;
-			localStorage.setItem(
-				`protocol-interrupted:${type}`,
-				JSON.stringify({ sessionId, results })
-			);
-		} catch {
-			/* Storage failure must not interrupt the active test. */
-		}
-	}
-
 	function update() {
 		if (!engine || !mounted) return;
 		now = performance.now();
 		if (engine.current && engine.current.trial_index !== displayedTrial) {
 			displayedTrial = engine.current.trial_index;
 			answerText = '';
-			firstCell = null;
 		}
 		revision += 1;
 		if (engine.phase === 'finished' && !submitted) {
 			void finish();
 			return;
 		}
-		checkpoint(now);
 		void scheduleOnset();
 	}
 
@@ -158,10 +138,9 @@
 		finishedPayload = null;
 		saveError = '';
 		answerText = '';
-		firstCell = null;
+
 		scheduledTrial = -1;
 		displayedTrial = -1;
-		lastCheckpoint = -Infinity;
 		engine.start(performance.now());
 		update();
 	}
@@ -170,38 +149,19 @@
 		if (!engine || submitted) return;
 		engine.answer(value, performance.now());
 		answerText = '';
-		firstCell = null;
+
 		update();
 	}
 
 	function clickCell(id: number) {
 		if (!engine || submitted || engine.phase !== 'answer') return;
-		if (type !== 'anti_munsterberg') {
-			engine.toggle(id, performance.now());
-			update();
-			return;
-		}
-		if (firstCell === null) {
-			firstCell = id;
-			return;
-		}
-		const fromRow = Math.floor(firstCell / gridSize);
-		const fromCol = firstCell % gridSize;
-		const rowDiff = Math.floor(id / gridSize) - fromRow;
-		const colDiff = (id % gridSize) - fromCol;
-		const length = Math.max(Math.abs(rowDiff), Math.abs(colDiff));
-		const straight = rowDiff === 0 || colDiff === 0 || Math.abs(rowDiff) === Math.abs(colDiff);
-		const path = straight
-			? Array.from(
-					{ length: length + 1 },
-					(_, step) =>
-						(fromRow + Math.sign(rowDiff) * step) * gridSize +
-						fromCol +
-						Math.sign(colDiff) * step
-				)
-			: [firstCell, id];
-		engine.selectPath(path, performance.now());
-		firstCell = null;
+		engine.toggle(id, performance.now());
+		update();
+	}
+
+	function selectWord(path: number[]) {
+		if (!path.length) return;
+		engine?.selectPath(path, performance.now());
 		update();
 	}
 
@@ -217,11 +177,6 @@
 				await enqueueAttempt(type, { sessionId, results: finishedPayload });
 				void flushQueue().catch(() => {});
 			}
-			try {
-				localStorage.removeItem(`protocol-interrupted:${type}`);
-			} catch {
-				/* Result was saved by the callback or queued. */
-			}
 		} catch {
 			saveError = 'Не удалось сохранить попытку. Попробуйте снова.';
 		} finally {
@@ -236,73 +191,8 @@
 		await finish();
 	}
 
-	function abort() {
-		if (!engine || submitted) return;
-		engine.abort(performance.now());
-		update();
-	}
-
-	async function saveAborted(reason: 'aborted' | 'technical_error' = 'aborted') {
-		if (!engine || submitted) return;
-		engine.abort(performance.now(), reason);
-		submitted = true;
-		finishedPayload = engine.payload(inputMode);
-		const draftKey = `protocol-interrupted:${type}`;
-		try {
-			localStorage.setItem(draftKey, JSON.stringify({ sessionId, results: finishedPayload }));
-		} catch {
-			/* IndexedDB remains the fallback if localStorage is unavailable. */
-		}
-		await enqueueAttempt(type, { sessionId, results: finishedPayload });
-		try {
-			localStorage.removeItem(draftKey);
-		} catch {
-			/* The queued attempt is already safe. */
-		}
-		void flushQueue().catch(() => {});
-	}
-
-	beforeNavigate((navigation) => {
-		if (!engine || submitted || engine.phase === 'ready' || leaving) return;
-		if (navigation.willUnload) {
-			void saveAborted('technical_error').catch(() => {});
-			return;
-		}
-		if (!navigation.to) return;
-		navigation.cancel();
-		const destination = navigation.to.url;
-		void saveAborted()
-			.then(() => {
-				leaving = true;
-				const pathname = destination.pathname.slice(base.length) || '/';
-				void goto(
-					resolve((pathname + destination.search + destination.hash) as '/exercises')
-				);
-			})
-			.catch(() => {
-				submitted = false;
-				saveError = 'Не удалось сохранить прерванную попытку. Нажмите «Сохранить снова».';
-				revision += 1;
-			});
-	});
-
 	onMount(() => {
 		mounted = true;
-		const draftKey = `protocol-interrupted:${type}`;
-		try {
-			const saved = localStorage.getItem(draftKey);
-			if (saved) {
-				const draft = JSON.parse(saved) as { sessionId: string; results: ProtocolPayload };
-				void enqueueAttempt(type, draft)
-					.then(() => {
-						localStorage.removeItem(draftKey);
-						return flushQueue();
-					})
-					.catch(() => {});
-			}
-		} catch {
-			/* Keep unavailable or malformed storage from blocking a new test. */
-		}
 		const interval = setInterval(() => {
 			if (!engine || submitted) return;
 			engine.draftText = answerText;
@@ -318,9 +208,6 @@
 </script>
 
 <svelte:window
-	onpagehide={() => {
-		void saveAborted('technical_error').catch(() => {});
-	}}
 	onpointerdown={rememberPointer}
 	onkeydown={() => {
 		inputMode = 'keyboard';
@@ -330,17 +217,11 @@
 <section
 	class="mx-auto flex w-full max-w-3xl flex-col items-center gap-5 p-3 sm:p-6"
 	aria-label={definition.title}
+	use:stimulusFeedback={view?.current?.trial_index ?? 0}
 >
-	<h1 class="text-center text-xl font-semibold sm:text-2xl">{definition.title}</h1>
 	{#if !engine}
-		<p class="max-w-xl text-center">{definition.instructions}</p>
-		{#if type === 'lexical_decision'}<p
-				class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
-			>
-				Используется временный словарь и непроверенные псевдослова. Результат не включается
-				в профиль.
-			</p>{/if}
-		<Button color="green" onclick={start}>Начать тест</Button>
+		<h1 class="text-center text-xl font-semibold sm:text-2xl">{definition.title}</h1>
+		<Button color="green" onclick={start}>Готов</Button>
 	{:else if view?.phase === 'finished' && finishedPayload}
 		<Result exerciseType={type} results={finishedPayload.results} meta={finishedPayload.meta} />
 		{#if saving}<p role="status">Сохранение…</p>{/if}
@@ -353,13 +234,15 @@
 					? `Матрица ${view.current.trial_index}`
 					: `Задание ${view.current.trial_index} из ${definition.count}`}</span
 			>
-			{#if remaining !== null}<span>Осталось: {remaining} с</span>{/if}
 		</div>
-		{#if remaining !== null && engine}<ProgressBar
-				progress={Math.max(0, engine.deadline - now)}
-				min={0}
-				max={definition.deadline}
-			/>{/if}
+		<div class="h-6 w-full shrink-0">
+			{#if remaining !== null && engine}<ProgressBar
+					progress={Math.max(0, engine.deadline - now)}
+					remainingSeconds={remaining}
+					min={0}
+					max={definition.deadline}
+				/>{/if}
+		</div>
 		{#if type === 'verbal_classification'}
 			<h2 class="text-center text-lg">Что объединяет эти слова?</h2>
 			<p class="text-center text-2xl font-semibold">
@@ -441,28 +324,52 @@
 					event.preventDefault();
 					rememberPointer(event);
 					answer('press');
+					flashInteraction(event.currentTarget);
 				}}
 				onkeydown={(event) => {
 					if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) {
 						event.preventDefault();
 						inputMode = 'keyboard';
 						answer('press');
+						flashInteraction(event.currentTarget);
 					}
 				}}>Нажать</button
 			>
+		{:else if type === 'anti_munsterberg'}
+			<p class="text-center">
+				Найдите слово <strong class="text-xl">{stimulus?.target_word}</strong>
+			</p>
+			<p class="text-center text-sm">
+				Вхождений: {stimulus?.expected_paths?.length ?? 0} · {(stimulus?.allowed_directions
+					?.length ?? 0) > 1
+					? 'во всех направлениях (в том числе по диагонали)'
+					: 'слева направо'}
+			</p>
+			<p class="text-center" class:invisible={view.phase !== 'feedback'} role="status">
+				Время вышло. Решение подсвечено.
+			</p>
+			{#key view.current.trial_index}
+				<WordSearchBoard
+					board={{
+						rows: stimulus?.grid_snapshot?.length ?? gridSize,
+						columns: gridSize,
+						cells: letters ?? []
+					}}
+					foundCells={view.phase === 'feedback'
+						? (stimulus?.expected_paths?.flat() ?? [])
+						: foundCells}
+					allDirections
+					disabled={view.phase === 'feedback'}
+					canZoom={view.current.trial_index > 1}
+					onselect={selectWord}
+				/>
+			{/key}
 		{:else}
-			{#if type === 'anti_munsterberg'}
-				<p class="text-center">
-					Найдите слово <strong class="text-xl">{stimulus?.target_word}</strong>
-				</p>
-				<p class="text-center text-sm">
-					{firstCell === null
-						? 'Выберите первую клетку слова, затем последнюю.'
-						: 'Теперь выберите последнюю клетку. Повторный выбор первой отменит выделение.'}
-				</p>
-			{:else if type === 'sum_matrix'}
+			{#if type === 'sum_matrix'}
 				<div class="flex gap-6 text-xl">
-					<p>Цель: <strong>{currentRound?.target_sum}</strong></p>
+					<p use:stimulusFeedback={currentRound?.round_index ?? 0}>
+						Цель: <strong>{currentRound?.target_sum}</strong>
+					</p>
 				</div>
 			{:else}
 				<p class="text-center" role="status">
@@ -475,18 +382,7 @@
 							: `Выберите ${stimulus?.target_count} клетки. Уровень ${stimulus?.level}`}
 				</p>
 			{/if}
-			{#if type === 'anti_munsterberg' && view.current.trial_index > 1}
-				<label
-					>Масштаб матрицы <input
-						type="range"
-						min="1"
-						max="2.5"
-						step="0.1"
-						bind:value={zoom}
-					/></label
-				>
-			{/if}
-			<div class="w-full overflow-auto">
+			<div class="w-full overflow-auto p-1">
 				<div
 					class={[
 						'board',
@@ -501,51 +397,24 @@
 								!view.current.is_correct
 						}
 					]}
-					style:touch-action={type === 'anti_munsterberg' ? 'none' : undefined}
 					style:--columns={gridSize}
-					style:width={type === 'anti_munsterberg' ? `${zoom * 100}%` : undefined}
 				>
 					{#each cells as value, id (`${view.current.trial_index}:${id}`)}
-						{@const selected = view.selected.includes(id) || firstCell === id}
+						{@const selected = view.selected.includes(id)}
 						{@const target =
 							type === 'memory_matrix' &&
 							(view.phase === 'show' || view.phase === 'feedback') &&
 							stimulus?.target_cells?.includes(id)}
 						{@const locked = stimulus?.locked_cell_ids?.includes(id)}
 						<button
-							class={[
-								'cell',
-								{ selected, target, locked, found: foundCells.includes(id) }
-							]}
+							class={['cell', { selected, target, locked }]}
 							disabled={view.phase !== 'answer' || locked}
 							aria-label={type === 'memory_matrix'
 								? `Клетка ${id + 1}`
 								: `${value}, строка ${Math.floor(id / gridSize) + 1}, столбец ${(id % gridSize) + 1}`}
 							aria-pressed={selected}
 							data-cell={id}
-							onpointerdown={(event) => {
-								if (type === 'anti_munsterberg') {
-									event.preventDefault();
-									firstCell = id;
-									event.currentTarget.releasePointerCapture(event.pointerId);
-								}
-							}}
-							onpointerup={(event) => {
-								if (
-									type === 'anti_munsterberg' &&
-									firstCell !== null &&
-									firstCell !== id
-								) {
-									event.preventDefault();
-									clickCell(id);
-								}
-							}}
-							onclick={(event) => {
-								if (type === 'anti_munsterberg' && event.detail > 0) return;
-								if (type === 'anti_munsterberg' && firstCell === id)
-									firstCell = null;
-								else clickCell(id);
-							}}>{value}</button
+							onclick={() => clickCell(id)}>{value}</button
 						>
 					{/each}
 				</div>
@@ -553,22 +422,20 @@
 		{/if}
 		{#if saveError}<p role="alert">{saveError}</p>
 			<Button color="blue" onclick={retrySave}>Сохранить снова</Button>{/if}
-		<Button color="red" onclick={abort}>Завершить тест</Button>
 	{/if}
 </section>
 
 <style>
 	.board.success {
-		background: #dcfce7;
-		padding: 8px;
+		outline: 4px solid #86efac;
 		border-radius: 12px;
 	}
 	.board.failure {
-		background: #fee2e2;
-		padding: 8px;
+		outline: 4px solid #fca5a5;
 		border-radius: 12px;
 	}
 	.board {
+		margin-inline: auto;
 		display: grid;
 		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 		width: min(100%, 38rem);
@@ -600,8 +467,7 @@
 		background: #34d399;
 		color: #064e3b;
 	}
-	.cell.locked,
-	.cell.found {
+	.cell.locked {
 		background: #cbd5e1;
 		color: #475569;
 	}

@@ -362,6 +362,9 @@ describe('Dot position playground — click-through', () => {
 				clientY: respondTap.clientY
 			})
 		);
+		await expect.element(page.getByText('Точка отмечена')).toBeVisible();
+		expect(panel()?.querySelector('[data-dot-tap]')).not.toBeNull();
+		expect(pastCount()).toBe(0);
 		await waitForMemorize();
 		expect(pastCount()).toBe(1);
 		expect(dots()[0].dataset.state).toBe('past');
@@ -370,7 +373,7 @@ describe('Dot position playground — click-through', () => {
 		unmount();
 	}, 15000);
 
-	it('progress bar decreases during each timed phase', async () => {
+	it('keeps the board and timer slot fixed while only timing the answer on screen', async () => {
 		const props = makeProps();
 		const { unmount } = await render(Playground, {
 			gameEnd: props.gameEnd,
@@ -382,15 +385,22 @@ describe('Dot position playground — click-through', () => {
 			rng
 		});
 
-		// Бар инвертирован: показывает пройденное время (elapsed), а не остаток —
-		// ширина заливки растёт в течение фазы, а не уменьшается.
 		await waitForMemorize();
-		await waitForFillDecrease('memorize');
-
-		// Та же механика в respond-фазе: бар продолжает заполняться слева направо.
+		const board = document.querySelector('[data-dot-board]')!;
+		const timerSlot = document.querySelector('[data-dot-timer]')!;
+		const position = board.getBoundingClientRect().toJSON();
+		const timerPosition = timerSlot.getBoundingClientRect().toJSON();
+		expect(Number.isNaN(fillWidth())).toBe(true);
+		await waitForWait();
+		const countdown = board.querySelector('[aria-live="polite"]')!;
+		expect(countdown.getBoundingClientRect().toJSON()).toEqual(position);
+		expect(board.getBoundingClientRect().toJSON()).toEqual(position);
+		expect(timerSlot.getBoundingClientRect().toJSON()).toEqual(timerPosition);
+		expect(Number.isNaN(fillWidth())).toBe(true);
 		await waitForRespond();
+		expect(board.getBoundingClientRect().toJSON()).toEqual(position);
+		expect(timerSlot.getBoundingClientRect().toJSON()).toEqual(timerPosition);
 		await waitForFillDecrease('respond');
-
 		unmount();
 	}, 15000);
 });

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
+	import { timeMetric } from '$lib/components/charts/result-metrics';
 	import Chart from 'chart.js/auto';
 	import annotationPlugin from 'chartjs-plugin-annotation';
 
@@ -20,9 +22,6 @@
 		testType: 'campimetry';
 		results: CampimetryResult[];
 	} = $props();
-
-	let MOOD: '' | 'Радость' | 'Благодушие' | 'Гнев' | 'Печаль' | 'Тревожность' | 'Дискомфорт' =
-		$state('');
 
 	const evalFunc = (ctx: ScriptableContext<'line'>) => {
 		const result = ctx.raw as Result;
@@ -57,48 +56,12 @@
 			});
 	}
 
-	const allTime = $derived(Math.round(results.reduce((a, b) => a + b.time, 0) / 1000));
 	const avg = $derived(
 		Math.round(((results.reduce((a, b) => a + b.time, 0) / results.length) * 2) / 1000)
 	);
 
+	const conceal = $derived(results.filter((row) => row.stage === 2));
 	let parsedResults: Result[];
-
-	let MOODS: string[] = $state([]);
-
-	function calculateMood(results: CampimetryResult[]) {
-		const data = [
-			{ colors: ['dark-red', 'light-red'], delta: 0 },
-			{ colors: ['dark-green', 'light-green'], delta: 0 },
-			{ colors: ['dark-blue', 'light-blue'], delta: 0 }
-		];
-
-		let CANCEL_FLAG = false;
-
-		data.forEach((x) => {
-			const filtered = results.filter((y) => x.colors.includes(y.color));
-			if (filtered.length < 2) {
-				CANCEL_FLAG = true;
-				return;
-			}
-			x.delta = filtered[0].delta + filtered[1].delta;
-		});
-
-		if (CANCEL_FLAG) return;
-
-		MOODS = []; // очищаем
-
-		const [red, green, blue] = data;
-
-		if (red.delta <= green.delta && green.delta <= blue.delta) MOODS.push('Радость 😊');
-		if (green.delta <= red.delta && red.delta <= blue.delta) MOODS.push('Благодушие 😌');
-		if (red.delta <= blue.delta && blue.delta <= green.delta) MOODS.push('Гнев 😡');
-		if (blue.delta <= green.delta && green.delta <= red.delta) MOODS.push('Печаль 😢');
-		if (green.delta <= blue.delta && blue.delta <= red.delta) MOODS.push('Тревожность 😰');
-		if (blue.delta <= red.delta && red.delta <= green.delta) MOODS.push('Дискомфорт 😖');
-
-		console.log('Возможные настроения:', MOODS);
-	}
 
 	onMount(() => {
 		parsedResults = getResults(testType, results);
@@ -197,12 +160,8 @@
 							text: 'Цвета'
 						},
 						ticks: {
-							maxRotation: 90,
-							minRotation: 0,
-							callback: (ctx) =>
-								translate(
-									(parsedResults[ctx as number].raw as CampimetryResult).color
-								),
+							maxRotation: 0,
+							callback: () => '■',
 							color: (ctx) => {
 								const color = (parsedResults[ctx.index].raw as CampimetryResult)
 									.color;
@@ -222,9 +181,6 @@
 				}
 			}
 		});
-
-		calculateMood(results);
-		console.log(MOOD);
 	});
 	onDestroy(() => {
 		// console.log('destroy');
@@ -232,17 +188,13 @@
 	});
 </script>
 
-<div class="flex flex-col items-center gap-2">
-	<p>Время прохождения теста: {allTime} с</p>
-	<p class="padding-bottom: 1rem;">Среднее время на один цвет: {avg} с</p>
-</div>
+<ResultMetrics
+	metrics={[
+		{
+			label: 'Точные совпадения',
+			value: `${conceal.filter((row) => row.delta === 0).length} из ${conceal.length}`
+		},
+		timeMetric(results.length ? avg : null, 'Среднее время на цвет', 'с')
+	]}
+/>
 <canvas bind:this={canvas}></canvas>
-<div class="flex flex-col items-center gap-2 text-center">
-	{#if MOODS.length === 0}
-		<p>Настроение не определено.</p>
-	{:else if MOODS.length === 1}
-		<p>Возможно, вы испытываете: {MOODS[0]}</p>
-	{:else}
-		<p>Вы, возможно, испытываете одно из: {MOODS.join(', ')}</p>
-	{/if}
-</div>

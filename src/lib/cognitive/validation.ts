@@ -1,5 +1,8 @@
+import { measuresSpeed, splitVersion } from './speed';
+import { lexiconVersion, previousLexiconVersion, secondLexiconVersion } from '$lib/lexicon';
+import { createTrialSource } from '$lib/exercises/simon/logic/engine';
 import { isNativeType, evaluateNative } from './native';
-import { isAdaptiveType, AdaptiveEngine, evaluateAdaptive } from './adaptive';
+import { isAdaptiveType, AdaptiveEngine, evaluateAdaptive, corsiResponseDetails } from './adaptive';
 import { isChoiceType, choicePlan, evaluateChoice } from './choice';
 import { isSearchType, searchBoard, evaluateSearch } from './search';
 import {
@@ -13,7 +16,13 @@ import {
 import { randomFromSeed } from '$lib/exercises/protocol/generators';
 import { isCatalogType } from './tasks';
 import { ProtocolValidationError } from '$lib/exercises/protocol/validation';
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+// Database projections can rebuild the same stimulus with a different property order.
+function canonical(_key: string, value: unknown): unknown {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+	return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
+}
+const same = (a: unknown, b: unknown) =>
+	JSON.stringify(a, canonical) === JSON.stringify(b, canonical);
 function validatePayload(type: string, input: unknown): StreamPayload {
 	const fail = (message: string): never => {
 		throw new ProtocolValidationError(message);
@@ -32,12 +41,25 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 		!['true', 'false'].includes(m.completed)
 	)
 		return fail('Invalid catalog payload');
+	if (
+		m.lexiconVersion !== undefined &&
+		m.lexiconVersion !== lexiconVersion &&
+		m.lexiconVersion !== previousLexiconVersion &&
+		m.lexiconVersion !== secondLexiconVersion
+	)
+		return fail('Unknown word dictionary version');
 	const completed = m.completed === 'true';
 	const timing = (rt: unknown, deadline: number, timeout: boolean) =>
 		timeout
 			? rt === null
 			: typeof rt === 'number' && Number.isFinite(rt) && rt >= 0 && rt < deadline;
-	let evaluation: { valid: boolean; score: number | null };
+	let evaluation: {
+		valid: boolean;
+		score: number | null;
+		invalidReason: string | null;
+		speed?: number | null;
+		speedReason?: string | null;
+	};
 	if (isNativeType(type)) {
 		if (
 			payload.results.some(
@@ -75,6 +97,24 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 				response.some((x) => typeof x !== 'string')
 			)
 				return fail('Invalid positional answer');
+			if (type === 'corsi-block') {
+				const details = corsiResponseDetails(response, replay.sequence, t.rt ?? deadline);
+				const filled = details.clicks.length;
+				const invalidClicks = response.some((item, index) =>
+					index >= filled ? item !== '' : !/^[0-8]$/.test(item)
+				);
+				const endedOnError = details.firstError?.position === filled;
+				if (
+					invalidClicks ||
+					(t.timeout
+						? !!details.firstError || filled === replay.length
+						: details.firstError
+							? !endedOnError
+							: filled !== replay.length)
+				)
+					return fail('Invalid Corsi sequence');
+				t.corsi = details;
+			}
 			t.correct = !t.timeout && same(response, replay.sequence);
 			replay.tick(replay.phaseUntil);
 			if (replay.phase === 'countdown') replay.tick(replay.phaseUntil);
@@ -84,10 +124,12 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 		}
 		evaluation = evaluateAdaptive(type, payload.results, completed);
 	} else if (isSearchType(type)) {
+		const usedWords =
+			type === 'munsterberg' && m.wordSource === 'shared' ? new Set<string>() : undefined;
 		if (payload.results.length > 3) return fail('Invalid search count');
 		const rng = randomFromSeed(m.seed);
 		for (const [i, t] of payload.results.entries()) {
-			const board = searchBoard(type, i, rng);
+			const board = searchBoard(type, i, rng, usedWords, m.lexiconVersion ?? false);
 			if (
 				t.trial !== i + 1 ||
 				!same(t.stimulus.board, board) ||
@@ -124,7 +166,7 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 		evaluation = evaluateSearch(type, payload.results, completed);
 	} else if (isChoiceType(type)) {
 		if (payload.results.length > 10) return fail('Invalid choice count');
-		const plan = choicePlan(type, m.seed);
+		const plan = choicePlan(type, m.seed, m.origamiProtocol ?? 'legacy');
 		for (const [i, t] of payload.results.entries()) {
 			const task = plan[i];
 			if (
@@ -135,10 +177,31 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 				!timing(t.rt, 30000, t.timeout)
 			)
 				return fail('Invalid choice stimulus');
+			if (type === 'origami') {
+				const openedAt = t.stimulus.responseOpenedAt;
+				const replays = t.stimulus.replays;
+				if (
+					typeof openedAt !== 'number' ||
+					!Number.isFinite(openedAt) ||
+					openedAt < 0 ||
+					!Array.isArray(replays) ||
+					replays.some(
+						(offset, index) =>
+							typeof offset !== 'number' ||
+							!Number.isFinite(offset) ||
+							offset < 0 ||
+							offset >= t.deadline ||
+							offset > (t.rt ?? t.deadline) ||
+							(index > 0 && offset < replays[index - 1])
+					)
+				)
+					return fail('Invalid origami replay timing');
+			}
 			if (
 				t.timeout
 					? t.response !== null
-					: !Number.isInteger(Number(t.response)) ||
+					: t.response === null ||
+						!Number.isInteger(Number(t.response)) ||
 						Number(t.response) < 0 ||
 						Number(t.response) >= (task.raven ? 6 : 4)
 			)
@@ -150,7 +213,14 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 		const n = Number(m.n);
 		if (![1, 2, 3].includes(n) || !['figures', 'numbers', 'emoji'].includes(m.material))
 			return fail('Invalid settings');
-		const replay = new StreamEngine(type, m.seed, n, m.material);
+		const variants = {
+			legacyMemoryWords: m.lexiconVersion === undefined,
+			memoryLexiconVersion: m.lexiconVersion,
+			stroopPalette: m.stroopPalette === 'six' ? 'six' : 'four',
+			swallowDirections: m.swallowDirections === 'four' ? 'four' : 'two',
+			simonProtocol: m.simonProtocol === 'balanced' ? 'balanced' : 'legacy'
+		} as const;
+		const replay = new StreamEngine(type, m.seed, n, m.material, variants);
 		replay.start(0);
 		if (m.parts !== JSON.stringify(replay.durations)) return fail('Invalid block durations');
 		let history: StreamStimulus[];
@@ -162,6 +232,10 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 		if (!Array.isArray(history) || history.length > 3100)
 			return fail('Invalid stimulus history');
 		const rng = randomFromSeed(m.seed);
+		const stimulusVariants =
+			type === 'simon' && m.simonProtocol === 'balanced'
+				? { ...variants, simonSource: createTrialSource(rng) }
+				: variants;
 		// Memory consumes its seed while drawing the study list and recognition plan.
 		const generated: StreamStimulus[] = [];
 		let lastPart = 1;
@@ -173,7 +247,17 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 			const expected =
 				type === 'memory'
 					? replay.history[i]
-					: generateStream(type, part, rng, generated, n, m.material);
+					: generateStream(
+							type,
+							part,
+							rng,
+							generated,
+							n,
+							m.material,
+							[],
+							[],
+							stimulusVariants
+						);
 			if (type === 'memory') {
 				if (i === 0) {
 					replay.tick(20000);
@@ -215,6 +299,16 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 		}
 		evaluation = evaluateStream(type, payload.results, completed, n);
 	} else return fail('Unsupported catalog task');
+	delete m.speed_score;
+	delete m.score_version;
+	if (measuresSpeed(type) || type === 'math') {
+		m.score_version = splitVersion;
+		m.skill_reason = evaluation.invalidReason ?? '';
+		if (measuresSpeed(type)) {
+			m.speed_score = JSON.stringify(evaluation.speed ?? null);
+			m.speed_reason = evaluation.speedReason ?? '';
+		}
+	}
 	m.eligible_for_profile = String(evaluation.valid);
 	m.score = JSON.stringify(evaluation.score);
 	return payload;
@@ -228,5 +322,23 @@ export function validateStream(type: string, input: unknown): StreamPayload {
 		throw new ProtocolValidationError(
 			error instanceof Error ? error.message : 'Malformed catalog payload'
 		);
+	}
+}
+
+export function historicalSplitMeta(
+	type: string,
+	meta: StreamPayload['meta'],
+	results: StreamPayload['results']
+) {
+	if (
+		meta.catalog_version !== '1' ||
+		meta.score_version !== undefined ||
+		(!measuresSpeed(type) && type !== 'math')
+	)
+		return meta;
+	try {
+		return validateStream(type, { meta, results }).meta;
+	} catch {
+		return { ...meta, score: 'null', eligible_for_profile: 'false', speed_score: 'null' };
 	}
 }

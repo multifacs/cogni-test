@@ -1,3 +1,5 @@
+import { isCatalogWord } from '$lib/lexicon';
+
 export const adjectives = [
 	'большой',
 	'маленький',
@@ -98,7 +100,7 @@ export const adjectives = [
 	'прозрачный',
 	'густой',
 	'редкий'
-];
+].filter(isCatalogWord);
 
 export const nouns = [
 	'стол',
@@ -201,4 +203,4 @@ export const nouns = [
 	'меч',
 	'щит',
 	'карандаш'
-];
+].filter(isCatalogWord);

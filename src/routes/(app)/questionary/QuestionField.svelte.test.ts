@@ -6,12 +6,8 @@ import type { Question } from './flows';
 
 import '../../../app.css';
 
-vi.mock('./autosave', () => ({
-	saveFieldDebounced: vi.fn(),
-	saveFieldNow: vi.fn()
-}));
-
-import { saveFieldDebounced, saveFieldNow } from './autosave';
+import { profileSurveyStore } from '$lib/stores/user';
+import { flushAutosave } from './autosave';
 
 const rangeQuestion: Question = {
 	key: 'height',
@@ -37,48 +33,56 @@ const choiceQuestion: Question = {
 afterEach(async () => {
 	await page.viewport(1280, 720);
 	cleanup();
+	flushAutosave();
+	profileSurveyStore.set(null);
+	vi.useRealTimers();
 	vi.clearAllMocks();
 	vi.unstubAllGlobals();
 });
 
-function expectNoAutosaveAndNoFetch(fetchSpy: ReturnType<typeof vi.fn>) {
-	expect(saveFieldDebounced).not.toHaveBeenCalled();
-	expect(saveFieldNow).not.toHaveBeenCalled();
-	expect(fetchSpy).not.toHaveBeenCalled();
+function watchAutosave() {
+	profileSurveyStore.set({ userId: 'fixture', height: 150 });
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	const fetchSpy = vi.fn().mockResolvedValue({ ok: true });
+	vi.stubGlobal('fetch', fetchSpy);
+	return fetchSpy;
 }
 
 describe('QuestionField (range defaults)', () => {
 	it('применяет default при value === null и не шлёт fetch/autosave при монтировании', async () => {
-		const fetchSpy = vi.fn();
-		vi.stubGlobal('fetch', fetchSpy);
+		const fetchSpy = watchAutosave();
 		const { container } = await render(QuestionField, {
 			props: { question: rangeQuestion, value: null }
 		});
 		const input = container.querySelector('input[type="number"]') as HTMLInputElement;
 		expect(input.value).toBe('150');
-		expectNoAutosaveAndNoFetch(fetchSpy);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(fetchSpy).not.toHaveBeenCalled();
+		container.querySelector<HTMLButtonElement>('[aria-label="Увеличить"]')!.click();
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(fetchSpy).toHaveBeenCalledTimes(1);
 	});
 
 	it('применяет default при value === undefined', async () => {
-		const fetchSpy = vi.fn();
-		vi.stubGlobal('fetch', fetchSpy);
+		const fetchSpy = watchAutosave();
 		const { container } = await render(QuestionField, {
 			props: { question: rangeQuestion, value: undefined }
 		});
 		const input = container.querySelector('input[type="number"]') as HTMLInputElement;
 		expect(input.value).toBe('150');
-		expectNoAutosaveAndNoFetch(fetchSpy);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 
 	it('не применяет default при существующем значении', async () => {
-		const fetchSpy = vi.fn();
-		vi.stubGlobal('fetch', fetchSpy);
+		const fetchSpy = watchAutosave();
 		const { container } = await render(QuestionField, {
 			props: { question: rangeQuestion, value: 42 }
 		});
 		const input = container.querySelector('input[type="number"]') as HTMLInputElement;
 		expect(input.value).toBe('42');
-		expectNoAutosaveAndNoFetch(fetchSpy);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 });
 
@@ -94,8 +98,13 @@ describe('QuestionField (choice cards)', () => {
 		const longCard = cards[0] as HTMLLabelElement;
 		const textSpan = longCard.querySelector('span:last-of-type') as HTMLElement;
 		expect(textSpan.scrollWidth).toBeLessThanOrEqual(textSpan.clientWidth + 1);
-		// карточка выросла до 2+ строк (72px и выше против фиксированных 60px)
-		expect(longCard.clientHeight).toBeGreaterThanOrEqual(72);
+		const range = document.createRange();
+		range.selectNodeContents(textSpan);
+		const lines = [...range.getClientRects()];
+		expect(new Set(lines.map((line) => line.top)).size).toBeGreaterThan(1);
+		expect(range.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			longCard.getBoundingClientRect().bottom
+		);
 	});
 
 	it('короткая метка сохраняет базовую высоту карточки (~56px)', async () => {
