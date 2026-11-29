@@ -1,7 +1,20 @@
 import { describe, it, expect, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { user, cognitiveTrialNew, mathAttempt } from './schema';
+import {
+	user,
+	session,
+	cognitiveTrialNew,
+	mathAttempt,
+	trainerResponseV2,
+	dailyTrainingNew,
+	munsterbergFieldV2,
+	campimetryAttemptV2
+} from './schema';
+import { migrateTrainerTrials } from './trainer-v2';
+import { gtoSession, gtoSessionParticipant } from './models/gto';
+import { getFeaturesFromDB } from '$lib/server/age/getFeaturesFromDB';
 import { StreamEngine } from '$lib/cognitive/stream';
+import { SearchEngine } from '$lib/cognitive/search';
 import { nativePayload, rhythmPenalty, evaluateNative } from '$lib/cognitive/native';
 vi.mock('$lib/server/db', async () => {
 	const { drizzle } = await import('drizzle-orm/libsql');
@@ -14,7 +27,14 @@ vi.mock('$lib/server/db', async () => {
 });
 import { db } from '$lib/server/db';
 import { postResult, getResults, SessionOwnershipError } from './controllers/result';
-import { getDailyTraining, getCognitiveProfile } from './controllers/cognitive';
+import { getTestSessionCounts } from './controllers/test';
+import {
+	getDailyTraining,
+	getCognitiveProfile,
+	getDailyTrainingStep,
+	completeDailyTrainingStep
+} from './controllers/cognitive';
+import { getGtoSessionMetrics } from './controllers/gto';
 async function newUser() {
 	const [row] = await db
 		.insert(user)
@@ -27,14 +47,185 @@ async function newUser() {
 		.returning();
 	return row;
 }
-function mathRun() {
+function mathRun(pace = 700) {
 	const e = new StreamEngine('math', 'db-seed');
 	e.start(0);
-	for (let now = 700; now < 60000; now += 700) e.answer(e.stimulus!.expected, now);
+	for (let now = pace; now < 60000; now += pace) e.answer(e.stimulus!.expected, now);
 	e.tick(60000);
 	return e.payload();
 }
 describe('versioned storage and daily training', () => {
+	it('moves all three saved word-search fields without changing history or duplicating rows', async () => {
+		const u = await newUser();
+		const engine = new SearchEngine('munsterberg', 'backfill-search');
+		engine.start(0);
+		for (let i = 0; i < 3; i++) {
+			engine.select(engine.board!.targets[0].path, i * 60000 + 825.5);
+			engine.tick((i + 1) * 60000);
+		}
+		const payload = engine.payload();
+		await db.insert(session).values({
+			id: 'existing-search-v2',
+			userId: u.id,
+			testType: 'munsterberg',
+			meta: JSON.stringify(payload.meta)
+		});
+		await db.insert(cognitiveTrialNew).values(
+			payload.results.map((trial) => ({
+				sessionId: 'existing-search-v2',
+				trialIndex: trial.trial,
+				data: trial
+			}))
+		);
+
+		await migrateTrainerTrials(db);
+		await migrateTrainerTrials(db);
+		const fields = await db
+			.select()
+			.from(munsterbergFieldV2)
+			.where(eq(munsterbergFieldV2.sessionId, 'existing-search-v2'))
+			.orderBy(munsterbergFieldV2.trialIndex);
+		expect(
+			fields.map((field) => [field.trialIndex, field.foundCount, field.elapsedMs])
+		).toEqual([
+			[1, 1, 60000],
+			[2, 1, 60000],
+			[3, 1, 60000]
+		]);
+		expect(fields[0].findings).toEqual([{ target: 0, time: 825.5 }]);
+		expect((await getResults('munsterberg', u.id, 'trainer'))[0].attempts).toEqual(
+			payload.results
+		);
+		expect(
+			await db
+				.select()
+				.from(cognitiveTrialNew)
+				.where(eq(cognitiveTrialNew.sessionId, 'existing-search-v2'))
+		).toEqual([]);
+	});
+	it('stores only the revised protocol in GTO and advances to the next trainer test', async () => {
+		const u = await newUser();
+		await db.insert(gtoSession).values({ id: 'gto-v2', name: 'GTO 2.0' });
+		await db
+			.insert(gtoSessionParticipant)
+			.values({ gtoSessionId: 'gto-v2', userId: u.id, currentTestIndex: 1 });
+		const { POST } = await import('../../../routes/(app)/gto/session/[id]/play/+server');
+		const submit = (results: unknown, testType = 'math') =>
+			POST({
+				params: { id: 'gto-v2' },
+				cookies: { get: () => u.id },
+				request: new Request('http://localhost/gto/session/gto-v2/play', {
+					method: 'POST',
+					body: JSON.stringify({
+						action: 'save-result',
+						testType,
+						sessionId: 'browser-attempt',
+						results
+					})
+				})
+			} as unknown as Parameters<typeof POST>[0]);
+
+		expect((await submit([])).status).toBe(400);
+		expect((await submit(mathRun(), 'munsterberg')).status).toBe(409);
+		const unfinished = mathRun();
+		unfinished.meta.completed = 'false';
+		expect((await submit(unfinished)).status).toBe(400);
+		const response = await submit(mathRun());
+		expect(response.status).toBe(200);
+		const saved = await response.json();
+		const retry = await submit(mathRun());
+		expect((await retry.json()).sessionId).toBe(saved.sessionId);
+		expect(saved.nextTestUrl).toBe('/exercises/munsterberg/about?gtoSessionId=gto-v2');
+		const row = await db.query.session.findFirst({
+			where: (fields, { eq }) => eq(fields.id, saved.sessionId)
+		});
+		expect(row?.gtoSessionId).toBe('gto-v2');
+		expect(await getResults('math', u.id, 'age')).toEqual([]);
+		expect(await getResults('math', u.id, 'trainer')).toHaveLength(1);
+		expect((await getGtoSessionMetrics('gto-v2'))[0].math).toMatchObject({
+			accuracy: 1,
+			meanTime: 700
+		});
+	});
+	it('preserves signed color deltas and actual timing in the 2.0 campimetry table', async () => {
+		const u = await newUser();
+		const payload = nativePayload('campimetry-test', [
+			{
+				attempt: 0,
+				stage: 2,
+				silhouette: 'bird',
+				color: 'dark-green',
+				channel: 'a',
+				op: '-',
+				delta: -2.5,
+				maxDelta: 98,
+				time: 901
+			},
+			{
+				attempt: 1,
+				stage: 2,
+				silhouette: 'cat',
+				color: 'dark-red',
+				channel: 'b',
+				op: '+',
+				delta: 0,
+				maxDelta: 156,
+				time: 1500,
+				pressesAfterMerge: 2
+			}
+		]);
+		const id = await postResult(payload as never, 'campimetry', u.id);
+		const rows = await db
+			.select()
+			.from(campimetryAttemptV2)
+			.where(eq(campimetryAttemptV2.sessionId, id))
+			.orderBy(campimetryAttemptV2.trialIndex);
+		expect(rows).toMatchObject([
+			{ delta: -2.5, maxDelta: 98, reactionMs: 901 },
+			{ delta: 0, extra: { pressesAfterMerge: 2 } }
+		]);
+		expect((await getResults('campimetry', u.id, 'trainer'))[0].attempts).toEqual(
+			payload.results
+		);
+	});
+	it('keeps the original age features and histories separate from newer trainer and GTO runs', async () => {
+		const u = await newUser();
+		const stroop = [500, 1500].map((time, attempt) => ({
+			stage: 1,
+			attempt,
+			time,
+			word: 'red' as const,
+			color: 'red' as const,
+			task: 'both' as const,
+			userAnswer: 'red' as const,
+			isCorrect: true
+		}));
+		await postResult(stroop, 'stroop', u.id, 'age-stroop');
+		await db.insert(gtoSession).values({ id: 'old-gto', name: 'Old GTO' });
+		await postResult(stroop, 'stroop', u.id, 'old-gto-stroop');
+		await db
+			.update(session)
+			.set({ gtoSessionId: 'old-gto', createdAt: '2098-01-01 00:00:00' })
+			.where(eq(session.id, 'old-gto-stroop'));
+		const newer = new StreamEngine('stroop', 'new-stroop');
+		newer.start(0);
+		newer.answer(newer.stimulus!.expected, 700);
+		await postResult(newer.payload() as never, 'stroop', u.id, 'trainer-stroop');
+		await db
+			.update(session)
+			.set({ createdAt: '2099-01-01 00:00:00' })
+			.where(eq(session.id, 'trainer-stroop'));
+
+		expect((await getResults('stroop', u.id, 'age')).map((run) => run.sessionId)).toEqual([
+			'age-stroop'
+		]);
+		expect((await getResults('stroop', u.id, 'trainer')).map((run) => run.sessionId)).toEqual([
+			'trainer-stroop'
+		]);
+		expect(await getTestSessionCounts(u.id)).toEqual({ stroop: 1 });
+		expect(await getTestSessionCounts(u.id, undefined, 'trainer')).toEqual({ stroop: 1 });
+		expect(await getFeaturesFromDB(u.id)).toMatchObject({ stroop_var_attempt_time: 0.25 });
+	});
 	it('writes to new tables and recomputes scores instead of trusting client metadata', async () => {
 		const u = await newUser();
 		const payload = mathRun();
@@ -46,13 +237,52 @@ describe('versioned storage and daily training', () => {
 			await db.select().from(mathAttempt).where(eq(mathAttempt.sessionId, id))
 		).toHaveLength(0);
 		expect(
-			await db.select().from(cognitiveTrialNew).where(eq(cognitiveTrialNew.sessionId, id))
+			await db.select().from(trainerResponseV2).where(eq(trainerResponseV2.sessionId, id))
 		).toHaveLength(payload.results.length);
 		const history = await getResults('math', u.id);
 		expect(history[0].attempts).toEqual(payload.results);
 		expect(history[0].meta).toMatchObject({ score: '100', eligible_for_profile: 'true' });
-		const profile = await getCognitiveProfile(u.id);
-		expect(profile.skills.find((s) => s.skill === 'thinking')?.score).toBe(100);
+		const snapshot = () => getCognitiveProfile(u.id);
+		expect((await snapshot()).skills.find((s) => s.skill === 'thinking')?.score).toBeNull();
+		expect(
+			(await snapshot()).candidates.find((task) => task.id === 'math')?.lastPlayed
+		).toBeNull();
+
+		const day = '2026-11-29';
+		await db.insert(dailyTrainingNew).values({
+			userId: u.id,
+			day,
+			timezone: 'UTC',
+			items: [
+				{
+					id: 'math',
+					section: 'exercises',
+					title: 'Быстрый счёт 2.0',
+					skill: 'thinking',
+					reason: 'Первый замер',
+					completedAt: null
+				}
+			]
+		});
+		await completeDailyTrainingStep(u.id, day, 'math', id);
+		const measured = (await snapshot()).skills.find((s) => s.skill === 'thinking');
+		expect(measured?.score).toBe(100);
+
+		const standaloneId = await postResult(
+			mathRun(1200) as never,
+			'math',
+			u.id,
+			'newer-standalone-math'
+		);
+		await db
+			.update(session)
+			.set({ createdAt: '2099-01-01 00:00:00' })
+			.where(eq(session.id, standaloneId));
+		expect((await getResults('math', u.id))[0].meta).toMatchObject({
+			eligible_for_profile: 'true',
+			score: '82'
+		});
+		expect((await snapshot()).skills.find((s) => s.skill === 'thinking')).toEqual(measured);
 	});
 	it('preserves legacy storage and excludes unfinished sessions from new metrics', async () => {
 		const u = await newUser();
@@ -88,6 +318,23 @@ describe('versioned storage and daily training', () => {
 		await postResult(mathRun() as never, 'math', u.id, 'daily-math');
 		const after = await getDailyTraining(u.id, 'Europe/Moscow', now);
 		expect(after.items.map((i) => i.id)).toEqual(a.items.map((i) => i.id));
+		expect(after.items.every((item) => !item.completedAt)).toBe(true);
+
+		const [first, second] = a.items;
+		expect(await completeDailyTrainingStep(u.id, a.day, second.id, 'out-of-order')).toBeNull();
+		const nextTestUrl = `/exercises/${second.id}/about?daily=${a.day}`;
+		expect(await completeDailyTrainingStep(u.id, a.day, first.id, 'daily-step')).toEqual({
+			nextTestUrl
+		});
+		expect(await completeDailyTrainingStep(u.id, a.day, first.id, 'daily-step')).toEqual({
+			nextTestUrl
+		});
+		expect((await getDailyTrainingStep(u.id, a.day))?.current?.id).toBe(second.id);
+		expect(
+			(await getDailyTraining(u.id, 'Europe/Moscow', now)).items.filter(
+				(item) => item.completedAt
+			)
+		).toHaveLength(1);
 	});
 	it('separates absent and zero native scores and uses first-field match limits', () => {
 		const input = [12, 16, 20].map((cardsCount, i) => ({
@@ -100,8 +347,14 @@ describe('versioned storage and daily training', () => {
 		const p = nativePayload('memory-match', input);
 		expect(evaluateNative('memory-match', p.results, p.meta)).toEqual({
 			valid: true,
+			invalidReason: null,
 			score: 50
 		});
+		input[0].flipsCount = 60;
+		input[1].flipsCount = 100;
+		input[0].durationMs = 598000;
+		const boundary = nativePayload('memory-match', input);
+		expect(evaluateNative('memory-match', boundary.results, boundary.meta).valid).toBe(true);
 		input[0].flipsCount = 61;
 		const invalid = nativePayload('memory-match', input);
 		expect(evaluateNative('memory-match', invalid.results, invalid.meta).score).toBeNull();
@@ -112,4 +365,32 @@ describe('versioned storage and daily training', () => {
 		expect(rhythmPenalty([100], [100, 101])).toBe(200);
 		expect(rhythmPenalty([100, 500], [105, 490])).toBe(15);
 	});
+});
+
+it('stores the restored N-back with the Excel eligibility and profile score', async () => {
+	const player = await newUser();
+	const attempts = Array.from({ length: 12 }, (_, i) => ({
+		clickIndex: i + 1,
+		stimIndex: i + 2,
+		answer: i % 2 ? 'no' : 'yes',
+		truth: i % 2 === 0,
+		isCorrect: true,
+		rtMs: 500,
+		interClickMs: 500,
+		domain: 'numbers',
+		nBack: 2,
+		target: 'number',
+		durationMs: 60000,
+		totalStimuli: 100
+	}));
+	await postResult(attempts, 'nbackExercise', player.id, 'scored-nback');
+	const [run] = await getResults('nbackExercise', player.id);
+	expect(run.meta).toMatchObject({
+		nback_version: '1',
+		eligible_for_profile: 'true',
+		score: '100'
+	});
+	expect(run.attempts).toHaveLength(12);
+	const profile = await getCognitiveProfile(player.id);
+	expect(profile.skills.find((item) => item.skill === 'memory')?.score).toBeNull();
 });

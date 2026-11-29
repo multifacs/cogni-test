@@ -117,8 +117,8 @@ export class LabColor {
 		}
 		this.a += 1;
 	}
-	public decA() {
-		if (this.a - 1 < -125) {
+	public decA(revised = true) {
+		if (this.a + (revised ? -1 : 1) < -125) {
 			this.a = -125;
 			return;
 		}
@@ -141,6 +141,18 @@ export class LabColor {
 
 	public channelValue(channel: 'a' | 'b'): number {
 		return channel === 'a' ? this.a : this.b;
+	}
+
+	public shiftChannel(channel: 'a' | 'b', amount: number): void {
+		this[channel] = Math.min(125, Math.max(-125, this[channel] + amount));
+	}
+
+	public stepTowards(other: LabColor, channel: 'a' | 'b'): boolean {
+		const difference = other[channel] - this[channel];
+		if (difference === 0) return false;
+		this[channel] =
+			Math.abs(difference) <= 1 ? other[channel] : this[channel] + Math.sign(difference);
+		return true;
 	}
 
 	public getColorName() {

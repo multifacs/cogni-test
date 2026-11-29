@@ -30,7 +30,7 @@ function makeProps() {
 }
 
 describe('RotationGame', () => {
-	it('click-through: 9 кликов, полные строки результатов, gameEnd в конце', async () => {
+	it('click-through: 10 кликов, полные строки результатов, gameEnd в конце', async () => {
 		const props = makeProps();
 		const { unmount } = await render(RotationGame, {
 			gameEnd: props.gameEnd,
@@ -38,10 +38,10 @@ describe('RotationGame', () => {
 			taskMs: 5000
 		});
 
-		// Клик строго после переключения задания: между кликами есть 400 мс блокировки,
+		// Клик строго после переключения задания: между кликами есть 500 мс блокировки,
 		// ждём счётчик следующего задания — клик никогда не попадает в залоченный кадр.
-		for (let task = 1; task <= 9; task++) {
-			await waitFor(`task ${task} rendered`, () => counterText() === `Задание ${task}/9`);
+		for (let task = 1; task <= 10; task++) {
+			await waitFor(`task ${task} rendered`, () => counterText() === `Задание ${task}/10`);
 			await userEvent.click(page.getByTestId('rotation-option-0'));
 		}
 
@@ -51,8 +51,8 @@ describe('RotationGame', () => {
 		expect(props.sendResults).toHaveBeenCalledTimes(1);
 
 		const rows = props.rows();
-		expect(rows).toHaveLength(9);
-		expect(rows.map((row) => row.taskIndex)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+		expect(rows).toHaveLength(10);
+		expect(rows.map((row) => row.taskIndex)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 		for (const row of rows) {
 			expect(typeof row.isCorrect).toBe('boolean');
 			expect(row.responseTimeMs).toBeGreaterThan(0);
@@ -65,7 +65,7 @@ describe('RotationGame', () => {
 		unmount();
 	}, 60000);
 
-	it('timeout: без кликов все 9 заданий уходят в таймаут', async () => {
+	it('timeout: без кликов все 10 заданий уходят в таймаут', async () => {
 		const props = makeProps();
 		const { unmount } = await render(RotationGame, {
 			gameEnd: props.gameEnd,
@@ -73,20 +73,20 @@ describe('RotationGame', () => {
 			taskMs: 400
 		});
 
-		// 9 заданий × 400 мс ≈ 4 с; ждём с запасом.
+		// У каждого задания есть лимит и пауза перед переходом.
 		await waitFor('game end', () => props.gameEnd.mock.calls.length > 0, 20000);
 
 		expect(props.gameEnd).toHaveBeenCalledTimes(1);
 		expect(props.sendResults).toHaveBeenCalledTimes(1);
 
 		const rows = props.rows();
-		expect(rows).toHaveLength(9);
-		expect(rows.map((row) => row.taskIndex)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+		expect(rows).toHaveLength(10);
+		expect(rows.map((row) => row.taskIndex)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 		for (const row of rows) {
 			expect(row.selectedIndex).toBeNull();
 			expect(row.timedOut).toBe(true);
 			expect(row.isCorrect).toBe(false);
-			expect(row.responseTimeMs).toBeGreaterThanOrEqual(0);
+			expect(row.responseTimeMs).toBe(400);
 			expect([0, 1, 2, 3]).toContain(row.correctIndex);
 		}
 
@@ -102,19 +102,19 @@ describe('RotationGame', () => {
 		});
 
 		// Task 1: answer immediately with a click.
-		await waitFor('task 1 rendered', () => counterText() === 'Задание 1/9');
+		await waitFor('task 1 rendered', () => counterText() === 'Задание 1/10');
 		await userEvent.click(page.getByTestId('rotation-option-0'));
 
 		// Task 2: no click — let it time out. The rest of the tasks also time out.
-		await waitFor('task 2 rendered', () => counterText() === 'Задание 2/9');
+		await waitFor('task 2 rendered', () => counterText() === 'Задание 2/10');
 		await waitFor('game end', () => props.gameEnd.mock.calls.length > 0, 20000);
 
 		expect(props.gameEnd).toHaveBeenCalledTimes(1);
 		expect(props.sendResults).toHaveBeenCalledTimes(1);
 
 		const rows = props.rows();
-		expect(rows).toHaveLength(9);
-		expect(rows.map((row) => row.taskIndex)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+		expect(rows).toHaveLength(10);
+		expect(rows.map((row) => row.taskIndex)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
 		// Answered task must never be recorded as timed out (guards M1).
 		expect(rows[0].timedOut).toBe(false);

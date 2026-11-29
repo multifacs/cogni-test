@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { tests } from '$lib/tests';
-import type { SkillMetric } from '$lib/types';
-import { getMetricScores, getUserMetricScores, getRecommendations } from '$lib/shared/metrics';
+import { getCognitiveProfile } from '$lib/server/db/controllers/cognitive';
+import { getMetricScores, getRecommendations } from '$lib/shared/metrics';
 import { redirect } from '@sveltejs/kit';
 import { getTestSessionCounts } from '$lib/server/db/controllers/test';
 import { getFeaturesFromDB } from '$lib/server/age/getFeaturesFromDB';
@@ -16,18 +16,13 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	const visibleTests = tests.filter((t) => !t.hidden);
 	const testSessionCounts = await getTestSessionCounts(userId);
 
-	const hasUnfinishedTests = Object.keys(testSessionCounts).length < visibleTests.length;
+	const hasUnfinishedTests = visibleTests.some((test) => !testSessionCounts[test.name]);
 	const loggedInAdmin = cookies.get('logged_in_admin'); // logged in admins should be able to access all pages
 
-	// Донат на /home — по ПОЛЬЗОВАТЕЛЬСКИМ метрикам (6 ключей).
-	// MetricsDonutCard ожидает Record<SkillMetric, number>: недостающие админские
-	// ключи читаются через `?? 0` в getMetricShares, поэтому каст безопасен.
-	// Один админ-проход getMetricScores на load: и для композита memory
-	// внутри getUserMetricScores, и для рекомендаций ниже.
-	const adminScores = await getMetricScores(userId);
-	const userMetricScores = await getUserMetricScores(userId, adminScores);
-	const hasData = Object.values(userMetricScores).some((s) => s > 0);
-
+	const [adminScores, profile] = await Promise.all([
+		getMetricScores(userId),
+		getCognitiveProfile(userId)
+	]);
 	// Рекомендации — по АДМИНСКИМ скорам (полный профиль), как и /metrics.
 	let recommendations = getRecommendations(adminScores);
 	if (recommendations.length === 0) {
@@ -58,8 +53,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 
 	return {
 		recommendations,
-		metricScores: userMetricScores as Record<SkillMetric, number>,
-		hasData,
+		cognitiveSkills: profile.skills,
 		hasUnfinishedTests,
 		loggedInAdmin,
 		predictedAge

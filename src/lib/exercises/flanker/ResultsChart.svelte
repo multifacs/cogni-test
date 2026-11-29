@@ -161,6 +161,16 @@
 							text: 'Проба'
 						},
 						ticks: {
+							callback: (index) => {
+								const point = parsed[Number(index)];
+								return point
+									? point.target === 'left'
+										? '←'
+										: point.target === 'right'
+											? '→'
+											: String(point.target)
+									: '';
+							},
 							color: (ctx) => {
 								const r = parsed[ctx.index];
 								if (!r) return 'white';
@@ -188,6 +198,6 @@
 	});
 </script>
 
-<div class="grid gap-2 w-full sm:w-4/5">
+<div class="grid w-full gap-2 sm:w-4/5">
 	<canvas bind:this={canvas}></canvas>
 </div>

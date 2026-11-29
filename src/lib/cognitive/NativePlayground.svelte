@@ -6,12 +6,16 @@
 		data,
 		gameEnd,
 		sendResults,
-		section = 'exercises'
+		section = 'exercises',
+		onWaitingChange,
+		allowLeaveDuringWait
 	}: {
 		data: { slug: string; [key: string]: unknown };
 		gameEnd: () => void;
 		sendResults: (p: StreamPayload) => void | Promise<void>;
 		section?: string;
+		onWaitingChange?: (waiting: boolean) => void;
+		allowLeaveDuringWait?: boolean;
 	} = $props();
 	const type = $derived(
 		(data.slug === 'campimetry'
@@ -43,5 +47,8 @@
 {#await component then module}{#if module}{@const Game = module.default}<Game
 			{data}
 			{gameEnd}
+			{onWaitingChange}
+			{allowLeaveDuringWait}
 			sendResults={save}
+			revised={type === 'campimetry-test' ? true : undefined}
 		/>{/if}{/await}

@@ -6,12 +6,14 @@
 		correctIndex,
 		selectedIndex,
 		isLocked,
+		showCorrectness = true,
 		onselect
 	}: {
 		options: OrigamiOption[];
 		correctIndex: number;
 		selectedIndex: number | null;
 		isLocked: boolean;
+		showCorrectness?: boolean;
 		onselect: (index: number) => void;
 	} = $props();
 
@@ -20,6 +22,11 @@
 			'flex items-center justify-center rounded-xl border bg-linear-to-br from-white to-slate-50 p-1.5 shadow-sm transition-all';
 		if (!isLocked || selectedIndex === null) {
 			return `${base} border-slate-300/40 hover:border-blue-400 hover:shadow-md`;
+		}
+		if (!showCorrectness) {
+			return index === selectedIndex
+				? `${base} border-blue-500 ring-2 ring-blue-300`
+				: `${base} border-slate-300/40`;
 		}
 		if (index === correctIndex) {
 			return `${base} border-emerald-400 ring-2 ring-emerald-300`;
@@ -37,7 +44,7 @@
 			type="button"
 			class={tileClass(index)}
 			aria-label="Вариант {index + 1}"
-			disabled={isLocked && selectedIndex !== null}
+			disabled={isLocked}
 			onclick={() => onselect(index)}
 		>
 			<svg viewBox="-5 -5 110 110" class="h-full w-full max-w-40">

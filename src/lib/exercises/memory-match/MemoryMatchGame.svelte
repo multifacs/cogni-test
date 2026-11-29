@@ -266,19 +266,13 @@
 <div class="flex flex-col items-center justify-center gap-4">
 	{#if !currentCards.length}
 		<div class="flex flex-col items-center justify-center gap-4">
-			<div class="muted">Этапы: {stages.map((s) => `${s.rows}×${s.cols}`).join(' · ')}</div>
-			<button class="btn btn-primary" onclick={startGame}>Начать</button>
+			<h1 class="text-center text-xl font-semibold">Найди пару</h1>
+			<button class="btn btn-primary" onclick={startGame}>Готов</button>
 		</div>
 	{:else}
-		<div class="muted flex flex-col items-center justify-center gap-2">
-			<p>
-				Этап {stages[currentStageIndex].stage} из {stages.length} ({stages[
-					currentStageIndex
-				].cols}×{stages[currentStageIndex].rows})
-			</p>
-			<p>Открытий: {flipsCount}</p>
-			<p>Ошибок: {mistakes}</p>
-		</div>
+		<h2 class="text-center text-2xl font-bold text-slate-900 sm:text-3xl">
+			Этап {stages[currentStageIndex].stage}
+		</h2>
 
 		<div class="board" style={`grid-template-columns:${grid};`}>
 			{#each currentCards as c, i (c.id)}

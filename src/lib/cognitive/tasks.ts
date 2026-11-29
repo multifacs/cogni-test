@@ -1,8 +1,8 @@
-import { isNativeType } from './native';
-import { isStreamType } from './stream';
-import { isAdaptiveType } from './adaptive';
-import { isSearchType } from './search';
-import { isChoiceType } from './choice';
+import { evaluateNative, isNativeType } from './native';
+import { evaluateStream, isStreamType, type StreamTrial } from './stream';
+import { evaluateAdaptive, isAdaptiveType } from './adaptive';
+import { evaluateSearch, isSearchType } from './search';
+import { evaluateChoice, isChoiceType } from './choice';
 export const sessionToTask: Record<string, string> = {
 	campimetry: 'campimetry-test',
 	campimetryExercise: 'campimetry-exercise',
@@ -25,3 +25,31 @@ export const isCatalogType = (type: string) =>
 	isSearchType(type) ||
 	isChoiceType(type) ||
 	isNativeType(type);
+
+export function catalogInvalidReason(
+	type: string,
+	trials: StreamTrial[],
+	meta: Record<string, string>
+): string | null {
+	const completed = meta.completed === 'true';
+	if (!completed) return 'Попытка не завершена.';
+	if (isStreamType(type))
+		return evaluateStream(type, trials, completed, Number(meta.n)).invalidReason;
+	if (isSearchType(type)) return evaluateSearch(type, trials, completed).invalidReason;
+	if (isAdaptiveType(type)) return evaluateAdaptive(type, trials, completed).invalidReason;
+	if (isChoiceType(type)) return evaluateChoice(trials, completed).invalidReason;
+	if (isNativeType(type)) {
+		const copies = trials.map((trial) => {
+			const row = trial.stimulus.nativeRow;
+			return {
+				...trial,
+				stimulus: {
+					...trial.stimulus,
+					nativeRow: row && typeof row === 'object' ? { ...row } : {}
+				}
+			};
+		});
+		return evaluateNative(type, copies, meta).invalidReason;
+	}
+	return null;
+}

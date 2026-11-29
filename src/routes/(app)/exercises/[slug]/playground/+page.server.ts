@@ -1,9 +1,10 @@
 import { redirect, error } from '@sveltejs/kit';
 import { exerciseRegistry } from '$lib/exercises';
 import { getSessionList } from '$lib/server/db/controllers/result';
+import { dailyNBackDomain } from '$lib/exercises/nback-stream/logic/generator';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, cookies }) => {
+export const load: PageServerLoad = async ({ params, cookies, url }) => {
 	const slug = params.slug;
 	if (slug === 'emoji') redirect(307, '/exercises/nback-stream/about');
 	const exercise = exerciseRegistry[slug];
@@ -16,6 +17,12 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 		await exercise.playground();
 	} catch {
 		error(404, 'test not found');
+	}
+
+	if (slug === 'nback-stream') {
+		const day = url.searchParams.get('daily');
+		const userId = cookies.get('user_id');
+		if (day && userId) return { nbackDailyDomain: dailyNBackDomain(day, userId) };
 	}
 
 	if (slug.includes('campimetry')) {

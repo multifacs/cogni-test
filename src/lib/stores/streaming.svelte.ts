@@ -4,8 +4,28 @@ import type { TestData } from '$lib/tests';
 
 export type StreamingQueueItem = { name: string; path: string };
 
+const queueKey = 'cognitive-age-series';
+
+function restoredQueue(): StreamingQueueItem[] {
+	if (!browser) return [];
+	try {
+		const stored = JSON.parse(sessionStorage.getItem(queueKey) ?? '[]');
+		return Array.isArray(stored) ? stored : [];
+	} catch {
+		return [];
+	}
+}
+
+function persistQueue() {
+	try {
+		sessionStorage.setItem(queueKey, JSON.stringify(streaming.queue));
+	} catch {
+		// The current series remains available in memory.
+	}
+}
+
 export const streaming = $state({
-	queue: [] as StreamingQueueItem[],
+	queue: restoredQueue(),
 	pendingStart: false
 });
 
@@ -17,6 +37,7 @@ export function startStreaming(tests: readonly TestData[], counts: TestSessionCo
 	if (!browser) return;
 	streaming.queue = getStreamingQueue(tests, counts).map(({ name, path }) => ({ name, path }));
 	streaming.pendingStart = false;
+	persistQueue();
 }
 
 /**
@@ -33,6 +54,7 @@ export function requestStreamingStart(): void {
 export function completeTest(name: string): void {
 	if (!browser) return;
 	streaming.queue = streaming.queue.filter((item) => item.name !== name);
+	persistQueue();
 }
 
 /**

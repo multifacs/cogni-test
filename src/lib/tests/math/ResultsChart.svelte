@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
+	import { accuracyMetric, timeMetric } from '$lib/components/charts/result-metrics';
 	import Chart from 'chart.js/auto';
 	import annotationPlugin from 'chartjs-plugin-annotation';
 
@@ -51,7 +53,6 @@
 	}
 
 	let avg = $state(0);
-	let allTime = $state(0);
 
 	onMount(() => {
 		const parsedResults = getResults(testType, results);
@@ -68,7 +69,6 @@
 				labels: parsedResults.map((el) => el.x).sort(compareNumbers),
 				datasets: stageNums.map((stage) => {
 					const data = parsedResults.filter((el) => el.stage == stage);
-					allTime += data.reduce((a, b) => a + b.y, 0);
 					return {
 						label: translate(`stage ${stage}`),
 						data,
@@ -190,8 +190,8 @@
 							text: 'Попытки'
 						},
 						ticks: {
-							maxRotation: 90,
-							minRotation: 90,
+							maxRotation: 45,
+							minRotation: 0,
 							callback: (idx) =>
 								`${(parsedResults[idx as number].raw as MathResult).left}\uFEFF${(parsedResults[idx as number].raw as MathResult).sign}\uFEFF${(parsedResults[idx as number].raw as MathResult).right}`.replace(
 									/-/g,
@@ -219,8 +219,6 @@
 				}
 			}
 		});
-
-		allTime = Math.round(allTime / 1000);
 	});
 	onDestroy(() => {
 		// console.log('destroy');
@@ -228,6 +226,10 @@
 	});
 </script>
 
-<h2 class="text-center">Время прохождения теста: {allTime} с</h2>
-<h2 class="text-center" style="padding-bottom: 1rem;">Среднее время реакции: {avg} мc</h2>
+<ResultMetrics
+	metrics={[
+		accuracyMetric(results.filter((row) => row.isCorrect).length, results.length),
+		timeMetric(results.length ? avg : null)
+	]}
+/>
 <canvas bind:this={canvas}></canvas>

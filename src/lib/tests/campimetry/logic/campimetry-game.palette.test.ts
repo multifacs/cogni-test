@@ -1,8 +1,27 @@
 import { describe, it, expect } from 'vitest';
 import { CampimetryGame } from './campimetry-game';
-import { colors } from './lab-color.svelte';
+import { colors, LabColor } from './lab-color.svelte';
 
 const silhouettes = ['bird', 'butterfly', 'cat', 'dog', 'shark'];
+
+it('merges each background with the silhouette on either channel and in either direction', () => {
+	for (const name of Object.keys(colors)) {
+		const background = new LabColor();
+		background.setColor(name);
+		for (const channel of ['a', 'b'] as const) {
+			for (const offset of [-125, 125]) {
+				const silhouette = new LabColor(background);
+				silhouette.shiftChannel(channel, offset);
+				const steps = Math.abs(silhouette.getDelta(background));
+				for (let i = 0; i < steps; i++)
+					expect(silhouette.stepTowards(background, channel)).toBe(true);
+				expect(silhouette.toString()).toBe(background.toString());
+				expect(silhouette.stepTowards(background, channel)).toBe(false);
+				expect(silhouette.toString()).toBe(background.toString());
+			}
+		}
+	}
+});
 
 describe('CampimetryGame palette modes', () => {
 	it('fullPalette=true generates one task pair per color', () => {

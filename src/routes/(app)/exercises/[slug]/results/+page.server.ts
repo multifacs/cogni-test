@@ -1,35 +1,26 @@
-import { protocolTypes } from '$lib/exercises/protocol/config';
+import { trainerTestType } from '$lib/cognitive/versions';
+import { EXERCISE_SLUG_TO_TEST_TYPE } from '$lib/exercises';
 import { getResults } from '$lib/server/db/controllers/result.js';
-import type { ExerciseType } from '$lib/exercises/types.js';
+import { getDailyTrainingSessionIds } from '$lib/server/db/controllers/cognitive';
 import type { PageServerLoad } from './$types';
-const slugToExerciseType: Record<string, ExerciseType> = {
-	...Object.fromEntries(protocolTypes.map((name) => [name, name])),
-	attention: 'attention',
-	campimetry: 'campimetryExercise',
-	emoji: 'emoji',
-	flanker: 'flanker',
-	letters: 'letters',
-	'memory-match': 'memoryMatchExercise',
-	'nback-stream': 'nbackExercise',
-	numbers: 'numbers',
-	pictures: 'pictures',
-	'raven-matrices': 'ravenMatrices',
-	origami: 'origamiExercise',
-	'word-morphing': 'wordMorphingExercise',
-	rhythm: 'rhythm',
-	'dot-position': 'dotPosition',
-	rotation: 'rotation',
-	'corsi-block': 'corsiBlock',
-	simon: 'simonTask',
-	'syllable-formation': 'syllableFormation'
-};
 export const load: PageServerLoad = async ({ params, cookies }) => {
 	const slug = params.slug;
-	const exerciseType = slugToExerciseType[slug];
+	const originalType = trainerTestType(slug);
+	const exerciseType = EXERCISE_SLUG_TO_TEST_TYPE[slug];
 	if (!exerciseType) {
 		return { results: [] };
 	}
 	const userId = cookies.get('user_id') as string;
-	const results = await getResults(exerciseType, userId);
-	return { results };
+	const [results, dailySessionIds] = await Promise.all([
+		originalType
+			? getResults(exerciseType, userId, 'trainer')
+			: getResults(exerciseType, userId),
+		getDailyTrainingSessionIds(userId)
+	]);
+	return {
+		results,
+		dailyResultIds: results
+			.filter((result) => dailySessionIds.has(result.sessionId))
+			.map((result) => result.sessionId)
+	};
 };

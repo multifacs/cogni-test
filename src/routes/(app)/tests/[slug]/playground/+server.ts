@@ -1,7 +1,8 @@
 import { ProtocolValidationError } from '$lib/exercises/protocol/validation';
 import { postResult, SessionOwnershipError } from '$lib/server/db/controllers/result.js';
 import { generateDevRandomResults, UnknownDevSlugError } from '$lib/server/db/seed/generators.js';
-import { json } from '@sveltejs/kit';
+import { json, redirect } from '@sveltejs/kit';
+import { isVersionedResult, trainerTestSlug } from '$lib/cognitive/versions';
 import { testRegistry } from '$lib/tests';
 import type { MetaResult, RegularResults, TestResultMap } from '$lib/tests/types.js';
 import type { RequestHandler } from '@sveltejs/kit';
@@ -46,6 +47,10 @@ export const POST: RequestHandler<{
 	const userid = cookies.get('user_id');
 	if (!userid) return json({ error: 'Unauthorized' }, { status: 401 });
 
+	// Queued 2.0 attempts can still target the former endpoint.
+	if (isVersionedResult(body.results) && testRegistry[slug]) {
+		redirect(307, `/exercises/${trainerTestSlug(slug)}/playground`);
+	}
 	console.log(userid, 'posted', body.results);
 	// postResult returns the sessionId for both a fresh insert and an
 	// already-existing session (unique-constraint path) — the client can

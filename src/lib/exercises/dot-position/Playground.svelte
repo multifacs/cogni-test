@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { stimulusFeedback } from '$lib/cognitive/interaction-feedback';
 	import { onDestroy, onMount } from 'svelte';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import type { MetaResult } from '$lib/exercises/types';
@@ -11,7 +12,6 @@
 		nextRound,
 		normalizeTap,
 		STAGES,
-		TIME_INTRO_MS,
 		TIME_MEMORIZE_MS,
 		TIME_RESPOND_MS,
 		TIME_WAIT_MS
@@ -20,7 +20,7 @@
 	let {
 		gameEnd,
 		sendResults,
-		introMs = TIME_INTRO_MS,
+		introMs = 0,
 		memorizeMs = TIME_MEMORIZE_MS,
 		waitMs = TIME_WAIT_MS,
 		respondMs = TIME_RESPOND_MS,
@@ -58,6 +58,9 @@
 	// Аккумулятор результатов: раунды идут строго последовательно, поэтому
 	// обычного массива достаточно; пересоздаётся вместе с компонентом.
 	let results: DotPositionResult[] = [];
+	let lastResponse = $state('');
+	let tapFeedback = $state<{ x: number; y: number } | null>(null);
+	const TAP_FEEDBACK_MS = 600;
 	let memorizeField = $state({ x: 5, y: 5 });
 	let responseField = $state({ x: 40, y: 40 });
 	let respondStart = 0;
@@ -79,12 +82,14 @@
 				? 'Запоминай'
 				: isWait
 					? 'Приготовься'
-					: 'Отвечай'
+					: tapFeedback
+						? 'Точка отмечена'
+						: 'Отвечай'
 	);
-	// Бар показывает пройденную часть фазы: растёт 0→100% слева направо.
 
 	onMount(() => {
-		startPhase();
+		if (introMs > 0) startPhase();
+		else nextPhase();
 	});
 
 	onDestroy(() => {
@@ -104,7 +109,8 @@
 			responseField = { x: (memorizeField.x + 25) % 45, y: (memorizeField.y + 25) % 45 };
 		}
 		phaseDuration = isIntro ? introMs : isMemorize ? memorizeMs : isWait ? waitMs : respondMs;
-		deadline = performance.now() + phaseDuration;
+		const startedAt = performance.now();
+		deadline = startedAt + phaseDuration;
 		timeLeft = phaseDuration;
 		if (isIntro) {
 			// Позиция первой точки уже в game.position от createRoundState —
@@ -115,7 +121,7 @@
 		} else if (isWait) {
 			phaseTimer = setTimeout(nextPhase, waitMs);
 		} else if (isRespond) {
-			respondStart = performance.now();
+			respondStart = startedAt;
 			phaseTimer = setTimeout(timeoutRound, respondMs);
 		}
 		progressTimer = setInterval(() => {
@@ -142,7 +148,9 @@
 	function handleTap(event: PointerEvent) {
 		// Ввод валиден только в respond-фазе: тапы в memorize и wait — тихий
 		// игнор, evaluateRound иначе бросает (fail-fast guard движка).
-		if (!isRespond) return;
+		if (!isRespond || tapFeedback) return;
+		event.preventDefault();
+		const clickedAt = performance.now();
 		const rect =
 			event.currentTarget instanceof HTMLElement
 				? event.currentTarget.getBoundingClientRect()
@@ -155,20 +163,29 @@
 			rect.left,
 			rect.top
 		);
-		if (performance.now() >= deadline) {
+		if (clickedAt >= deadline) {
 			timeoutRound();
 			return;
 		}
-		advance({
-			...evaluateRound(game, tap, performance.now() - respondStart),
+		const elapsed = clickedAt - respondStart;
+		const result = {
+			...evaluateRound(game, tap, elapsed),
 			target: { ...game.position },
 			tap,
 			timedOut: false,
-			actualTimeMs: performance.now() - respondStart
-		});
+			actualTimeMs: elapsed
+		};
+		clearTimers();
+		timeLeft = Math.max(0, deadline - clickedAt);
+		tapFeedback = tap;
+		phaseTimer = setTimeout(() => {
+			tapFeedback = null;
+			advance(result);
+		}, TAP_FEEDBACK_MS);
 	}
 
 	function advance(result: DotPositionResult) {
+		lastResponse = result.timedOut ? 'Время вышло' : '';
 		results.push({
 			...result,
 			memorizeField: { ...memorizeField },
@@ -195,7 +212,7 @@
 	}
 </script>
 
-<div class="flex w-full max-w-md flex-col items-center gap-3">
+<div class="mx-auto flex w-full max-w-md flex-col items-center gap-3 px-3 sm:px-0">
 	{#if game.phase !== 'finished'}
 		<!-- Кружки-прогресс: один на раунд, цвет = этап. Корректность НЕ
 		     кодируется — кружки не говорят, попал ли игрок в раунде. -->
@@ -217,23 +234,37 @@
 
 		<!-- Фраза состояния над полем: режим фазы без счётчиков. -->
 		<p
-			class="phase-phrase text-xl font-semibold text-slate-600"
+			class="phase-phrase h-7 text-center text-xl leading-7 font-semibold text-slate-600"
 			aria-live="polite"
 			data-phase={game.phase}
 		>
 			{phaseLabel}
 		</p>
+		<p
+			class="h-6 rounded px-2 text-center text-sm leading-6 text-slate-600"
+			use:stimulusFeedback={game.attempt}
+		>
+			{lastResponse}
+		</p>
 	{/if}
 
-	{#if isWait}<p class="text-6xl" aria-live="polite">
-			{Math.max(1, Math.ceil(timeLeft / 1000))}
-		</p>{/if}
-	<div class="relative aspect-square w-full">
+	<div
+		class="relative aspect-square w-full max-w-[54dvh] rounded-2xl bg-slate-100 ring-1 ring-slate-200"
+		data-dot-board
+	>
+		{#if isWait}<p
+				class="pointer-events-none absolute inset-0 z-10 grid place-items-center text-6xl font-semibold text-slate-900 tabular-nums"
+				aria-live="polite"
+			>
+				{Math.max(1, Math.ceil(timeLeft / 1000))}
+			</p>{/if}
+
 		<button
 			type="button"
 			style:left={`${(isRespond ? responseField : memorizeField).x}%`}
 			style:top={`${(isRespond ? responseField : memorizeField).y}%`}
-			style:visibility={isWait || isIntro ? 'hidden' : 'visible'}
+			style:visibility={isMemorize || isRespond ? 'visible' : 'hidden'}
+			tabindex={-1}
 			class="dot-panel absolute aspect-square w-[55%] touch-none overflow-hidden rounded-2xl select-none {isRespond
 				? 'cursor-pointer bg-green-50'
 				: 'cursor-none bg-white'}"
@@ -241,6 +272,7 @@
 			data-grid={grid}
 			aria-label="Игровое поле: запомните позицию точки и укажите её после скрытия"
 			onpointerdown={handleTap}
+			aria-disabled={tapFeedback !== null || !isRespond}
 		>
 			{#if grid > 0}
 				<!-- Декоративная сетка-ориентир; тапы по ячейкам всплывают к панели -->
@@ -262,15 +294,50 @@
 						100}%; width: 3.5%; aspect-ratio: 1; transform: translate(-50%, -50%);"
 				></div>
 			{/if}
+			{#if tapFeedback}
+				<span
+					data-dot-tap
+					class="dot-tap pointer-events-none absolute z-10 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-sky-600"
+					style:left={`${tapFeedback.x * 100}%`}
+					style:top={`${tapFeedback.y * 100}%`}
+					aria-hidden="true"
+				></span>
+			{/if}
 		</button>
 	</div>
 
-	{#if game.phase !== 'finished'}
-		<ProgressBar min={0} max={phaseDuration} progress={timeLeft} />
-	{/if}
+	<div class="h-6 w-full max-w-[54dvh] shrink-0" data-dot-timer>
+		{#if isRespond}
+			<ProgressBar
+				min={0}
+				max={respondMs}
+				progress={timeLeft}
+				remainingSeconds={timeLeft / 1000}
+			/>
+		{/if}
+	</div>
 </div>
 
 <style>
+	.dot-tap {
+		animation: dot-tap 600ms ease-out both;
+	}
+
+	@keyframes dot-tap {
+		from {
+			box-shadow: 0 0 0 2px rgb(2 132 199 / 0.65);
+		}
+		to {
+			box-shadow: 0 0 0 10px rgb(2 132 199 / 0);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.dot-tap {
+			animation: none;
+		}
+	}
+
 	.progress-dot {
 		width: 14px;
 		height: 14px;

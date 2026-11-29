@@ -1,10 +1,17 @@
 <script lang="ts">
+	import { interactionFeedback } from '$lib/cognitive/interaction-feedback';
+	import { trainerTestType } from '$lib/cognitive/versions';
+	import AttemptExit from '$lib/components/ui/AttemptExit.svelte';
+	import {
+		readRequiredAttempt,
+		storeRequiredAttempt
+	} from '$lib/client/pending-required-attempt';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Button from '$lib/components/ui/Button.svelte';
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import type { MetaResult, ExerciseResults } from '$lib/exercises/types.js';
-	import { getContext, type Component as ComponentType } from 'svelte';
+	import { getContext, onDestroy, type Component as ComponentType } from 'svelte';
 	import { exerciseRegistry, EXERCISE_SLUG_TO_TEST_TYPE } from '$lib/exercises';
 	import type { DevAction } from '$lib/types/header-action';
 	import { generate } from 'short-uuid';
@@ -18,33 +25,82 @@
 	let isGameEnd = $state(false);
 	let isSaving = $state(false);
 	let saveError = $state(false);
+	let canLeave = $state(false);
+	let recovered = $state(false);
+	let attemptNumber = $state(0);
 	let pendingResults: ExerciseResults | MetaResult | null = $state(null);
 	// Not rendered — plain variable is enough; retry reuses it to stay idempotent
 	// (the exercise endpoint accepts sessionId in the body)
 	let pendingSessionId: string | undefined;
+	let discarded = false;
+	let ready = $state(false);
+	let waitingForRecall = $state(false);
+	function discardAttempt() {
+		discarded = true;
+	}
+	onDestroy(discardAttempt);
 
 	// GTO session integration: read gtoSessionId from URL params
 	const gtoSessionId = $derived(page.url.searchParams.get('gtoSessionId') ?? undefined);
 
-	// Back URL: in GTO mode go to about page, otherwise exercise page
+	const daily = $derived(page.url.searchParams.get('daily'));
+	const required = $derived(
+		Boolean(gtoSessionId || daily || recovered || slug === 'word-morphing')
+	);
+	const canLeaveDuringWait = $derived(waitingForRecall && !gtoSessionId && !daily);
+	const attemptKey = $derived(
+		`pending-required:${data.user?.id ?? ''}:exercises:${gtoSessionId ?? daily ?? ''}:${slug}`
+	);
 	import type { PathnameWithSearchOrHash } from '$app/types';
 	import { resolve } from '$app/paths';
-
 	const backUrl = $derived(
-		(gtoSessionId
-			? `/exercises/${slug}/about?gtoSessionId=${gtoSessionId}`
-			: `/exercises/${slug}`) satisfies PathnameWithSearchOrHash
+		resolve(`/exercises/${slug}/about` satisfies PathnameWithSearchOrHash)
 	);
 
-	$effect(() => {
-		// Reset game state when the exercise changes (e.g. GTO navigating between tests)
+	function resetAttempt() {
+		discarded = false;
+		ready = false;
+		waitingForRecall = false;
 		isGameEnd = false;
-		Component = null;
-		if (exercise?.playground) {
-			exercise.playground().then((mod) => {
-				Component = mod.default;
-			});
+		isSaving = false;
+		saveError = false;
+		canLeave = false;
+		recovered = false;
+		pendingResults = null;
+		pendingSessionId = undefined;
+	}
+
+	function restartAttempt() {
+		storeRequiredAttempt(attemptKey, null);
+		resetAttempt();
+		attemptNumber += 1;
+	}
+
+	function allowExit() {
+		storeRequiredAttempt(attemptKey, null);
+		canLeave = true;
+	}
+
+	$effect(() => {
+		const key = attemptKey;
+		const loader = exercise?.playground;
+		resetAttempt();
+		const saved = readRequiredAttempt<ExerciseResults | MetaResult>(key);
+		if (saved) {
+			pendingResults = saved.results;
+			pendingSessionId = saved.sessionId;
+			recovered = true;
+			isGameEnd = true;
+			saveError = true;
 		}
+		Component = null;
+		let active = true;
+		void loader?.().then((module) => {
+			if (active) Component = module.default;
+		});
+		return () => {
+			active = false;
+		};
 	});
 
 	// Shared header context (owned by (app) layout): DEV-only banner slot
@@ -80,7 +136,7 @@
 		// (the 7th GTO test) in DEV mode. The cleanup resets it on unmount/slug
 		// change so the button never leaks to other pages. Offline tolerance:
 		// isDevMode undefined → no registration, no errors.
-		if (data.isDevMode && slug === 'raven-matrices') {
+		if (data.isDevMode && !gtoSessionId && slug === 'raven-matrices') {
 			if (headerContext) {
 				headerContext.devAction = { label: 'Автопрохождение', onclick: runAutoplay };
 			}
@@ -98,7 +154,8 @@
 	}
 
 	async function onSendResults(results: ExerciseResults | MetaResult) {
-		if (isSaving) return;
+		if (isSaving || canLeave || discarded) return;
+		isGameEnd = true;
 		// Sync before the first await: exercises games call gameEnd() right
 		// before sendResults() in the same tick, so the saving state must be
 		// visible in the same render batch (no button flicker).
@@ -106,6 +163,7 @@
 		saveError = false;
 		pendingResults = results;
 		pendingSessionId ??= generate();
+		if (required) storeRequiredAttempt(attemptKey, { sessionId: pendingSessionId, results });
 		try {
 			if (gtoSessionId) {
 				// GTO mode: save result and link to GTO session, advance checkpoint
@@ -114,6 +172,7 @@
 					body: JSON.stringify({
 						action: 'save-result',
 						testType: EXERCISE_SLUG_TO_TEST_TYPE[slug] ?? slug,
+						sessionId: pendingSessionId,
 						results
 					}),
 					headers: {
@@ -128,6 +187,7 @@
 				}
 
 				const result = await response.json();
+				allowExit();
 
 				if (result.nextTestUrl) {
 					// Navigate to next test's about page in GTO sequence
@@ -137,41 +197,33 @@
 					goto(resolve(`/gto/session/${gtoSessionId}/words`));
 				}
 			} else {
-				// Standalone mode: save, then navigate — the results page load
-				// must see the fresh attempt (or the pending offline attempt),
-				// so goto only after response.ok or offline-enqueue
-				let saved = false;
+				let response: Response | undefined;
 				try {
-					const response = await fetch(`/exercises/${slug}/playground`, {
+					response = await fetch(`/exercises/${slug}/playground`, {
 						method: 'POST',
-						body: JSON.stringify({ results, sessionId: pendingSessionId }),
-						headers: {
-							'Content-Type': 'application/json'
-						}
+						body: JSON.stringify({
+							results,
+							sessionId: pendingSessionId,
+							dailyDay: daily ?? undefined
+						}),
+						headers: { 'Content-Type': 'application/json' }
 					});
-					saved = response.ok;
-					if (!saved) {
-						console.error('Failed to save exercise results', response.status);
-					}
 				} catch {
-					saved = false;
+					// Standalone tests can still use the offline queue.
 				}
-
-				if (saved) {
-					goto(resolve(`/exercises/${slug}/results`));
-					return;
+				if (!response?.ok) {
+					if (required) {
+						saveError = true;
+						return;
+					}
+					await enqueueAttempt(slug, { sessionId: pendingSessionId, results });
+					void flushQueue().catch(() => {});
 				}
-
-				// Save failed (or threw): put the attempt into the offline
-				// queue — data is only "safe" when it is on the server OR in
-				// the queue. Universal fallback for ALL exercises.
-				// MAJOR-1: ждём фактической записи в очередь — отклонение
-				// (localforage/quota) уходит в outer catch → error-UI без навигации
-				await enqueueAttempt(slug, { sessionId: pendingSessionId, results });
-				goto(resolve(`/exercises/${slug}/results`));
-
-				// Fire-and-forget flush
-				flushQueue().catch(() => {});
+				const next = daily ? (await response!.json()).nextTestUrl : null;
+				allowExit();
+				goto(
+					daily ? (next ?? resolve('/exercises')) : resolve(`/exercises/${slug}/results`)
+				);
 			}
 		} catch {
 			saveError = true;
@@ -186,57 +238,53 @@
 	}
 </script>
 
-{#if Component}
-	<main class="main flex flex-col items-center justify-evenly">
-		<Component
-			gameEnd={onGameEnd}
-			sendResults={exercise?.result || gtoSessionId ? onSendResults : undefined}
-			{data}
-		></Component>
-	</main>
-
-	{#if isGameEnd}
-		{#if isSaving}
-			<section class="low-content flex flex-col items-center justify-center gap-4">
-				<Spinner></Spinner>
-				<p>Сохранение результатов…</p>
-			</section>
-		{:else if saveError}
-			<section class="low-content flex flex-col items-center justify-center gap-4">
-				<p role="alert">Не удалось сохранить результаты</p>
-				<div class="grid grid-cols-2 gap-4">
-					<Button color="blue" onclick={retrySave}>Попробовать снова</Button>
-					<Button color="red" goto={backUrl}>Назад</Button>
+<main class="main flex w-full flex-col">
+	<AttemptExit
+		back={backUrl}
+		required={required || isSaving}
+		canLeave={canLeave || canLeaveDuringWait || (isGameEnd && !pendingResults && !required)}
+		discard={discardAttempt}
+	/>
+	<div class="flex w-full flex-1 flex-col items-center justify-evenly" use:interactionFeedback>
+		{#if Component && !recovered}
+			{#if ['campimetry', 'campimetry-v2', 'dot-position', 'pictures'].includes(slug) && !ready}
+				<div class="flex flex-col items-center gap-4">
+					<h1 class="text-center">{exercise.title}</h1>
+					<Button color="green" onclick={() => (ready = true)}>Готов</Button>
 				</div>
-			</section>
-		{:else}
-			<section class="low-content grid grid-cols-2 gap-4">
-				<Button color="red" goto={backUrl}>Назад</Button>
-				{#if gtoSessionId}
-					<Button color="blue" goto="/gto">К сессиям ГТО</Button>
-				{:else if exercise?.result}
-					<Button color="blue" goto={`/exercises/${slug}/results`}>Результаты</Button>
-				{:else}
-					<div></div>
-				{/if}
-			</section>
+			{:else}
+				{#key attemptNumber}
+					<Component
+						gameEnd={onGameEnd}
+						onWaitingChange={(waiting: boolean) => (waitingForRecall = waiting)}
+						allowLeaveDuringWait={!gtoSessionId && !daily}
+						sendResults={exercise?.result || required ? onSendResults : undefined}
+						data={{ ...data, slug: trainerTestType(slug) ?? slug }}
+					/>
+				{/key}
+			{/if}
+		{:else if !recovered}
+			<Spinner />
+			<p>Загрузка теста…</p>
 		{/if}
-	{:else}
-		<section class="low-content grid grid-cols-3 gap-4">
-			<div></div>
-			<Button color="red" goto={backUrl}>Назад</Button>
-			<div></div>
-		</section>
-	{/if}
-{:else}
-	<main class="main flex flex-col items-center justify-center gap-4">
-		<Spinner></Spinner>
-		<p>Загрузка упражнения {slug}...</p>
-	</main>
+	</div>
+</main>
 
-	<section class="low-content grid grid-cols-3 gap-4">
-		<div></div>
-		<Button color="red" goto={backUrl}>Назад</Button>
-		<div></div>
+{#if isSaving}
+	<section class="low-content flex flex-col items-center justify-center gap-2" aria-live="polite">
+		<Spinner />
+		<p>Сохранение результатов…</p>
+	</section>
+{:else if saveError}
+	<section class="low-content flex flex-col items-center gap-4">
+		<p role="alert">
+			{recovered
+				? 'Результат прошлой попытки ждёт сохранения.'
+				: 'Не удалось сохранить результаты'}
+		</p>
+		<div class="flex flex-wrap justify-center gap-3">
+			<Button color="blue" onclick={retrySave}>Повторить сохранение</Button>
+			{#if required}<Button color="green" onclick={restartAttempt}>Пройти заново</Button>{/if}
+		</div>
 	</section>
 {/if}

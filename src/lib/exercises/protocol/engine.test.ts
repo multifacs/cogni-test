@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ProtocolEngine } from './engine';
+
 import { validateProtocolPayload } from './validation';
 import {
 	antiBoard,
@@ -12,6 +13,26 @@ import {
 	distance
 } from './generators';
 import { protocolTypes, type ProtocolType } from './config';
+
+it('shows timed-out word fields for three seconds, and the final field for five', () => {
+	const engine = new ProtocolEngine('anti_munsterberg', 'reveal-timed-out-words');
+	engine.start(0);
+	for (const delayMs of [3000, 3000, 5000]) {
+		const field = engine.current;
+		const deadline = engine.deadline;
+		engine.tick(deadline);
+		expect(engine.current).toBe(field);
+		expect(engine.phase).toBe('feedback');
+		expect(engine.trials.at(-1)?.response_elapsed_ms).toBe(60000);
+		expect(engine.trials.at(-1)?.events).toEqual([]);
+		engine.tick(deadline + delayMs - 1);
+		expect(engine.phase).toBe('feedback');
+		engine.tick(deadline + delayMs);
+		expect(engine.phase).toBe(delayMs === 5000 ? 'finished' : 'answer');
+	}
+	expect(engine.trials).toHaveLength(3);
+});
+
 function validate(e: ProtocolEngine) {
 	const p = validateProtocolPayload(e.type, e.payload());
 	expect(p.meta.protocol_version).toBe('2');

@@ -1,4 +1,4 @@
-import { cognitiveTrialNew } from '$lib/server/db/models/cognitive-new';
+import { readTrainerTrials } from '$lib/server/db/trainer-v2';
 import type { StreamTrial } from '$lib/cognitive/stream';
 import { db } from '$lib/server/db';
 import { session, user, profileSurvey } from '$lib/server/db/schema';
@@ -762,27 +762,16 @@ export async function getGtoSessionMetrics(gtoSessionId: string): Promise<Partic
 		.from(session)
 		.where(and(eq(session.gtoSessionId, gtoSessionId), inArray(session.userId, userIds)));
 
-	const versionedIds = allTestSessions
-		.filter((s) => {
+	const versionedBySession = await readTrainerTrials(
+		db,
+		allTestSessions.filter((run) => {
 			try {
-				return s.meta && JSON.parse(s.meta).catalog_version === '1';
+				return run.meta && JSON.parse(run.meta).catalog_version === '1';
 			} catch {
 				return false;
 			}
 		})
-		.map((s) => s.id);
-	const versionedRows = versionedIds.length
-		? await db
-				.select()
-				.from(cognitiveTrialNew)
-				.where(inArray(cognitiveTrialNew.sessionId, versionedIds))
-		: [];
-	const versionedBySession = new Map<string, StreamTrial[]>();
-	for (const row of versionedRows) {
-		const list = versionedBySession.get(row.sessionId) ?? [];
-		list.push(row.data);
-		versionedBySession.set(row.sessionId, list);
-	}
+	);
 	const versionedStats = (trials: StreamTrial[]) => {
 		const times = trials.flatMap((t) =>
 			t.correct && t.rt !== null && t.rt >= 300 ? [t.rt] : []

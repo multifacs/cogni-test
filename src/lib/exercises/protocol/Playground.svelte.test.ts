@@ -24,7 +24,50 @@ afterEach(() => {
 });
 
 describe('Новые тесты — ввод и сохранение', () => {
-	it('блокирует ввод во время показа памяти и сохраняет только предъявленную пробу при выходе', async () => {
+	it('показывает направления и подсвечивает все решения третьего поля без зачёта', async () => {
+		let now = 0;
+		vi.spyOn(performance, 'now').mockImplementation(() => now);
+		const save = vi.fn<(payload: ProtocolPayload) => void>();
+		const { container } = await render(Playground, {
+			props: { data: { slug: 'anti_munsterberg' }, gameEnd: vi.fn(), sendResults: save }
+		});
+		await page.getByRole('button', { name: 'Готов', exact: true }).click();
+		await expect.element(page.getByText(/Вхождений: 1 · слева направо/)).toBeVisible();
+		for (let i = 0; i < 2; i++) {
+			const board = container.querySelector('[data-word-search]')!;
+			const beforeTimeout = board.getBoundingClientRect();
+			now += 60000;
+			await expect.element(page.getByText(/Решение подсвечено/)).toBeVisible();
+			expect(board.getBoundingClientRect().toJSON()).toEqual(beforeTimeout.toJSON());
+			expect(container.querySelectorAll('[data-found="true"]').length).toBeGreaterThan(0);
+			now += 3000;
+			await expect.element(page.getByText(new RegExp(`Задание ${i + 2} из 3`))).toBeVisible();
+			if (i === 1) {
+				await expect
+					.element(
+						page.getByText(
+							/^Вхождений: \d+ · во всех направлениях \(в том числе по диагонали\)$/
+						)
+					)
+					.toBeVisible();
+			}
+		}
+		now += 60000;
+		await expect.element(page.getByText(/Решение подсвечено/)).toBeVisible();
+		expect(container.querySelectorAll('[data-found="true"]').length).toBeGreaterThan(0);
+		const highlighted = container.querySelectorAll('[data-found=true]').length;
+		expect(save).not.toHaveBeenCalled();
+		now += 5000;
+		await expect.poll(() => save.mock.calls.length).toBe(1);
+		expect(save.mock.calls[0][0].results.map((trial) => trial.events.length)).toEqual([
+			0, 0, 0
+		]);
+		expect(highlighted).toBe(
+			new Set(save.mock.calls[0][0].results[2].stimulus.expected_paths?.flat()).size
+		);
+	});
+
+	it('блокирует ввод во время показа памяти и оставляет выход общему экрану', async () => {
 		const save = vi.fn<(payload: ProtocolPayload) => void>();
 		const { container } = await render(Playground, {
 			props: {
@@ -33,17 +76,15 @@ describe('Новые тесты — ввод и сохранение', () => {
 				sendResults: save
 			}
 		});
-		await page.getByRole('button', { name: 'Начать тест', exact: true }).click();
+		await page.getByRole('button', { name: 'Готов', exact: true }).click();
 		const cells = [...container.querySelectorAll<HTMLButtonElement>('.cell')];
 		expect(cells).toHaveLength(9);
 		expect(cells.every((cell) => cell.disabled)).toBe(true);
 		expect(container.querySelectorAll('.cell.target')).toHaveLength(3);
-		await page.getByRole('button', { name: 'Завершить тест', exact: true }).click();
-		expect(save).toHaveBeenCalledTimes(1);
-		const payload = save.mock.calls[0][0];
-		expect(payload.results).toHaveLength(1);
-		expect(payload.meta.end_reason).toBe('aborted');
-		expect(payload.meta.completed).toBe('false');
+		await expect
+			.element(page.getByRole('button', { name: 'Завершить тест' }))
+			.not.toBeInTheDocument();
+		expect(save).not.toHaveBeenCalled();
 	});
 
 	it('завершает раннее pointerdown одним фальстартом без отрицательного RT', async () => {
@@ -55,7 +96,7 @@ describe('Новые тесты — ввод и сохранение', () => {
 				sendResults: save
 			}
 		});
-		await page.getByRole('button', { name: 'Начать тест', exact: true }).click();
+		await page.getByRole('button', { name: 'Готов', exact: true }).click();
 		await page.getByRole('button', { name: 'Нажать', exact: true }).click();
 		expect(save).toHaveBeenCalledTimes(1);
 		const payload = save.mock.calls[0][0];
@@ -82,7 +123,7 @@ describe('Новые тесты — ввод и сохранение', () => {
 				sendResults: vi.fn()
 			}
 		});
-		await page.getByRole('button', { name: 'Начать тест', exact: true }).click();
+		await page.getByRole('button', { name: 'Готов', exact: true }).click();
 		const active = engines[0];
 		if (!active) throw new Error('Engine was not started');
 		// Advance the presentation boundary while retaining real browser input.

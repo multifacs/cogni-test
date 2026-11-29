@@ -1,13 +1,12 @@
 <script lang="ts">
-	import { instructions } from './instructions';
 	import { onMount } from 'svelte';
 	import { ChoiceEngine, isChoiceType } from './choice';
 	import type { StreamPayload } from './stream';
+	import RotationStage from '$lib/exercises/rotation/components/RotationStage.svelte';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import RavenMatrixBoard from '$lib/exercises/raven-matrices/components/RavenMatrixBoard.svelte';
-	import RavenCell from '$lib/exercises/raven-matrices/components/RavenCell.svelte';
-	import ProjectionView from '$lib/exercises/rotation/components/ProjectionView.svelte';
-	import VoxelRender from '$lib/exercises/rotation/components/VoxelRender.svelte';
+	import RavenAnswerOptions from '$lib/exercises/raven-matrices/components/RavenAnswerOptions.svelte';
+	import { taskClassLabel } from '$lib/exercises/raven-matrices/results-adapter';
 	import OrigamiStage from '$lib/exercises/origami/components/OrigamiStage.svelte';
 	import OrigamiOptions from '$lib/exercises/origami/components/OrigamiOptions.svelte';
 	import catalog from './catalog.json';
@@ -32,10 +31,12 @@
 					task: engine.tasks[engine.index],
 					index: engine.index,
 					phase: engine.phase,
+					lastResponse: engine.trials.at(-1),
 					deadline: engine.deadline
 				}
 			: null;
 	});
+	const origamiSteps = $derived(view?.task?.origami?.steps);
 	function update() {
 		now = performance.now();
 		revision++;
@@ -59,82 +60,147 @@
 </script>
 
 <section class="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 p-3">
-	<h1 class="text-xl font-semibold">{catalog.tasks.find((t) => t.id === type)?.title}</h1>
-	{#if !view}<p>{instructions[type]}</p>
+	{#if !view}
+		<h1 class="text-xl font-semibold">{catalog.tasks.find((t) => t.id === type)?.title}</h1>
 		<button
 			class="rounded-xl bg-green-700 px-6 py-3 text-white"
 			onclick={() => {
 				engine = new ChoiceEngine(type);
 				engine.start(performance.now());
 				update();
-			}}>Начать</button
+			}}>Готов</button
 		>
-	{:else if view.task && view.phase !== 'finished'}
-		<p>Задание {view.index + 1} из 10</p>
-		{#if view.phase === 'answer'}<ProgressBar
+	{:else if view.task?.raven && view.phase !== 'finished'}
+		<header
+			class="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-300/25 bg-linear-to-br from-blue-50 to-orange-50 p-3"
+		>
+			<div>
+				<p class="text-sm font-semibold">Задание {view.index + 1} из 10</p>
+				<p>Выберите недостающую ячейку</p>
+			</div>
+			<div class="flex flex-wrap gap-1.5 text-sm">
+				<span class="rounded-full bg-white/80 px-3 py-1">Сложность {view.task.level}</span>
+				<span class="rounded-full bg-white/80 px-3 py-1"
+					>{taskClassLabel(view.task.raven.taskClass)}</span
+				>
+			</div>
+		</header>
+		<div class="grid w-full gap-1">
+			<ProgressBar
 				min={0}
 				max={30000}
-				progress={Math.max(0, view.deadline - now)}
-			/>{/if}
-		{#if view.phase === 'pause'}<div
-				class="min-h-80"
-				aria-label="Переход к следующему заданию"
-			></div>
-		{:else if view.task.raven}
-			<div class="grid w-full gap-4 md:grid-cols-2">
+				remainingSeconds={view.phase === 'pause'
+					? Math.max(0, 30000 - (view.lastResponse?.rt ?? 30000)) / 1000
+					: (view.deadline - now) / 1000}
+				progress={view.phase === 'pause'
+					? 30000 - (view.lastResponse?.rt ?? 30000)
+					: Math.max(0, view.deadline - now)}
+			/>
+			<p
+				class="text-center text-sm"
+				class:invisible={view.phase !== 'pause' || !view.lastResponse?.timeout}
+				role="status"
+			>
+				Время вышло
+			</p>
+		</div>
+		<div class="grid w-full gap-3 md:grid-cols-2">
+			<div
+				class="flex items-center justify-center rounded-xl border border-slate-300/25 bg-linear-to-br from-blue-50 to-purple-50 p-2 shadow-md"
+			>
 				<RavenMatrixBoard task={view.task.raven} />
-				<div class="grid grid-cols-3 gap-2">
-					{#each view.task.raven.answerOptions as option, i (option.id)}<button
-							class="rounded-xl border bg-white p-2"
-							aria-label={`Вариант ${i + 1}`}
-							onclick={() => answer(i)}
-							><RavenCell
-								cell={option.cell}
-								cellId={`choice-${view.index}-${i}`}
-								missing={false}
-								compact={true}
-							/></button
-						>{/each}
+			</div>
+			<div
+				class="flex items-center justify-center rounded-xl border border-slate-300/25 bg-linear-to-br from-orange-50 to-slate-50 p-3 shadow-md"
+			>
+				<RavenAnswerOptions
+					task={view.task.raven}
+					selectedIndex={view.phase === 'pause' && view.lastResponse?.response != null
+						? Number(view.lastResponse.response)
+						: null}
+					isLocked={view.phase !== 'answer'}
+					onselect={answer}
+				/>
+			</div>
+		</div>
+	{:else if view.task?.origami && origamiSteps && view.phase !== 'finished'}
+		{@const ready = view.phase === 'answer'}
+		{@const paused = view.phase === 'pause'}
+		{@const remaining = ready
+			? Math.max(0, view.deadline - now)
+			: paused && !view.lastResponse?.timeout
+				? Math.max(0, 30000 - (view.lastResponse?.rt ?? 30000))
+				: 0}
+		<div class="flex w-full max-w-3xl flex-col items-center gap-3">
+			<div class="flex w-full items-center justify-between gap-2 text-sm text-slate-600">
+				<span>Задание {view.index + 1} из 10</span>
+				<span>Сложность {view.task.level}</span>
+			</div>
+			<div class="h-6 w-full shrink-0">
+				{#if ready || paused}<ProgressBar
+						min={0}
+						max={30000}
+						progress={remaining}
+						remainingSeconds={remaining / 1000}
+					/>{/if}
+			</div>
+			<div class="grid w-full items-start gap-3 sm:grid-cols-2">
+				{#key view.index}
+					<OrigamiStage
+						steps={origamiSteps}
+						allowSkip={false}
+						allowReplay={ready}
+						onfinished={() => {
+							engine?.open(performance.now());
+							update();
+						}}
+						onreplay={() => {
+							engine?.replay(performance.now());
+							update();
+						}}
+					/>
+				{/key}
+				<div class="space-y-2">
+					<p
+						class="flex min-h-10 items-center justify-center text-center text-sm font-medium text-slate-700"
+						role="status"
+					>
+						{paused && view.lastResponse?.timeout
+							? 'Время вышло'
+							: ready || paused
+								? 'Выберите развёрнутый лист'
+								: 'Посмотрите, как складывают и прокалывают лист'}
+					</p>
+					<div class:invisible={!ready && !paused} aria-hidden={!ready && !paused}>
+						<OrigamiOptions
+							options={view.task.origami.options}
+							correctIndex={view.task.correctIndex}
+							selectedIndex={paused && view.lastResponse?.response != null
+								? Number(view.lastResponse.response)
+								: null}
+							isLocked={!ready}
+							showCorrectness={false}
+							onselect={answer}
+						/>
+					</div>
 				</div>
 			</div>
-		{:else if view.task.rotation}
-			<div class="flex w-full max-w-md gap-4">
-				<ProjectionView
-					structure={view.task.rotation.structure}
-					view="front"
-				/><ProjectionView structure={view.task.rotation.structure} view="right" />
-			</div>
-			<div class="grid w-full grid-cols-2 gap-3">
-				{#each view.task.rotation.options as option, i (`${view.index}:${i}`)}<button
-						class="rounded-xl border bg-white p-2"
-						aria-label={`Вариант ${i + 1}`}
-						onclick={() => answer(i)}
-						><VoxelRender
-							cells={option}
-							gridSize={view.task.rotation.gridSize}
-							rotation={view.task.rotation.rotation}
-						/></button
-					>{/each}
-			</div>
-		{:else if view.task.origami}
-			{#key view.index}<OrigamiStage
-					steps={view.task.origami.steps}
-					onfinished={() => {
-						engine?.open(performance.now());
-						update();
-					}}
-					onreplay={() => {
-						engine?.replay(performance.now());
-						update();
-					}}
-				/>{/key}
-			{#if view.phase === 'answer'}<OrigamiOptions
-					options={view.task.origami.options}
-					correctIndex={view.task.correctIndex}
-					selectedIndex={null}
-					isLocked={false}
-					onselect={answer}
-				/>{/if}
-		{/if}
+		</div>
+	{:else if view.task?.rotation && view.phase !== 'finished'}
+		{@const paused = view.phase === 'pause'}
+		<RotationStage
+			currentTask={view.task.rotation}
+			currentIndex={view.index}
+			taskCount={10}
+			taskMs={30000}
+			timeLeftMs={paused
+				? Math.max(0, 30000 - (view.lastResponse?.rt ?? 30000))
+				: Math.max(0, view.deadline - now)}
+			selectedOption={paused && view.lastResponse?.response != null
+				? Number(view.lastResponse.response)
+				: null}
+			isLocked={view.phase !== 'answer'}
+			onselect={answer}
+		/>
 	{:else}<p>Прохождение завершено.</p>{/if}
 </section>

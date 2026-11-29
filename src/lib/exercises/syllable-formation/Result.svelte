@@ -1,97 +1,74 @@
 <script lang="ts">
-	import type { ExerciseResults } from '$lib/exercises/types';
+	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
+	import { formatTime } from '$lib/components/charts/result-metrics';
+	import { PAIRS_PER_SESSION } from './logic/generation';
 	import type { SyllableFormationAttemptRow } from './types';
 
-	let {
-		results
-	}: {
-		results: ExerciseResults;
-	} = $props();
-
-	// Тип ещё не зарегистрирован в объединении ExerciseResults (Task 1.3),
-	// поэтому двойное приведение.
-	const rows = $derived(results as unknown as SyllableFormationAttemptRow[]);
-
-	const total = $derived(rows.length);
-	const correctCount = $derived(rows.filter((r) => r.isCorrect).length);
-	const timeoutCount = $derived(rows.filter((r) => r.timedOut).length);
-	// Среднее — только по строкам с фактическим ответом; без ответов — «—».
-	const answeredRows = $derived(rows.filter((r) => !r.timedOut));
-	const averageReactionMs = $derived(
-		answeredRows.length
-			? Math.round(
-					answeredRows.reduce((sum, r) => sum + r.reactionTimeMs, 0) / answeredRows.length
-				)
-			: null
-	);
-
-	/** Копия formatMs из rotation/results-adapter.ts (локальная, без импорта). */
-	function formatMs(ms: number): string {
-		if (!Number.isFinite(ms)) return '—';
-		if (ms < 1000) return `${Math.round(ms)} мс`;
-		return `${(ms / 1000).toFixed(1)} с`;
-	}
+	let { results }: { results: SyllableFormationAttemptRow[] } = $props();
+	const correct = $derived(results.filter((row) => row.isCorrect).length);
+	const seconds = (ms: number) => formatTime(ms / 1000, 'с');
 </script>
 
-{#if total > 0}
-	<div class="grid grid-cols-3 gap-2 bg-white py-2 sm:gap-4">
-		<div class="rounded-2xl bg-[#364b6c] p-2 text-center text-white sm:p-4">
-			<span class="mb-1 block text-xs opacity-70 sm:mb-2 sm:text-sm">Верно</span>
-			<strong class="text-base sm:text-2xl">{correctCount} из {total}</strong>
-		</div>
-		<div class="rounded-2xl bg-[#364b6c] p-2 text-center text-white sm:p-4">
-			<span class="mb-1 block text-xs opacity-70 sm:mb-2 sm:text-sm"
-				>Среднее время ответа</span
-			>
-			<strong class="text-base sm:text-2xl">
-				{averageReactionMs === null ? '—' : formatMs(averageReactionMs)}
-			</strong>
-		</div>
-		<div class="rounded-2xl bg-[#364b6c] p-2 text-center text-white sm:p-4">
-			<span class="mb-1 block text-xs opacity-70 sm:mb-2 sm:text-sm">Таймауты</span>
-			<strong class="text-base sm:text-2xl">{timeoutCount}</strong>
-		</div>
-	</div>
+<div class="w-full space-y-4">
+	<ResultMetrics
+		metrics={[
+			{ label: 'Полностью восстановлено', value: `${correct} из ${PAIRS_PER_SESSION}` }
+		]}
+	/>
 
-	<div class="overflow-hidden rounded-2xl bg-[#364b6c] text-white">
-		<div
-			class="grid grid-cols-[auto_1fr_1fr_1fr_auto] gap-x-2 border-b border-white/10 px-2 py-1.5 text-xs opacity-70 sm:gap-x-4 sm:px-4 sm:py-2 sm:text-sm"
-		>
-			<span>№</span>
-			<span>Сочетание</span>
-			<span>Ассоциация</span>
-			<span>Ваш ответ</span>
-			<span></span>
+	{#if results.length}
+		<div class="overflow-x-auto rounded-xl border border-slate-200">
+			<table class="w-full text-left text-sm">
+				<thead class="bg-slate-100 text-slate-700">
+					<tr>
+						<th scope="col" class="px-3 py-2">Сочетание</th>
+						<th scope="col" class="px-3 py-2">Ассоциация</th>
+						<th scope="col" class="px-3 py-2">Ваш ответ</th>
+						<th scope="col" class="px-3 py-2">Результат</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each results as row (row.pairIndex)}
+						<tr
+							data-testid="result-row"
+							class="border-t border-slate-200 align-top even:bg-slate-50"
+						>
+							<th scope="row" class="px-3 py-2 font-medium wrap-anywhere"
+								>{row.phrase}</th
+							>
+							<td class="px-3 py-2 wrap-anywhere">
+								{row.association?.trim() ? row.association : '—'}
+								<span class="block text-xs text-slate-600"
+									>{seconds(row.associationMs)}{row.associationTimedOut
+										? ' · Время вышло'
+										: ''}</span
+								>
+							</td>
+							<td class="px-3 py-2 wrap-anywhere">
+								<span data-testid="result-answer"
+									>{row.recalledPhrase?.trim() ? row.recalledPhrase : '—'}</span
+								>
+								<span class="block text-xs text-slate-600"
+									>{seconds(row.reactionTimeMs)}{row.timedOut
+										? ' · Время вышло'
+										: ''}</span
+								>
+							</td>
+							<td
+								class="px-3 py-2 font-medium {row.isCorrect
+									? 'text-emerald-800'
+									: 'text-rose-800'}"
+							>
+								{row.isCorrect
+									? 'Верно'
+									: row.recalledPhrase?.trim()
+										? 'Не совпало'
+										: 'Нет ответа'}
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
 		</div>
-		{#each rows as row, i (i)}
-			<div
-				data-testid="result-row"
-				class="grid grid-cols-[auto_1fr_1fr_1fr_auto] items-center gap-x-2 px-2 py-1.5 text-sm sm:gap-x-4 sm:px-4 sm:py-2.5 {i <
-				total - 1
-					? 'border-b border-white/10'
-					: ''}"
-			>
-				<span class="opacity-70">{row.pairIndex}</span>
-				<span>{row.phrase}</span>
-				{#if row.association !== null}
-					<span class="opacity-90">{row.association}</span>
-				{:else}
-					<span class="italic opacity-50">(нет ассоциации)</span>
-				{/if}
-				{#if row.timedOut}
-					<span data-testid="result-answer" class="italic opacity-50">(время вышло)</span>
-				{:else if row.recalledPhrase}
-					<span
-						data-testid="result-answer"
-						class={row.isCorrect ? 'text-green-400' : 'text-red-400'}
-					>
-						{row.recalledPhrase}
-					</span>
-				{:else}
-					<span data-testid="result-answer" class="italic opacity-50">(не введено)</span>
-				{/if}
-				<span class="text-base sm:text-lg">{row.isCorrect ? '✓' : '✗'}</span>
-			</div>
-		{/each}
-	</div>
-{/if}
+	{/if}
+</div>

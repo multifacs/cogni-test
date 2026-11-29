@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { isStandaloneOnlyExercise } from '$lib/cognitive/versions';
+	import { translate } from '$lib/utils/common';
 	import DailyTraining from '$lib/components/ui/DailyTraining.svelte';
 	import { userStore } from '$lib/stores/user.js';
 	import { onMount } from 'svelte';
@@ -40,13 +42,15 @@
 		<div
 			class="grid w-full grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] sm:gap-6"
 		>
-			{#each data.exercises as { name, title, label, path, img } (name)}
+			{#each data.exercises as { name, title, label, path, img, primarySkill, user_metrics } (name)}
 				<ExerciseCard
 					{name}
 					{title}
 					{label}
 					{path}
 					{img}
+					standaloneOnly={isStandaloneOnlyExercise(name)}
+					skillLabel={translate(primarySkill ?? user_metrics?.[0] ?? '')}
 					testSessionCounts={exerciseSessionCounts}
 				/>
 			{/each}

@@ -1,4 +1,11 @@
 <script lang="ts">
+	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
+	import {
+		accuracyMetric,
+		averageTime,
+		formatTime,
+		timeMetric
+	} from '$lib/components/charts/result-metrics';
 	import type { MemoryMatchSummaryRow } from './types';
 	import type { ExerciseResults } from '$lib/exercises/types';
 	import ResultsChart from './ResultsChart.svelte';
@@ -22,30 +29,20 @@
 		})
 	);
 
-	const totalDurationMs = $derived(
-		results.reduce((a: number, b_raw) => a + (b_raw as MemoryMatchSummaryRow).durationMs, 0)
-	);
-	const totalFlips = $derived(
-		results.reduce((a: number, b_raw) => a + (b_raw as MemoryMatchSummaryRow).flipsCount, 0)
-	);
-	const totalMistakes = $derived(
-		results.reduce((a: number, b_raw) => a + (b_raw as MemoryMatchSummaryRow).mistakes, 0)
-	);
+	const pairs = $derived(chartData.reduce((n, row) => n + row.cardsCount / 2, 0));
+	const mistakes = $derived(chartData.reduce((n, row) => n + row.mistakes, 0));
 </script>
 
-<ResultsChart perStage={chartData} />
-
-<div class="grid grid-cols-3 gap-4 py-2">
-	<div class="rounded-2xl bg-[#364b6c] p-4 text-center text-white">
-		<span class="mb-2 block opacity-70">Время</span>
-		<strong class="text-2xl">{(totalDurationMs / 1000).toFixed(1)} с</strong>
-	</div>
-	<div class="rounded-2xl bg-[#364b6c] p-4 text-center text-white">
-		<span class="mb-2 block opacity-70">Открытия</span>
-		<strong class="text-2xl">{totalFlips}</strong>
-	</div>
-	<div class="rounded-2xl bg-[#364b6c] p-4 text-center text-white">
-		<span class="mb-2 block opacity-70">Ошибки</span>
-		<strong class="text-2xl">{totalMistakes}</strong>
-	</div>
+<div class="w-full space-y-4">
+	<ResultMetrics
+		metrics={[
+			accuracyMetric(pairs, pairs + mistakes, 'Точность подбора пар'),
+			timeMetric(
+				averageTime(chartData.map((row) => row.durationMs / 1000)),
+				'Среднее время этапа',
+				'с'
+			)
+		]}
+	/>
+	<ResultsChart perStage={chartData} />
 </div>

@@ -1,3 +1,5 @@
+import { tests, testRegistry } from '$lib/tests';
+import { trainerTestSlug, trainerTests } from '$lib/cognitive/versions';
 import catalog from '$lib/cognitive/catalog.json';
 import { isNativeType } from '$lib/cognitive/native';
 import { isSearchType } from '$lib/cognitive/search';
@@ -24,6 +26,17 @@ export type ExerciseData = {
 export type { ExerciseType, ExerciseResult, ExerciseResults } from './types';
 
 export const exercises: ExerciseData[] = [
+	...tests
+		.filter((test) => trainerTests.includes(test.name))
+		.map((test) => {
+			const name = trainerTestSlug(test.name);
+			return {
+				name,
+				title: `${test.title} 2.0`,
+				path: `/exercises/${name}/about`,
+				img: test.img
+			};
+		}),
 	...protocolTypes.map((name) => ({
 		name,
 		title: definitions[name].title,
@@ -34,7 +47,7 @@ export const exercises: ExerciseData[] = [
 	})),
 	{
 		name: 'word-morphing',
-		title: 'Цепочка слов',
+		title: 'Сочетания',
 		path: '/exercises/word-morphing/about',
 		label: '\u00A0',
 		img: '/exercises/word-morphing.svg',
@@ -105,7 +118,7 @@ export const exercises: ExerciseData[] = [
 	},
 	{
 		name: 'numbers',
-		title: 'Цифровой ряд',
+		title: 'Числовой ряд',
 		label: '\u00A0',
 		path: '/exercises/numbers/about',
 		img: '/exercises/numbers.svg'
@@ -190,6 +203,21 @@ type ExerciseLoader = {
 };
 
 const exerciseLoaders: Record<string, ExerciseLoader> = {
+	...Object.fromEntries(
+		trainerTests.map((type) => [
+			trainerTestSlug(type),
+			{
+				about: testRegistry[type].about,
+				playground:
+					type === 'campimetry'
+						? () => import('$lib/cognitive/NativeTestPlayground.svelte')
+						: isSearchType(type)
+							? () => import('$lib/cognitive/SearchPlayground.svelte')
+							: () => import('$lib/cognitive/StreamPlayground.svelte'),
+				result: () => import('$lib/cognitive/Result.svelte')
+			}
+		])
+	),
 	...Object.fromEntries(
 		protocolTypes.map((name) => [
 			name,
@@ -299,9 +327,10 @@ export const exerciseRegistry: Record<string, ExerciseData & ExerciseLoader> = O
 
 /** Map exercise URL slug to the testType stored in the DB session table. */
 export const EXERCISE_SLUG_TO_TEST_TYPE: Record<string, ExerciseType | TestType> = {
+	...Object.fromEntries(trainerTests.map((type) => [trainerTestSlug(type), type])),
 	...Object.fromEntries(protocolTypes.map((name) => [name, name])),
 	attention: 'attention',
-	campimetry: 'campimetry',
+	campimetry: 'campimetryExercise',
 	emoji: 'emoji',
 	flanker: 'flanker',
 	letters: 'letters',
@@ -321,7 +350,7 @@ export const EXERCISE_SLUG_TO_TEST_TYPE: Record<string, ExerciseType | TestType>
 };
 
 for (const item of exercises) {
-	if (isStreamType(item.name))
+	if (item.name !== 'nback-stream' && isStreamType(item.name))
 		exerciseRegistry[item.name].playground = () =>
 			import('$lib/cognitive/StreamPlayground.svelte');
 }
@@ -348,7 +377,9 @@ for (const item of exercises) {
 }
 
 for (const item of exercises) {
-	const task = catalog.tasks.find((t) => t.id === item.name && t.section === 'exercises');
+	const task = catalog.tasks.find((t) =>
+		t.section === 'tests' ? trainerTestSlug(t.id) === item.name : t.id === item.name
+	);
 	if (task) {
 		item.primarySkill = task.primarySkill as SkillMetric;
 	}

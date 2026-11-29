@@ -13,7 +13,7 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 	// Guard-порядок: нет ai_flow → обычный load; не все тесты → обычный load;
 	// одноразовый флаг стоит → обычный load; иначе redirect + флаг.
 	if (cookies.get('ai_flow') !== '1') {
-		const results = await getResults(slug, userId);
+		const results = await getResults(slug, userId, 'age');
 		return { results };
 	}
 
@@ -22,7 +22,7 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 	const allTestsDone = visibleTests.every((t) => (testSessionCounts[t.name] ?? 0) > 0);
 
 	if (!allTestsDone || cookies.get('ai_flow_done') === '1') {
-		const results = await getResults(slug, userId);
+		const results = await getResults(slug, userId, 'age');
 		return { results };
 	}
 

@@ -97,9 +97,7 @@ describe('tests about — Назад ведёт на /home в потоковом
 		await mountPage({ slug: 'stroop' });
 
 		// about() уже разрешился → resolved-ветка (Component загружен)
-		await expect
-			.element(page.getByRole('heading', { name: 'Цвет и смысл', exact: true }))
-			.toBeVisible();
+		await expect.element(page.getByTestId('game-stub')).toBeVisible();
 		const back = page.getByRole('button', { name: 'Назад' });
 		await expect.element(back).toBeEnabled();
 		await back.click();
@@ -112,9 +110,7 @@ describe('tests about — Назад ведёт на /home в потоковом
 		startStreaming([], {});
 		await mountPage({ slug: 'stroop' });
 
-		await expect
-			.element(page.getByRole('heading', { name: 'Цвет и смысл', exact: true }))
-			.toBeVisible();
+		await expect.element(page.getByTestId('game-stub')).toBeVisible();
 		const backIdle = page.getByRole('button', { name: 'Назад' });
 		await expect.element(backIdle).toBeEnabled();
 		await backIdle.click();
@@ -144,9 +140,7 @@ describe('tests about — Назад ведёт на /home в потоковом
 
 		await mountPage({ slug: 'stroop' });
 
-		await expect
-			.element(page.getByRole('heading', { name: 'Цвет и смысл', exact: true }))
-			.toBeVisible();
+		await expect.element(page.getByTestId('game-stub')).toBeVisible();
 		const back = page.getByRole('button', { name: 'Назад' });
 		await expect.element(back).toBeEnabled();
 		await back.click();
@@ -162,15 +156,13 @@ describe('tests about — from=ai прокидывается в навигаци
 		navMocks.url.searchParams = new URLSearchParams('from=ai');
 		await mountPage({ slug: 'stroop' });
 
-		await expect
-			.element(page.getByRole('heading', { name: 'Цвет и смысл', exact: true }))
-			.toBeVisible();
+		await expect.element(page.getByTestId('game-stub')).toBeVisible();
 
 		const back = page.getByRole('button', { name: 'Назад' });
 		await back.click();
 		expect(navMocks.goto).toHaveBeenCalledWith('/tests?from=ai', { invalidateAll: false });
 
-		const start = page.getByRole('button', { name: 'Начать' });
+		const start = page.getByRole('button', { name: 'Перейти к прохождению' });
 		await start.click();
 		expect(navMocks.goto).toHaveBeenCalledWith('/tests/stroop/playground?from=ai', {
 			invalidateAll: false
@@ -181,11 +173,9 @@ describe('tests about — from=ai прокидывается в навигаци
 		navMocks.url.searchParams = new URLSearchParams('gtoSessionId=42&from=ai');
 		await mountPage({ slug: 'stroop' });
 
-		await expect
-			.element(page.getByRole('heading', { name: 'Цвет и смысл', exact: true }))
-			.toBeVisible();
+		await expect.element(page.getByTestId('game-stub')).toBeVisible();
 
-		await page.getByRole('button', { name: 'Начать' }).click();
+		await page.getByRole('button', { name: 'Перейти к прохождению' }).click();
 		expect(navMocks.goto).toHaveBeenCalledWith(
 			'/tests/stroop/playground?gtoSessionId=42&from=ai',
 			{
@@ -200,9 +190,7 @@ describe('tests about — StreamingBadge удалён со страницы', ()
 		startStreaming(STREAM_TESTS, {});
 		await mountPage({ slug: 'stroop' });
 
-		await expect
-			.element(page.getByRole('heading', { name: 'Цвет и смысл', exact: true }))
-			.toBeVisible();
+		await expect.element(page.getByTestId('game-stub')).toBeVisible();
 		await expect.element(page.getByText('Потоковое прохождение')).not.toBeInTheDocument();
 	});
 

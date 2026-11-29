@@ -1,4 +1,7 @@
 <script lang="ts">
+	import TrialChart from '$lib/components/charts/TrialChart.svelte';
+	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
+	import { accuracyMetric, timeMetric } from '$lib/components/charts/result-metrics';
 	import type { MunsterbergResult } from './types';
 
 	let { results }: { results: MunsterbergResult[] } = $props();
@@ -10,17 +13,24 @@
 	);
 </script>
 
-<div class="flex flex-col items-center">
-	<p><b>Время прохождения:</b> {time} с</p>
-	<p><b>Отгадано слов:</b> {results.filter((x) => x.guessed).length}/{results.length}</p>
-
-	{#each results as result (result.attempt)}
-		<p>
-			<b>{result.word}</b>:
-			<span class={result.guessed ? 'text-green-400' : 'text-red-500'}>
-				{result.guessed ? 'отгадано' : 'не отгадано'}
-			</span>
-			{result.guessed ? `за ${result.time} мс` : ''}
-		</p>
-	{/each}
+<div class="w-full space-y-4">
+	<ResultMetrics
+		metrics={[
+			accuracyMetric(
+				results.filter((row) => row.guessed).length,
+				results.length,
+				'Найдено слов'
+			),
+			timeMetric(results.length ? time : null, 'Время поиска', 'с')
+		]}
+	/>
+	<TrialChart
+		label="Время поиска по словам"
+		points={results.map((row, index) => ({
+			x: index + 1,
+			y: row.guessed ? row.time : null,
+			correct: row.guessed,
+			stimulus: row.word
+		}))}
+	/>
 </div>

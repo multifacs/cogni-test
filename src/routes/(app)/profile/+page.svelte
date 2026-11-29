@@ -8,7 +8,7 @@
 	import { pushService } from '$lib/pushService';
 	import { isSubscribed } from '$lib/utils/push';
 	import MetricTile from './components/MetricTile.svelte';
-	import { translate } from '$lib/utils/common';
+	import CognitiveSkillsChart from '$lib/components/ui/CognitiveSkillsChart.svelte';
 
 	let {
 		data
@@ -99,30 +99,8 @@
 	}
 </script>
 
-<main class="main flex flex-col items-center justify-center-safe">
-	<section class="w-full rounded-2xl bg-white p-4">
-		<h2 class="text-xl font-semibold">Когнитивные навыки</h2>
-		<p class="my-2 text-sm">
-			Шкала выполнения заданий 0–100. Среднее последних зачтённых результатов каждого задания.
-		</p>
-		<dl class="grid gap-3 sm:grid-cols-2">
-			{#each data.cognitiveSkills ?? [] as skill (skill.skill)}<div>
-					<dt>{translate(skill.skill)}</dt>
-					<dd>
-						{skill.score === null
-							? 'Нет замера'
-							: skill.score}{#if skill.updatedAt}<span
-								class="ml-2 text-xs text-slate-500"
-								>Обновлён {new Date(
-									skill.updatedAt.includes('T')
-										? skill.updatedAt
-										: skill.updatedAt.replace(' ', 'T') + 'Z'
-								).toLocaleDateString('ru-RU')}</span
-							>{/if}
-					</dd>
-				</div>{/each}
-		</dl>
-	</section>
+<main class="main flex flex-col items-center justify-center-safe gap-4 sm:gap-6">
+	<CognitiveSkillsChart skills={data.cognitiveSkills ?? []} />
 	{#await user}
 		<div class="flex justify-center p-8">
 			<p>Загрузка...</p>

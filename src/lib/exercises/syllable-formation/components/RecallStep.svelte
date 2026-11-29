@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Button from '$lib/components/ui/Button.svelte';
+	import { stimulusFeedback } from '$lib/cognitive/interaction-feedback';
 	import StepTimer from './StepTimer.svelte';
 
 	let {
@@ -8,6 +9,7 @@
 		association,
 		deadline,
 		now,
+		limitMs,
 		value = '',
 		onInput,
 		onSubmit
@@ -17,24 +19,26 @@
 		association: string;
 		deadline: number;
 		now: number;
+		limitMs: number;
 		value?: string;
 		onInput: (value: string) => void;
 		onSubmit: () => void;
 	} = $props();
 </script>
 
-<div class="flex w-full flex-col items-center gap-4 sm:gap-6">
-	<StepTimer {deadline} {now} />
+<div class="w-full space-y-4 sm:space-y-5">
+	<StepTimer {deadline} {now} {limitMs} />
 
-	<h2 class="text-center text-lg text-[var(--main-text-color)] sm:text-2xl">
-		Ассоциация {index} из {total}
+	<h2 class="text-center text-sm font-medium text-slate-600">
+		Восстановление · {index} из {total}
 	</h2>
 
 	<p
 		data-testid="recall-association"
-		class="text-center text-2xl font-bold tracking-wide text-[var(--main-text-color)] sm:text-4xl"
+		use:stimulusFeedback={index}
+		class="flex min-h-24 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-center text-2xl font-semibold wrap-anywhere text-slate-900 sm:text-3xl"
 	>
-		{association}
+		{association.trim() || 'Ассоциация не записана'}
 	</p>
 
 	<form
@@ -44,23 +48,26 @@
 			onSubmit();
 		}}
 	>
-		<label class="text-sm text-[var(--main-text-color)] sm:text-base" for="recall-input">
-			Запишите сочетание, которое вы запомнили с этой ассоциацией
+		<label
+			class="text-center text-sm font-medium text-slate-700 sm:text-base"
+			for="recall-input"
+		>
+			Восстановите исходное сочетание
 		</label>
 		<!-- Ввод фокусируется при смене шага упражнения с ограниченным временем. -->
 		<!-- svelte-ignore a11y_autofocus -->
 		<input
 			id="recall-input"
-			class="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-center text-lg text-white placeholder:text-white/50 focus:ring-2 focus:ring-white/40 focus:outline-hidden sm:text-xl"
+			class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-center text-lg text-slate-900 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-blue-600 sm:text-xl"
 			type="text"
 			autocomplete="off"
 			autofocus
-			placeholder="например: бакоми лотесу"
+			placeholder="Введите сочетание"
 			{value}
 			oninput={(e) => onInput(e.currentTarget.value)}
 		/>
 		<p class="text-xs text-[var(--main-text-color)] opacity-70 sm:text-sm">
-			Регистр и пробелы не учитываются — дефисы можно ставить как удобно.
+			Регистр, пробелы и дефисы не влияют на сравнение.
 		</p>
 		<Button color="green" type="submit">Ответить</Button>
 	</form>

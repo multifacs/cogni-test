@@ -2,7 +2,7 @@
 
 ## Design
 
-Rotation uses a single `rotation_attempt` table where **each row = one answered task**.
+Rotation uses a single `rotation_attempt` table where **each row = one presented task**.
 All rows from one game session share the same `session_id` FK pointing to the `session` table.
 
 Summary metrics (accuracy, total/avg time, timeouts, per-difficulty breakdown) are
@@ -15,15 +15,15 @@ pattern used by every other exercise.
 | Column             | SQLite type | Drizzle type                       | Description                                        |
 | ------------------ | ----------- | ---------------------------------- | -------------------------------------------------- |
 | `id`               | TEXT (PK)   | `text`                             | Short-UUID primary key                             |
-| `task_index`       | INTEGER     | `integer`                          | Task number within the session (1..9)              |
+| `task_index`       | INTEGER     | `integer`                          | Task number within the session (1..10; legacy: 1..9)              |
 | `difficulty_level` | INTEGER     | `integer`                          | 1 / 2 / 3                                          |
 | `grid_size`        | INTEGER     | `integer`                          | Voxel grid size: 3 / 4 / 6 (matches difficulty)    |
 | `selected_index`   | INTEGER     | `integer` (nullable)               | Which option the user picked (null = timeout)      |
 | `correct_index`    | INTEGER     | `integer`                          | Index of the correct option                        |
 | `is_correct`       | INTEGER     | `integer({ mode: 'boolean' })`     | Whether the user answered correctly                |
 | `response_time_ms` | INTEGER     | `integer`                          | Per-task response time in ms                       |
-| `timed_out`        | INTEGER     | `integer({ mode: 'boolean' })`     | Whether the 15 s per-task timer expired            |
-| `seed`             | TEXT        | `text`                             | Random seed (allows replaying the exact same task) |
+| `timed_out`        | INTEGER     | `integer({ mode: 'boolean' })`     | Whether the per-task timer expired (30 s; legacy 15 s)            |
+| `seed`             | TEXT        | `text`                             | Seed used with the level to reconstruct both reference projections and the answer options |
 | `session_id`       | TEXT (FK)   | `text` → `session.id`              | Links all tasks from one game session together     |
 | `created_at`       | TEXT        | `text` (default CURRENT_TIMESTAMP) | Row creation timestamp                             |
 

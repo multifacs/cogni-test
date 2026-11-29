@@ -5,12 +5,20 @@ import { db } from '$lib/server/db';
 import { session } from '$lib/server/db/schema';
 
 // Import Drizzle ORM helpers
-import { eq, inArray, sql, and } from 'drizzle-orm';
+import { eq, inArray, sql, and, or, notInArray, isNull } from 'drizzle-orm';
+
+import { trainerTests } from '$lib/cognitive/versions';
+
+export const isTrainerResult = sql`coalesce(json_extract(${session.meta}, '$.catalog_version'), '') = '1'`;
+export const isAgeResult = and(sql`not (${isTrainerResult})`, isNull(session.gtoSessionId));
+
+export type Battery = 'age' | 'trainer';
 
 // Fetch a count of sessions per test type for a user
 export async function getTestSessionCounts(
 	userId: string, // ID of the user whose sessions we are counting
-	testTypes?: string[] // Optional list of test types to filter by
+	testTypes?: string[], // Optional list of test types to filter by
+	battery: Battery = 'age'
 ): Promise<Record<string, number>> {
 	// Build the WHERE condition dynamically
 	const whereCondition =
@@ -32,7 +40,15 @@ export async function getTestSessionCounts(
 		// Specify the table
 		.from(session)
 		// Apply the dynamically built WHERE condition
-		.where(whereCondition)
+		.where(
+			and(
+				whereCondition,
+				or(
+					notInArray(session.testType, [...trainerTests]),
+					battery === 'age' ? isAgeResult : isTrainerResult
+				)
+			)
+		)
 		// Group results by test type so count(*) works per type
 		.groupBy(session.testType);
 

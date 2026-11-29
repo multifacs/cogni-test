@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { trainerTestType } from '$lib/cognitive/versions';
+	import InstructionText from '$lib/cognitive/InstructionText.svelte';
 	import { instructions } from '$lib/cognitive/instructions';
 	import AsyncView from '$lib/cognitive/AsyncView.svelte';
 	import catalog from '$lib/cognitive/catalog.json';
@@ -11,19 +13,33 @@
 	const { data } = $props();
 	const slug = $derived(data.slug);
 	const exercise = $derived(exerciseRegistry[slug]);
+	const originalType = $derived(trainerTestType(slug));
+	const task = $derived(
+		catalog.tasks.find((entry) =>
+			originalType
+				? entry.section === 'tests' && entry.id === originalType
+				: entry.section === 'exercises' && entry.id === slug
+		)
+	);
 
 	const componentPromise = $derived(exercise?.about());
 
 	// GTO session integration
-	const gtoSessionId = $derived(page.url.searchParams.get('gtoSessionId') ?? undefined);
+	const gtoSessionId = $derived(page.url.searchParams.get('gtoSessionId'));
+	const daily = $derived(page.url.searchParams.get('daily'));
+	const launchQuery = $derived(
+		gtoSessionId
+			? `?gtoSessionId=${encodeURIComponent(gtoSessionId)}`
+			: daily
+				? `?daily=${encodeURIComponent(daily)}`
+				: ''
+	);
 
 	import type { PathnameWithSearchOrHash } from '$app/types';
 	import Card from '$lib/components/ui/Card.svelte';
 
 	const playgroundUrl = $derived(
-		(gtoSessionId
-			? `/exercises/${slug}/playground?gtoSessionId=${gtoSessionId}`
-			: `/exercises/${slug}/playground`) satisfies PathnameWithSearchOrHash
+		`/exercises/${slug}/playground${launchQuery}` satisfies PathnameWithSearchOrHash
 	);
 </script>
 
@@ -34,12 +50,11 @@
 					class="main flex w-full flex-col items-center justify-center-safe text-justify"
 				>
 					<Card className="w-full max-w-5xl">
-						{#if isCatalogType(slug) || slug === 'campimetry'}<h1>
-								{catalog.tasks.find((t) => t.id === slug)?.title}
-							</h1>
-							<p>
-								{instructions[slug]}
-							</p>{:else}<Component></Component>{/if}
+						{#if originalType || isCatalogType(slug) || slug === 'campimetry'}
+							<InstructionText
+								title={originalType ? exercise.title : task?.title}
+								text={instructions[originalType ?? slug]}
+							/>{:else}<Component></Component>{/if}
 					</Card>
 				</main>
 
@@ -49,18 +64,18 @@
 						<Button color="red" goto="/exercises">Назад</Button>
 						<div></div>
 					</section>
-				{:else if exercise?.result && !gtoSessionId}
+				{:else if exercise?.result && !gtoSessionId && !daily}
 					<section class="low-content grid grid-cols-3 gap-4">
 						<Button color="red" goto="/exercises">Назад</Button>
-						<Button color="green" goto={playgroundUrl}>Начать</Button>
+						<Button color="green" goto={playgroundUrl}>Перейти к прохождению</Button>
 						<Button color="blue" goto={`/exercises/${slug}/results`}>История</Button>
 					</section>
 				{:else}
 					<section class="low-content grid grid-cols-2 gap-4">
 						<Button color="red" goto={gtoSessionId ? '/gto' : '/exercises'}
-							>Назад</Button
+							>{daily ? 'Выйти из тренировки' : 'Назад'}</Button
 						>
-						<Button color="green" goto={playgroundUrl}>Начать</Button>
+						<Button color="green" goto={playgroundUrl}>Перейти к прохождению</Button>
 					</section>
 				{/if}
 			{:else}

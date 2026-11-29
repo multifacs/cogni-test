@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
+	import { stimulusFeedback } from '$lib/cognitive/interaction-feedback';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { NumericStroopGame } from './logic/numeric-stroop-game';
@@ -43,6 +45,7 @@
 	});
 	let timeLeft = $state(0);
 	let isGameOver = $state(false);
+	let stimulusNumber = $state(1);
 
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let endTime = 0;
@@ -57,6 +60,7 @@
 			game = new NumericStroopGame();
 		}
 		isGameOver = false;
+		stimulusNumber = 1;
 
 		currentTask = game.getCurrentTask();
 		game.startNextTask();
@@ -72,7 +76,9 @@
 	}
 
 	function handleAnswer(answer: Side) {
+		if (isGameOver) return;
 		game.handleAnswer(answer);
+		stimulusNumber++;
 		currentTask = game.getCurrentTask();
 		game.startNextTask();
 	}
@@ -89,9 +95,12 @@
 	});
 </script>
 
-<div class="top-bar flex items-center justify-center">
-	<div class="timer">⏱ {timeLeft} сек</div>
-</div>
+<ProgressBar
+	min={0}
+	max={Math.ceil(durationMs / 1000)}
+	progress={timeLeft}
+	remainingSeconds={timeLeft}
+/>
 
 <h2 class="text-center">
 	{currentTask.background === 'yellow'
@@ -102,6 +111,7 @@
 <div
 	class="stimulus-panel flex items-baseline justify-center gap-16 rounded-2xl px-12 py-6"
 	data-rule={currentTask.background}
+	use:stimulusFeedback={stimulusNumber}
 	style="background-color: {BACKGROUND_COLORS[currentTask.background]};"
 >
 	<span class="number" style="font-size: {currentTask.left.size === 'big' ? '6rem' : '3rem'};"
@@ -118,10 +128,6 @@
 </div>
 
 <style>
-	.timer {
-		font-size: 1.2rem;
-	}
-
 	.number {
 		line-height: 1;
 		user-select: none;

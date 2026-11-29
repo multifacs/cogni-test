@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
+	import { accuracyMetric, timeMetric } from '$lib/components/charts/result-metrics';
 	import Chart from 'chart.js/auto';
 	import annotationPlugin from 'chartjs-plugin-annotation';
 
@@ -36,9 +38,7 @@
 
 	let chart: Chart | undefined;
 
-	let allTime = $state(0);
 	let avg = $state(0);
-	let accuracy = $state(0);
 	let stroopEffect = $state<number | null>(null);
 
 	function average(numbers: number[]): number {
@@ -61,20 +61,6 @@
 		const parsedResults: ChartPoint[] = getResults(testType, results);
 
 		avg = average(parsedResults.map((el) => el.y));
-		allTime = Math.round(
-			parsedResults.reduce((accumulator, currentValue) => accumulator + currentValue.y, 0) /
-				1000
-		);
-		accuracy =
-			parsedResults.length === 0
-				? 0
-				: Math.round(
-						(parsedResults.filter((el) => el.isCorrect).length / parsedResults.length) *
-							100
-					);
-
-		// Эффект Струпа: среднее время реакции на неконгруэнтных парах
-		// минус среднее на конгруэнтных. Пустая подвыборка → нет эффекта.
 		const congruentTimes = parsedResults.filter((el) => el.raw.congruent).map((el) => el.y);
 		const incongruentTimes = parsedResults.filter((el) => !el.raw.congruent).map((el) => el.y);
 		stroopEffect =
@@ -186,6 +172,10 @@
 						ticks: {
 							maxRotation: 0,
 							minRotation: 0,
+							callback: (index) => {
+								const pair = parsedResults[Number(index)]?.raw;
+								return pair ? `${pair.leftValue} · ${pair.rightValue}` : '';
+							},
 							color: (ctx) => {
 								const point = parsedResults[ctx.index];
 								if (!point) return getCSSVar('--main-text-color');
@@ -214,8 +204,10 @@
 	});
 </script>
 
-<p>Время прохождения теста: {allTime} с</p>
-<p class="padding-bottom: 1rem;">Среднее время реакции: {avg} мc</p>
-<p>Точность: {accuracy} %</p>
-<p>Эффект Струпа: {stroopEffect === null ? '—' : `${stroopEffect} мс`}</p>
+<ResultMetrics
+	metrics={[
+		accuracyMetric(results.filter((row) => row.isCorrect).length, results.length),
+		timeMetric(results.length ? avg : null)
+	]}
+/>
 <canvas bind:this={canvas}></canvas>

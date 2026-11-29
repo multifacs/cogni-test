@@ -1,5 +1,10 @@
+import { evaluateNBackRows } from '$lib/exercises/nback-stream/quality';
+import type { NBackTrialRow } from '$lib/exercises/nback-stream/types';
+import { isAgeResult, isTrainerResult, type Battery } from './test';
 import { isCatalogType, sessionToTask } from '$lib/cognitive/tasks';
 import { validateStream } from '$lib/cognitive/validation';
+import { trainerTests } from '$lib/cognitive/versions';
+import { readTrainerTrials, writeTrainerV2 } from '../trainer-v2';
 import { cognitiveTrialNew } from '../models/cognitive-new';
 import { protocolTrialNew } from '../models/cognitive-new';
 import { protocolTrial } from '../models/protocol';
@@ -169,6 +174,7 @@ async function insertAttempts(
 ): Promise<void> {
 	const insertAttempt = attemptTableMap[sessionType];
 	if (!insertAttempt) throw new Error(`Unknown session type: ${sessionType}`);
+	if (!attempts.length) return;
 	await db.insert(insertAttempt).values(
 		attempts.map((attempt) => ({
 			...attempt,
@@ -206,7 +212,9 @@ export async function postResult(
 			await tx
 				.insert(session)
 				.values({ id, testType: sessionType, userId, meta: JSON.stringify(payload.meta) });
-			if (payload.results.length)
+			if (trainerTests.includes(sessionType)) {
+				await writeTrainerV2(tx, id, sessionType, payload.results);
+			} else if (payload.results.length) {
 				await tx.insert(cognitiveTrialNew).values(
 					payload.results.map((t) => ({
 						sessionId: id,
@@ -214,6 +222,7 @@ export async function postResult(
 						data: t
 					}))
 				);
+			}
 		});
 		return id;
 	}
@@ -244,7 +253,16 @@ export async function postResult(
 		return id;
 	}
 	const hasMeta = 'meta' in results;
-	const meta = hasMeta ? JSON.stringify((results as AnyMetaResult).meta) : undefined;
+	const attempts = hasMeta ? results.results : results;
+	let meta = hasMeta ? JSON.stringify((results as AnyMetaResult).meta) : undefined;
+	if (sessionType === 'nbackExercise') {
+		const evaluation = evaluateNBackRows(attempts as NBackTrialRow[]);
+		meta = JSON.stringify({
+			nback_version: '1',
+			eligible_for_profile: String(evaluation.valid),
+			score: JSON.stringify(evaluation.score)
+		});
+	}
 
 	const sessionId = providedSessionId ?? generate();
 
@@ -275,7 +293,6 @@ export async function postResult(
 					return sessionId;
 				}
 				// half-crash: session row inserted, attempts weren't → backfill
-				const attempts = hasMeta ? results.results : results;
 				await insertAttempts(sessionId, sessionType, attempts);
 				return sessionId;
 			}
@@ -283,7 +300,6 @@ export async function postResult(
 		throw err;
 	}
 
-	const attempts = hasMeta ? results.results : results;
 	await insertAttempts(sessionId, sessionType, attempts);
 	return sessionId;
 }
@@ -302,11 +318,20 @@ export async function getSessionList(
 
 export async function getResults(
 	sessionType: AnySessionType,
-	userId: string
+	userId: string,
+	battery?: Battery
 ): Promise<SessionResult[]> {
 	const sessions = await db.query.session.findMany({
 		where: (fields, { eq, and }) =>
-			and(eq(fields.testType, sessionType), eq(fields.userId, userId)),
+			and(
+				eq(fields.testType, sessionType),
+				eq(fields.userId, userId),
+				battery === 'age'
+					? isAgeResult
+					: battery === 'trainer'
+						? isTrainerResult
+						: undefined
+			),
 		orderBy: (fields, { desc }) => desc(fields.createdAt)
 	});
 
@@ -317,32 +342,43 @@ export async function getResults(
 	const orderBy = orderByMap[sessionType];
 	if (!orderBy) throw new Error(`Unknown session type: ${sessionType}`);
 
+	const runs = sessions.map((run) => ({
+		...run,
+		parsedMeta: run.meta ? JSON.parse(run.meta) : undefined
+	}));
+	const versioned = await readTrainerTrials(
+		db,
+		runs.filter((run) => run.parsedMeta?.catalog_version === '1')
+	);
 	const results = [];
 
-	for (const s of sessions) {
-		const sessionMeta = s.meta ? JSON.parse(s.meta) : undefined;
+	for (const s of runs) {
+		const sessionMeta = s.parsedMeta;
+		if (sessionMeta?.catalog_version === '1') {
+			results.push({
+				sessionId: s.id,
+				createdAt: s.createdAt,
+				attempts: versioned.get(s.id) ?? [],
+				meta: sessionMeta
+			});
+			continue;
+		}
 		const selectedTable =
-			sessionMeta?.catalog_version === '1'
-				? db.query.cognitiveTrialNew
-				: isProtocolType(sessionType) && sessionMeta?.protocol_version === '2'
-					? db.query.protocolTrialNew
-					: attemptTable;
+			isProtocolType(sessionType) && sessionMeta?.protocol_version === '2'
+				? db.query.protocolTrialNew
+				: attemptTable;
 		const attempts = await selectedTable.findMany({
 			where: (fields: Record<string, AnyColumn>) => eq(fields.sessionId, s.id),
-			orderBy:
-				sessionMeta?.catalog_version === '1'
-					? (f: Record<string, AnyColumn>) => asc(f.trialIndex)
-					: orderBy
+			orderBy
 		});
 
 		results.push({
 			sessionId: s.id,
 			createdAt: s.createdAt,
-			attempts:
-				isProtocolType(sessionType) || sessionMeta?.catalog_version === '1'
-					? attempts.map((row: { data: unknown }) => row.data)
-					: attempts,
-			meta: s.meta ? JSON.parse(s.meta) : undefined
+			attempts: isProtocolType(sessionType)
+				? attempts.map((row: { data: unknown }) => row.data)
+				: attempts,
+			meta: sessionMeta
 		});
 	}
 
@@ -353,6 +389,6 @@ export async function getLastResult(
 	sessionType: AnySessionType,
 	userId: string
 ): Promise<SessionResult | null> {
-	const all = await getResults(sessionType, userId);
+	const all = await getResults(sessionType, userId, 'age');
 	return all[0] ?? null;
 }

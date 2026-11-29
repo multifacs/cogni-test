@@ -59,11 +59,12 @@ export class CampimetryGame {
 	 * Handles the player's color selection.
 	 * @param selectedColor The color selected by the player.
 	 */
-	public handleAnswer(delta: number): void {
+	public handleAnswer(delta: number, revised = false, pressesAfterMerge = 0): void {
 		const task = this.getCurrentTask();
 		if (!task) return;
 		const endTime = performance.now();
 		const reactionTime = Math.round(endTime - this.startTime);
+		const increasesAwayFromBackground = task.stage === 1 ? task.op === '+' : task.op === '-';
 
 		this.results.push({
 			attempt: task.attempt,
@@ -73,10 +74,13 @@ export class CampimetryGame {
 			channel: task.channel,
 			op: task.op,
 			delta: delta,
-			maxDelta:
-				task.op === '+'
-					? 125 - task.color.channelValue(task.channel)
-					: 125 + task.color.channelValue(task.channel),
+			...(revised && {
+				maxDelta:
+					increasesAwayFromBackground
+						? 125 - task.color.channelValue(task.channel)
+						: 125 + task.color.channelValue(task.channel)
+			}),
+			...(revised && task.stage === 2 && { pressesAfterMerge }),
 			time: reactionTime
 		});
 		this.currentTaskIndex++;
@@ -135,15 +139,22 @@ export class CampimetryGame {
 	 * Gets the current word and its color.
 	 * @returns The current word and its color.
 	 */
-	public retryTask(changeSilhouette = false): void {
+	public retryTask(): void {
 		const task = this.getCurrentTask();
 		if (!task) return;
-		if (changeSilhouette) {
-			const alternatives = this.silhouettes.filter((s) => s !== task.silhouette);
-			task.silhouette =
-				alternatives[Math.floor(Math.random() * alternatives.length)] ?? task.silhouette;
+		const alternatives = this.silhouettes.filter((s) => s !== task.silhouette);
+		task.silhouette =
+			alternatives[Math.floor(Math.random() * alternatives.length)] ?? task.silhouette;
+		if (task.stage === 1) {
+			const fresh = this.getRandomTask(task.color.getColorName());
+			task.channel = fresh.channel;
+			task.op = fresh.op;
 			const next = this.tasks[this.currentTaskIndex + 1];
-			if (task.stage === 1 && next) next.silhouette = task.silhouette;
+			if (next) {
+				next.silhouette = task.silhouette;
+				next.channel = task.channel;
+				next.op = task.op === '+' ? '-' : '+';
+			}
 		}
 		this.startNextTask();
 	}

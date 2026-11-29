@@ -2,24 +2,28 @@
 	import { onDestroy } from 'svelte';
 	import StreamBoard from './StreamBoard.svelte';
 	import type { Domain, TargetFeature, Stimulus, ClickEvent, NBackTrialRow } from './types';
-	import { generateSequence } from './logic/generator';
+	import { nextStimulus } from './logic/generator';
+	import { domainLabel } from './results-adapter';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 
 	let {
 		gameEnd,
-		sendResults
+		sendResults,
+		dailyDomain
 	}: {
 		gameEnd: () => void;
 		sendResults: (results: NBackTrialRow[]) => void;
+		dailyDomain?: Domain;
 	} = $props();
 
-	let domain = $state<Domain>('figures');
-	let nBack = $state<1 | 2 | 3>(1);
+	let selectedDomain = $state<Domain>('figures');
+	let selectedN = $state<1 | 2 | 3>(1);
+	const domain = $derived(dailyDomain ?? selectedDomain);
+	const nBack = $derived(dailyDomain ? 2 : selectedN);
 	let target = $state<TargetFeature>('shape');
 	const DURATION_MS = 60_000;
 
-	let phase = $state<'config' | 'countdown' | 'running' | 'done'>('config');
-	let countdown = $state(3);
+	let phase = $state<'config' | 'running' | 'done'>('config');
 	let seq: Stimulus[] = [];
 	let idx = 0;
 	let current = $state<Stimulus | null>(null);
@@ -27,7 +31,7 @@
 	let lastClickTs: number | null = null;
 	let startAt = 0;
 	let stimShownAt = 0;
-	let remainSec = $state(60);
+	let remainingMs = $state(DURATION_MS);
 	let tickTimer: ReturnType<typeof setInterval> | undefined;
 
 	function pickTargetForFigures(): TargetFeature {
@@ -35,47 +39,29 @@
 	}
 
 	function start() {
-		const actualTarget: TargetFeature =
-			domain === 'numbers' ? 'number' : pickTargetForFigures();
-		target = actualTarget;
-		seq = generateSequence({
-			domain,
-			nBack,
-			target: actualTarget,
-			totalCount: 100,
-			matchRatio: 0.3
-		});
-		phase = 'countdown';
-		countdown = 3;
-		const t = setInterval(() => {
-			countdown -= 1;
-			if (countdown <= 0) {
-				clearInterval(t);
-				run();
-			}
-		}, 1000);
-	}
-
-	function run() {
+		target =
+			domain === 'figures' ? pickTargetForFigures() : domain === 'emoji' ? 'emoji' : 'number';
+		seq = [nextStimulus(domain, nBack, target, [])];
 		phase = 'running';
 		startAt = Date.now();
 		idx = 0;
 		current = seq[idx];
 		stimShownAt = Date.now();
-		remainSec = 60;
+		remainingMs = DURATION_MS;
 		tickTimer = setInterval(() => {
 			const left = Math.max(0, DURATION_MS - (Date.now() - startAt));
-			remainSec = Math.ceil(left / 1000);
+			remainingMs = left;
 			if (left <= 0) finish();
 		}, 200);
 	}
 
 	function advance() {
-		idx += 1;
-		if (idx >= seq.length) {
+		if (Date.now() - startAt >= DURATION_MS) {
 			finish();
 			return;
 		}
+		seq.push(nextStimulus(domain, nBack, target, seq));
+		idx += 1;
 		current = seq[idx];
 		stimShownAt = Date.now();
 	}
@@ -91,6 +77,10 @@
 		if (has) return;
 
 		const now = Date.now();
+		if (now - startAt >= DURATION_MS) {
+			finish();
+			return;
+		}
 		const truth = current.truth!;
 		const isYes = ans === 'yes';
 		const isCorrect = (isYes && truth) || (!isYes && !truth);
@@ -102,7 +92,7 @@
 			stimIndex: current.idx,
 			domain,
 			nBack,
-			target: domain === 'numbers' ? 'number' : target,
+			target: target,
 			answer: ans,
 			truth,
 			isCorrect,
@@ -121,7 +111,7 @@
 		phase = 'done';
 		const totalStimuli = seq.length;
 		const actualDurationMs = Math.min(DURATION_MS, Date.now() - startAt);
-		const actualTarget = domain === 'numbers' ? 'number' : target;
+		const actualTarget = target;
 
 		const trialRows: NBackTrialRow[] = clicks.map((c, i) => ({
 			clickIndex: i + 1,
@@ -142,97 +132,86 @@
 		gameEnd();
 	}
 
-	onDestroy(() => clearInterval(tickTimer));
-
-	function getHintText(): string {
-	if (domain === 'figures') {
-		return nBack === 1
-			? 'Запомните первую фигуру'
-			: nBack === 2
-				? 'Запомните первые две фигуры'
-				: 'Запомните первые три фигуры';
-	}
-	// numbers
-	return nBack === 1
-		? 'Запомните первое число'
-		: nBack === 2
-			? 'Запомните первые два числа'
-			: 'Запомните первые три числа';
-}
+	onDestroy(() => {
+		clearInterval(tickTimer);
+	});
 </script>
 
-{#if phase === 'config'}
+{#if phase === 'config' && dailyDomain}
+	<div class="flex flex-col items-center gap-4 text-center">
+		<h2 class="text-xl font-semibold">Повторы в ряду</h2>
+		<p>{domainLabel(dailyDomain)} · сравнивайте на 2 позиции назад</p>
+		<button class="btn" onclick={start}>Готов</button>
+	</div>
+{:else if phase === 'config'}
 	<div class="flex flex-col gap-4">
 		<h2 class="text-center text-xl font-semibold">Выберите режим</h2>
-		<div class="grid max-w-xl grid-cols-2 gap-4">
+		<div class="grid max-w-xl grid-cols-3 gap-2">
 			<button
 				class="card {domain === 'figures' ? 'selected' : ''}"
-				onclick={() => (domain = 'figures')}
+				aria-pressed={domain === 'figures'}
+				onclick={() => (selectedDomain = 'figures')}
 			>
 				<div class="mb-2 text-3xl">⬢</div>
 				<div class="font-medium">Фигуры</div>
 			</button>
 			<button
 				class="card {domain === 'numbers' ? 'selected' : ''}"
-				onclick={() => (domain = 'numbers')}
+				aria-pressed={domain === 'numbers'}
+				onclick={() => (selectedDomain = 'numbers')}
 			>
 				<div class="mb-2 text-3xl">7</div>
 				<div class="font-medium">Числа</div>
 			</button>
+			<button
+				class="card {domain === 'emoji' ? 'selected' : ''}"
+				aria-pressed={domain === 'emoji'}
+				onclick={() => (selectedDomain = 'emoji')}
+			>
+				<div class="mb-2 text-3xl" aria-hidden="true">😀</div>
+				<div class="font-medium">Эмодзи</div>
+			</button>
 		</div>
 
-		<div class="grid max-w-xl grid-cols-3 gap-4">
-			<button class="card {nBack === 1 ? 'selected' : ''}" onclick={() => (nBack = 1)}
-				><div class="text-2xl">на 1 раньше</div></button
+		<div class="grid max-w-xl grid-cols-3 gap-2">
+			<button class="card {nBack === 1 ? 'selected' : ''}" onclick={() => (selectedN = 1)}
+				><div class="text-sm sm:text-lg">на 1 раньше</div></button
 			>
-			<button class="card {nBack === 2 ? 'selected' : ''}" onclick={() => (nBack = 2)}
-				><div class="text-2xl">на 2 раньше</div></button
+			<button class="card {nBack === 2 ? 'selected' : ''}" onclick={() => (selectedN = 2)}
+				><div class="text-sm sm:text-lg">на 2 раньше</div></button
 			>
-			<button class="card {nBack === 3 ? 'selected' : ''}" onclick={() => (nBack = 3)}
-				><div class="text-2xl">на 3 раньше</div></button
+			<button class="card {nBack === 3 ? 'selected' : ''}" onclick={() => (selectedN = 3)}
+				><div class="text-sm sm:text-lg">на 3 раньше</div></button
 			>
 		</div>
 
 		<div class="flex w-full justify-center gap-4 pt-2">
-			<button class="btn" onclick={start}>Далее</button>
+			<button class="btn" onclick={start}>Готов</button>
 		</div>
-	</div>
-{:else if phase === 'countdown'}
-	<div class="grid place-items-center p-10 text-center">
-		<div class="mb-2 text-lg opacity-80">Задание</div>
-		<div class="mb-6 text-2xl font-semibold">
-			{#if domain === 'figures'}
-				Сравнение по {target === 'shape' ? 'форме' : 'цвету'}
-			{:else}
-				Сравнивайте числовые значения
-			{/if}
-		</div>
-		<div class="text-6xl font-bold">{countdown}</div>
 	</div>
 {:else if phase === 'running'}
-	<div class="space-y-6 p-6">
+	<div class="w-full max-w-sm space-y-4 px-2 text-center">
 		<div class="text-center text-lg font-semibold">
 			{#if domain === 'figures'}
-				{target === 'shape' ? 'Форма такая' : 'Цвет такой'} же, как {nBack}-ход(а) назад?
+				{target === 'shape' ? 'Форма такая' : 'Цвет такой'} же, как {nBack} назад?
+			{:else if domain === 'emoji'}
+				Эмодзи такой же, как {nBack} назад?
 			{:else}
-				Число такое же, как {nBack}-ход(а) назад?
+				Число такое же, как {nBack} назад?
 			{/if}
 		</div>
-		<div class="-mt-1 text-center text-sm opacity-70">Осталось ~ {remainSec} c</div>
-		<ProgressBar min={0} max={60} progress={60 - remainSec} />
-		{#if current && current.truth === null}
-			<div class="hint">
-				{getHintText()} — ответы пока не принимаются. 
-			</div>
-		{/if}
 
+		<ProgressBar
+			min={0}
+			max={DURATION_MS}
+			progress={remainingMs}
+			remainingSeconds={remainingMs / 1000}
+		/>
 		<StreamBoard {current} />
 
 		<div class="flex justify-center gap-4 pt-2">
 			{#if current?.truth === null}
-				<button class="btn primary" onclick={advance} aria-label="Далее (Space)"
-					>Далее</button
-				>
+				<button class="btn primary" onclick={advance}>Запомнил. Следующая</button>
 			{:else}
 				<button class="ans yes" onclick={() => onAnswer('yes')}>Да</button>
 				<button class="ans no" onclick={() => onAnswer('no')}>Нет</button>
@@ -243,7 +222,7 @@
 
 <svelte:window
 	onkeydown={(e) => {
-		if (phase !== 'running') return;
+		if (phase !== 'running' || e.repeat) return;
 		if (current?.truth === null) {
 			if (e.code === 'Space') {
 				e.preventDefault();
@@ -259,7 +238,7 @@
 <style>
 	/* Карточки выбора */
 	.card {
-		padding: 1rem;
+		padding: 0.6rem;
 		border: 1px solid rgba(0, 0, 0, 0.18);
 		border-radius: 1rem;
 		background: #fff;
@@ -313,19 +292,8 @@
 		background-color: #6fcf97;
 		cursor: pointer;
 	}
-	
+
 	.btn.primary {
 		border-color: #3b82f6;
-	}
-
-	/* Инфо-баннер */
-	.hint {
-		border-radius: 12px;
-		background: #fff7ed;
-		border: 1px solid #fed7aa;
-		color: #9a3412;
-		padding: 0.6rem 0.9rem;
-		text-align: center;
-		font-size: 0.95rem;
 	}
 </style>

@@ -1,3 +1,4 @@
+import Chart from 'chart.js/auto';
 import { render, cleanup } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +9,6 @@ import Page from './+page.svelte';
 // в тестовом окружении, и trusted-клик может промахиваться по мишеням
 import '../../../app.css';
 
-import type { SkillMetric } from '$lib/types';
 import { streaming } from '$lib/stores/streaming.svelte';
 
 // ─── Хоистированные моки ──────────────────────────────────────────────
@@ -34,20 +34,6 @@ vi.mock('$app/environment', () => ({
 
 // ─── Фикстуры ─────────────────────────────────────────────────────────
 
-// /home подаёт в донат 6 ПОЛЬЗОВАТЕЛЬСКИХ метрик (остальные читаются как 0)
-const USER_METRIC_KEYS = [
-	'executive_function',
-	'attention',
-	'color_perception',
-	'reaction_speed',
-	'spacial_perception',
-	'memory'
-] as const;
-
-function scoresFor(values: number[]): Partial<Record<SkillMetric, number>> {
-	return Object.fromEntries(USER_METRIC_KEYS.map((m, i) => [m, values[i] ?? 0]));
-}
-
 function makeData(
 	options: {
 		hasData?: boolean;
@@ -57,12 +43,10 @@ function makeData(
 	} = {}
 ) {
 	return {
-		recommendations: [],
-		metricScores:
-			options.hasData !== false
-				? scoresFor([10, 20, 0, 5, 0, 0])
-				: scoresFor(new Array(6).fill(0)),
-		hasData: options.hasData !== false,
+		cognitiveSkills: [
+			{ skill: 'memory', score: options.hasData === false ? null : 30, updatedAt: null },
+			{ skill: 'attention', score: null, updatedAt: null }
+		],
 		hasUnfinishedTests: options.hasUnfinishedTests ?? false,
 		loggedInAdmin: options.loggedInAdmin,
 		predictedAge: options.predictedAge ?? null
@@ -97,30 +81,54 @@ afterEach(async () => {
 
 // ─── Тесты ────────────────────────────────────────────────────────────
 
-describe('/home page — MetricsDonutCard integration', () => {
-	it('renders donut sectors when hasData is true and scores are non-zero', async () => {
-		const data = makeData({ hasData: true });
-		const { container } = await mountPage(data);
-
-		const circles = container.querySelectorAll('circle');
-		expect(circles.length).toBeGreaterThan(0);
+describe('/home page — cognitive skills', () => {
+	it('renders a skill on the absolute 0–100 scale and marks missing measurements', async () => {
+		await mountPage(makeData());
+		const chart = page.getByRole('region', { name: 'Когнитивные навыки' });
+		const figure = chart.getByRole('img', {
+			name: 'Лепестковая диаграмма когнитивных навыков'
+		});
+		await expect.element(figure).toBeVisible();
+		expect(
+			Chart.getChart(figure.element().querySelector('canvas')!)?.data.datasets[0].data
+		).toEqual([30, null]);
+		expect(chart.element().querySelector('details')).toBeNull();
+		expect(chart.element().textContent).toContain('Нет замера');
+		await expect
+			.element(chart.getByRole('link', { name: 'Подробнее в профиле' }))
+			.toHaveAttribute('href', '/profile');
 	});
 
-	it('renders placeholder when hasData is false', async () => {
-		const data = makeData({ hasData: false });
-		const { container } = await mountPage(data);
-
-		expect(container.textContent).toContain('Данных по метрикам нет');
-		expect(container.querySelectorAll('circle')).toHaveLength(0);
+	it('shows an empty state when there are no measurements', async () => {
+		const { container } = await mountPage(makeData({ hasData: false }));
+		expect(container.textContent).toContain(
+			'Оценки появятся после первого замера в ежедневной тренировке'
+		);
+		expect(container.querySelector('[role="meter"]')).toBeNull();
 	});
 
-	it('renders placeholder when hasData is true but all scores are zero', async () => {
-		const data = makeData({ hasData: true });
-		data.metricScores = scoresFor(new Array(6).fill(0));
-		const { container } = await mountPage(data);
-
-		expect(container.textContent).toContain('Данных по метрикам нет');
-		expect(container.querySelectorAll('circle')).toHaveLength(0);
+	it('displays a measured zero as a score', async () => {
+		const data = makeData();
+		data.cognitiveSkills[0].score = 0;
+		await mountPage(data);
+		const figure = page.getByRole('img', { name: 'Лепестковая диаграмма когнитивных навыков' });
+		await expect.element(figure).toBeVisible();
+		expect(
+			Chart.getChart(figure.element().querySelector('canvas')!)?.data.datasets[0].data
+		).toEqual([0, null]);
+	});
+	it('opens the daily training explanation from the question mark', async () => {
+		await mountPage(makeData());
+		const icon = page.getByRole('button', {
+			name: 'Как тренировка влияет на когнитивные навыки'
+		});
+		const button = icon.element();
+		button.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+		await expect
+			.element(page.getByRole('tooltip'))
+			.toHaveTextContent(
+				'Зачтённые результаты ежедневной тренировки обновляют диаграмму когнитивных навыков.'
+			);
 	});
 
 	it('shows undiagnosed branch when hasUnfinishedTests and not admin', async () => {

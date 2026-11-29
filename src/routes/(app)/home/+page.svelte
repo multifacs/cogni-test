@@ -9,7 +9,7 @@
 	import { userStore } from '$lib/stores/user';
 	import AgeCard from '$lib/components/ui/AgeCard.svelte';
 	import RecommendationCard from '$lib/components/ui/RecommendationCard.svelte';
-	import MetricsDonutCard from '$lib/components/ui/MetricsDonutCard.svelte';
+	import CognitiveSkillsChart from '$lib/components/ui/CognitiveSkillsChart.svelte';
 	import { resolve } from '$app/paths';
 	import { requestStreamingStart } from '$lib/stores/streaming.svelte';
 
@@ -140,13 +140,15 @@
 	};
 </script>
 
-<main class="main flex flex-col items-center justify-center-safe">
+<main class="main flex flex-col items-center gap-4 sm:gap-6">
 	<DailyTraining />
 	{#if !undiagnosed}
-		<div class="flex flex-col items-center gap-4 sm:gap-6">
-			<div class="main-content gap-4 sm:gap-6">
-				<AgeCard age={data.predictedAge} {realAge} />
-				<div class="flex flex-col justify-between gap-4 sm:gap-6">
+		<div class="flex w-full max-w-5xl shrink-0 flex-col items-center gap-4 sm:gap-6">
+			<div class="main-content w-full gap-4 sm:gap-6">
+				<div class="age-slot grid">
+					<AgeCard age={data.predictedAge} {realAge} />
+				</div>
+				<div class="skills-slot flex min-w-0 flex-col gap-4 sm:gap-6">
 					<RecommendationCard
 						title="Совет дня"
 						text="Статья: как физическая активность влияет на память"
@@ -154,9 +156,11 @@
 						goto="/materials"
 						button_text="Прочитать"
 					/>
-					<MetricsDonutCard metricScores={data.metricScores} hasData={data.hasData} />
-					<Button color="green" goto="/exercises">Продолжить тренировки</Button>
+					<CognitiveSkillsChart skills={data.cognitiveSkills ?? []} preview />
 				</div>
+				<Button class="training-link" color="green" goto="/exercises"
+					>Продолжить тренировки</Button
+				>
 			</div>
 
 			{#if showInstallButton}
@@ -240,7 +244,16 @@
 	@media (min-width: 1024px) {
 		.main-content {
 			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-			gap: 2rem;
+			grid-template-areas: 'age skills' '. action';
+		}
+		.age-slot {
+			grid-area: age;
+		}
+		.skills-slot {
+			grid-area: skills;
+		}
+		.main-content > :global(.training-link) {
+			grid-area: action;
 		}
 	}
 </style>
