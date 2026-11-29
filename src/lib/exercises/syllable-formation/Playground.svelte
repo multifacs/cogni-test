@@ -44,6 +44,7 @@
 	let deadline = $state<number | null>(null);
 	let currentTime = $state(Date.now());
 	let stepStartedAt = $state(0);
+	let stepTimeout: ReturnType<typeof setTimeout> | undefined;
 
 	// Фолбэк без Date.now() в шаблоне: в фазах memorize/recall deadline всегда задан,
 	// а currentTime обновляется тиками воркера.
@@ -51,23 +52,32 @@
 
 	// Веб-воркер для тиков таймера: корректно работает, когда страница не в фокусе.
 	const intervalWorker = new IntervalWorker();
-	intervalWorker.onmessage = (e) => {
-		if (e.data !== 'tick') return;
-		currentTime = Date.now();
-		if (deadline === null || currentTime < deadline) return;
-		intervalWorker.postMessage('stop');
-		if (phase === 'memorize') timeoutMemorize();
-		else if (phase === 'recall') timeoutRecall();
+	intervalWorker.onmessage = ({ data }) => {
+		if (data === 'tick') updateTimer(Date.now());
 	};
 
+	function updateTimer(now: number) {
+		currentTime = now;
+		if (deadline === null || now < deadline) return;
+		if (phase === 'memorize') commitMemorize(now, true);
+		else if (phase === 'recall') commitRecall(now, true);
+	}
+
+	function handleInput(value: string) {
+		const now = Date.now();
+		if (deadline === null) return;
+		if (now >= deadline) updateTimer(now);
+		else input = value;
+	}
 	function startStep() {
+		clearTimeout(stepTimeout);
 		const now = Date.now();
 		stepStartedAt = now;
 		deadline = now + timeLimitMs;
 		currentTime = now;
 		input = '';
 		error = null;
-		intervalWorker.postMessage('start');
+		stepTimeout = setTimeout(() => updateTimer(Date.now()), timeLimitMs);
 	}
 
 	function startSession() {
@@ -82,125 +92,74 @@
 		rows = [];
 		phase = 'memorize';
 		startStep();
-	}
-
-	function elapsedMs(): number {
-		return Math.min(Date.now() - stepStartedAt, timeLimitMs);
+		intervalWorker.postMessage('start');
 	}
 
 	function submitMemorize() {
-		const record = memorizeRecords[memorizeIndex];
-		const validation = validateAssociation(input, record.pair);
+		const now = Date.now();
+		if (deadline === null || phase !== 'memorize') return;
+		if (now >= deadline) return commitMemorize(now, true);
+		const validation = validateAssociation(input, memorizeRecords[memorizeIndex].pair);
 		if (!validation.valid) {
-			// Инлайн-сообщение; таймер продолжает идти.
 			error =
 				validation.reason === 'empty'
 					? 'Введите ассоциацию'
-					: 'Ассоциация не принята: слишком похожа на сочетание';
+					: 'Ассоциация слишком похожа на сочетание';
 			return;
 		}
-		intervalWorker.postMessage('stop');
-		memorizeRecords[memorizeIndex] = {
-			...record,
-			association: input.trim(),
-			associationMs: elapsedMs(),
-			associationFinishedAt: Date.now()
-		};
-		memorizeIndex += 1;
-		if (memorizeIndex < memorizeRecords.length) {
-			startStep();
-		} else {
-			// В recall идут только пары с придуманной ассоциацией (в перемешанном порядке).
-			const queue = [...memorizeRecords];
-			shuffle(queue);
-			recallQueue = queue;
-			recallIndex = 0;
-			if (recallQueue.length === 0) {
-				finish();
-				return;
-			}
-			phase = 'recall';
-			startStep();
-		}
+		commitMemorize(now, false);
 	}
 
-	/** Таймаут этапа придумывания: ассоциации нет, шаг сразу в результат. */
-	function timeoutMemorize() {
-		const record = memorizeRecords[memorizeIndex];
+	function commitMemorize(now: number, timedOut: boolean) {
 		memorizeRecords[memorizeIndex] = {
-			...record,
-			association: input,
-			associationMs: timeLimitMs,
-			associationTimedOut: true,
-			associationFinishedAt: Date.now()
+			...memorizeRecords[memorizeIndex],
+			association: timedOut ? input : input.trim(),
+			associationMs: timedOut ? timeLimitMs : now - stepStartedAt,
+			associationTimedOut: timedOut,
+			associationFinishedAt: timedOut ? (deadline ?? now) : now
 		};
 		memorizeIndex++;
-		if (memorizeIndex < memorizeRecords.length) startStep();
-		else {
-			const queue = [...memorizeRecords];
-			shuffle(queue);
-			recallQueue = queue;
+		if (memorizeIndex === memorizeRecords.length) {
+			recallQueue = [...memorizeRecords];
+			shuffle(recallQueue);
 			recallIndex = 0;
 			phase = 'recall';
-			startStep();
 		}
+		startStep();
 	}
 
 	function submitRecall() {
+		if (deadline === null || phase !== 'recall') return;
+		const now = Date.now();
+		commitRecall(now, now >= deadline);
+	}
+
+	function commitRecall(now: number, timedOut: boolean) {
 		const record = recallQueue[recallIndex];
-		intervalWorker.postMessage('stop');
+		const phrase = pairToPhrase(record.pair);
 		rows = [
 			...rows,
 			{
 				pairIndex: record.pairIndex,
-				phrase: pairToPhrase(record.pair),
+				phrase,
 				association: record.association,
-				isCorrect: isRecallCorrect(input, pairToPhrase(record.pair)),
-				reactionTimeMs: elapsedMs(),
-				timedOut: false,
+				isCorrect: isRecallCorrect(input, phrase),
+				reactionTimeMs: timedOut ? timeLimitMs : now - stepStartedAt,
+				timedOut,
 				associationMs: record.associationMs,
 				associationTimedOut: record.associationTimedOut ?? false,
 				recallOrder: recallIndex + 1,
 				delayMs: stepStartedAt - (record.associationFinishedAt ?? stepStartedAt),
-				recalledPhrase: input.trim()
+				recalledPhrase: timedOut ? input : input.trim()
 			}
 		];
-		recallIndex += 1;
-		if (recallIndex < recallQueue.length) {
-			startStep();
-		} else {
-			finish();
-		}
+		recallIndex++;
+		if (recallIndex === recallQueue.length) finish();
+		else startStep();
 	}
-
-	/** Таймаут этапа восстановления. */
-	function timeoutRecall() {
-		const record = recallQueue[recallIndex];
-		rows = [
-			...rows,
-			{
-				pairIndex: record.pairIndex,
-				phrase: pairToPhrase(record.pair),
-				association: record.association,
-				isCorrect: isRecallCorrect(input, pairToPhrase(record.pair)),
-				reactionTimeMs: timeLimitMs,
-				timedOut: true,
-				associationMs: record.associationMs,
-				recalledPhrase: input,
-				associationTimedOut: record.associationTimedOut ?? false,
-				recallOrder: recallIndex + 1,
-				delayMs: stepStartedAt - (record.associationFinishedAt ?? stepStartedAt)
-			}
-		];
-		recallIndex += 1;
-		if (recallIndex < recallQueue.length) {
-			startStep();
-		} else {
-			finish();
-		}
-	}
-
 	function finish() {
+		clearTimeout(stepTimeout);
+		intervalWorker.postMessage('stop');
 		deadline = null;
 		// Терминальная фаза: индексы шагов уже за границами массивов,
 		// рендер memorize/recall после завершения недопустим.
@@ -210,21 +169,16 @@
 	}
 
 	onDestroy(() => {
+		clearTimeout(stepTimeout);
 		intervalWorker.postMessage('stop');
 		intervalWorker.terminate();
 	});
 </script>
 
-<div class="flex w-3/4 flex-col items-center gap-6">
+<div class="mx-auto flex w-full max-w-xl flex-col items-center gap-5 p-3 sm:p-5">
 	{#if phase === 'intro'}
-		<h2 class="text-center text-xl text-[var(--main-text-color)] sm:text-2xl">
-			Слогообразование
-		</h2>
-		<p class="text-center text-sm text-[var(--main-text-color)] sm:text-lg">
-			Вам покажут 5 псевдословосочетаний. К каждому придумайте ассоциацию, а затем по
-			ассоциациям восстановите сочетания. На каждый шаг — 2 минуты.
-		</p>
-		<Button color="green" onclick={startSession}>Начать</Button>
+		<h1 class="text-center text-xl font-semibold">Слогообразование</h1>
+		<Button color="green" onclick={startSession}>Готов</Button>
 	{:else if phase === 'memorize'}
 		{@const record = memorizeRecords[memorizeIndex]}
 		<MemorizeStep
@@ -233,9 +187,10 @@
 			phrase={pairToPhrase(record.pair)}
 			deadline={effectiveDeadline}
 			now={currentTime}
+			limitMs={timeLimitMs}
 			{error}
 			value={input}
-			onInput={(v) => (input = v)}
+			onInput={handleInput}
 			onSubmit={submitMemorize}
 		/>
 	{:else if phase === 'recall'}
@@ -246,8 +201,9 @@
 			association={record.association ?? ''}
 			deadline={effectiveDeadline}
 			now={currentTime}
+			limitMs={timeLimitMs}
 			value={input}
-			onInput={(v) => (input = v)}
+			onInput={handleInput}
 			onSubmit={submitRecall}
 		/>
 	{/if}

@@ -350,7 +350,9 @@ export function generateRotationTask(
 export function generateRotationSession(seed?: string): RotationTask[] {
 	const baseSeed =
 		seed ?? `rotation-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-	return SESSION_PLAN.map((difficulty, index) =>
+	const rng = createRng(baseSeed);
+	const plan = [...SESSION_PLAN, pick(rng, ['easy', 'medium', 'hard'] as const)];
+	return sample(rng, plan, plan.length).map((difficulty, index) =>
 		generateRotationTask(difficulty, `${baseSeed}-task-${index + 1}`, index + 1)
 	);
 }

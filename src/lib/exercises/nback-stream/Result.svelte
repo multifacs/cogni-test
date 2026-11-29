@@ -1,8 +1,10 @@
 <script lang="ts">
+	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
+	import { accuracyMetric, averageTime, timeMetric } from '$lib/components/charts/result-metrics';
 	import ResultsChart from './ResultsChart.svelte';
 	import type { ExerciseResults } from '$lib/exercises/types';
 	import type { NBackTrialRow } from './types';
-	import { formatMs, summary, domainLabel } from './results-adapter';
+	import { domainLabel, summary } from './results-adapter';
 
 	let { results }: { results: ExerciseResults } = $props();
 
@@ -10,33 +12,19 @@
 	const s = $derived(summary(rows));
 </script>
 
-<div class="grid grid-cols-4 gap-2 py-2 sm:gap-4">
-	<div
-		class="flex flex-col items-center justify-center rounded-2xl bg-[#364b6c] p-2 text-white sm:p-4"
-	>
-		<span class="mb-1 block text-xs opacity-70 sm:mb-2 sm:text-sm">Верно</span>
-		<strong class="text-base sm:text-2xl">{s.correctCount}/{s.totalClicks}</strong>
-	</div>
-	<div
-		class="flex flex-col items-center justify-center rounded-2xl bg-[#364b6c] p-2 text-white sm:p-4"
-	>
-		<span class="mb-1 block text-xs opacity-70 sm:mb-2 sm:text-sm">Точность</span>
-		<strong class="text-base sm:text-2xl"
-			>{s.totalClicks ? Math.round(s.accuracy * 100) : 0}%</strong
-		>
-	</div>
-	<div
-		class="flex flex-col items-center justify-center rounded-2xl bg-[#364b6c] p-2 text-white sm:p-4"
-	>
-		<span class="mb-1 block text-xs opacity-70 sm:mb-2 sm:text-sm">Среднее время</span>
-		<strong class="text-base sm:text-2xl">{formatMs(s.averageResponseTimeMs)}</strong>
-	</div>
-	<div
-		class="flex flex-col items-center justify-center rounded-2xl bg-[#364b6c] p-2 text-white sm:p-4"
-	>
-		<span class="mb-1 block text-xs opacity-70 sm:mb-2 sm:text-sm">{s.nBack}-back</span>
-		<strong class="text-base sm:text-2xl">{domainLabel(s.domain)}</strong>
-	</div>
+<div class="w-full space-y-4">
+	{#if rows.length}<p class="text-sm text-slate-600">
+			{domainLabel(s.domain)} · N = {s.nBack}
+		</p>{/if}
+	<ResultMetrics
+		metrics={[
+			accuracyMetric(s.correctCount, s.totalClicks),
+			timeMetric(
+				averageTime(
+					rows.filter((row) => row.isCorrect && row.rtMs >= 300).map((row) => row.rtMs)
+				)
+			)
+		]}
+	/>
+	<ResultsChart trials={rows} />
 </div>
-
-<ResultsChart trials={rows} />

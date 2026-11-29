@@ -47,12 +47,59 @@ vi.mock('$env/dynamic/private', () => ({
 	env: { MODE: 'DEV' }
 }));
 
+vi.mock('$lib/server/db/controllers/cognitive', () => ({
+	getDailyTrainingStep: vi.fn(),
+	completeDailyTrainingStep: vi.fn()
+}));
+
+import {
+	getDailyTrainingStep,
+	completeDailyTrainingStep
+} from '$lib/server/db/controllers/cognitive';
 import { postResult, SessionOwnershipError } from '$lib/server/db/controllers/result';
 import { env } from '$env/dynamic/private';
 
 describe('playground POST route', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+	});
+
+	it('advances only the current daily step after saving the result', async () => {
+		const day = '2026-11-29';
+		const current = {
+			id: 'origami',
+			section: 'exercises',
+			title: 'Оригами',
+			skill: 'spacial_perception',
+			reason: 'Первый замер',
+			completedAt: null
+		} as const;
+		const nextTestUrl = '/exercises/numbers/about?daily=' + day;
+		vi.mocked(getDailyTrainingStep).mockResolvedValue({
+			current,
+			items: [current],
+			nextTestUrl: null
+		});
+		vi.mocked(postResult).mockResolvedValue('daily-result');
+		vi.mocked(completeDailyTrainingStep).mockResolvedValue({ nextTestUrl });
+		const { POST } = await import('./+server');
+		const makeDailyEvent = (slug: string) =>
+			makeEvent({
+				slug,
+				body: { results: [], sessionId: 'daily-result', dailyDay: day },
+				userId: 'user-1'
+			});
+		expect((await POST(makeDailyEvent('numbers'))).status).toBe(409);
+		expect(postResult).not.toHaveBeenCalled();
+		const response = await POST(makeDailyEvent('origami'));
+		expect(response.status).toBe(201);
+		expect(await response.json()).toEqual({ sessionId: 'daily-result', nextTestUrl });
+		expect(completeDailyTrainingStep).toHaveBeenCalledWith(
+			'user-1',
+			day,
+			'origami',
+			'daily-result'
+		);
 	});
 
 	it('POST without sessionId → 201 with generated sessionId in body', async () => {

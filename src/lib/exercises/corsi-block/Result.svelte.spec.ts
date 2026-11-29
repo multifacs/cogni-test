@@ -24,57 +24,15 @@ const fixture: CorsiBlockResult[] = [
 	{ attempt: 9, sequenceLength: 6, isCorrect: false, answerMs: 4800 }
 ];
 
-/** Ячейка единственной сводной строки (tbody td:nth-child(column)). */
-function summaryCell(column: number): HTMLElement {
-	const table = page.getByRole('table').element();
-	return table.querySelector(`tbody tr:nth-child(1) td:nth-child(${column})`)!;
-}
-
 describe('Corsi block Result', () => {
-	it('renders summary table: attempts, span, max length, correct/errors, avg time, window', async () => {
-		await render(Result, {
-			results: fixture,
-			meta: { rounds: '9', startLength: '3', answerTimeoutMs: '15000' }
-		});
-
-		const table = page.getByRole('table').element();
-		const headers = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent);
-		expect(headers).toEqual([
-			'Заходов',
-			'Спан',
-			'Макс. длина',
-			'Верно / ошибок',
-			'Среднее время',
-			'Окно ответа'
-		]);
-
-		// 9 заходов; спан 5 (верная макс. длина, НЕ 6); макс. длина 6; 4/5;
-		// среднее 34200/9 ≈ 3800 мс → «3.8 с»; окно 15000 → «15 с»
-		expect(summaryCell(1).textContent).toBe('9');
-		expect(summaryCell(2).textContent).toBe('5');
-		expect(summaryCell(3).textContent).toBe('6');
-		expect(summaryCell(4).textContent).toBe('4 / 5');
-		expect(summaryCell(5).textContent).toBe('3.8 с');
-		expect(summaryCell(6).textContent).toBe('15 с');
-	});
-
-	it('renders without meta: empty window cell, no throw', async () => {
-		await render(Result, { results: fixture, meta: null });
-
-		expect(summaryCell(1).textContent).toBe('9');
-		expect(summaryCell(6).textContent).toBe('');
-	});
-
-	it('спан «—», когда ни одного верного захода', async () => {
-		const allWrong = fixture.map((r) => ({ ...r, isCorrect: false }));
-		await render(Result, { results: allWrong, meta: null });
-
-		expect(summaryCell(2).textContent).toBe('—');
-		// Макс. длина при этом определена
-		expect(summaryCell(3).textContent).toBe('6');
+	it('shows a single summary above the chart', async () => {
+		const { container } = await render(Result, { results: fixture, meta: null });
+		expect(container.querySelectorAll('dt')).toHaveLength(2);
+		expect(container.querySelector('table')).toBeNull();
+		await expect.element(page.getByText('4 из 9', { exact: true })).toBeVisible();
+		await expect.element(page.getByText(/800 мс/)).toBeVisible();
 	});
 });
-
 describe('Corsi block ResultsChart', () => {
 	const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

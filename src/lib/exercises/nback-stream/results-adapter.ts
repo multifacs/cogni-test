@@ -38,7 +38,7 @@ export function summary(trials: NBackTrialRow[]) {
 }
 
 export function domainLabel(domain: string): string {
-	return domain === 'figures' ? 'Фигуры' : 'Числа';
+	return domain === 'figures' ? 'Фигуры' : domain === 'emoji' ? 'Эмодзи' : 'Числа';
 }
 
 export function targetLabel(target: string): string {

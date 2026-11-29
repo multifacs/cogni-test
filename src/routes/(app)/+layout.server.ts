@@ -27,7 +27,7 @@ export const load: LayoutServerLoad = async ({ cookies, url }) => {
 	const visibleTests = tests.filter((t) => !t.hidden);
 	const testSessionCounts = await getTestSessionCounts(userId);
 
-	const hasUnfinishedTests = Object.keys(testSessionCounts).length < visibleTests.length;
+	const hasUnfinishedTests = visibleTests.some((test) => !testSessionCounts[test.name]);
 	const loggedInAdmin = cookies.get('logged_in_admin'); // logged in admins should be able to access all pages
 
 	const undiagnosed = hasUnfinishedTests && !loggedInAdmin;

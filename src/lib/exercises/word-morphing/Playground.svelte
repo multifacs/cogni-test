@@ -12,7 +12,6 @@
 
 	import { v7 as uuid } from 'uuid';
 	import Recall from './components/Recall.svelte';
-	import WaitTimer from './components/WaitTimer.svelte';
 	import ReplaceNoun from './components/ReplaceNoun.svelte';
 	import ReplaceAdj from './components/ReplaceAdj.svelte';
 	import CategorySelect from './components/CategorySelect.svelte';
@@ -58,10 +57,14 @@
 
 	let {
 		gameEnd,
-		sendResults
+		sendResults,
+		onWaitingChange,
+		allowLeaveDuringWait = false
 	}: {
 		gameEnd: () => void;
 		sendResults: (results: WordMorphingSummaryRow[]) => void;
+		onWaitingChange?: (waiting: boolean) => void;
+		allowLeaveDuringWait?: boolean;
 	} = $props();
 
 	let selectedTimeOption: TimeOption = $state(timeOptions[0]);
@@ -141,11 +144,30 @@
 	let selectedDelaySeconds = $state(0);
 	let recallDeadline = $state(0);
 	let finishing = false;
-	function openRecall() {
+	let waitingPersisted = $state(false);
+
+	function setWaitingPersisted(waiting: boolean) {
+		waitingPersisted = waiting;
+		onWaitingChange?.(waiting);
+	}
+	function openRecall(savedOpenedAt?: number) {
 		if (phase === 'recall' || phase === 'finished') return;
-		recallOpenedAt = Date.now();
+		recallOpenedAt = savedOpenedAt ?? Date.now();
 		recallDeadline = recallOpenedAt + 120000;
+		setWaitingPersisted(false);
 		phase = 'recall';
+		if (savedOpenedAt === undefined && timerEndsAt !== null) {
+			void localforage
+				.setItem('wordMorphingSession', {
+					timerEndsAt,
+					expectedCombos: [...expectedCombos],
+					category,
+					createdAtMs,
+					selectedDelaySeconds,
+					recallOpenedAt
+				} satisfies WordMorphingSession)
+				.catch(console.error);
+		}
 	}
 	onMount(() => {
 		const timer = setInterval(() => {
@@ -281,6 +303,7 @@
 				selectedDelaySeconds
 			};
 			await localforage.setItem('wordMorphingSession', session);
+			setWaitingPersisted(true);
 
 			// Schedule notifications: web push if online and subscribed, local as fallback
 
@@ -365,10 +388,7 @@
 		finishing = true;
 		setRecalledCombos();
 
-		const originalCombo =
-			category === 'words'
-				? `${originalAdjective} ${originalNoun}`
-				: `${originalShape.name} ${originalColor.name}`;
+		const originalCombo = expectedCombos[0];
 
 		const detailRows: WordMorphingSummaryRow[] = expectedCombos.map((expected, i) => {
 			const recalled = recalledCombos[i] || '';
@@ -449,8 +469,8 @@
 				}
 
 				// Check if timer has already expired
-				if (currentTime > timerEndsAt) {
-					openRecall();
+				if (currentTime > timerEndsAt || session.recallOpenedAt !== undefined) {
+					openRecall(session.recallOpenedAt);
 					timerEndsAt = null;
 					// Clear expired session
 
@@ -458,6 +478,7 @@
 				}
 
 				phase = 'wait';
+				setWaitingPersisted(true);
 				intervalWorker.postMessage('start');
 			}
 		} catch (error) {
@@ -465,12 +486,12 @@
 		}
 	}
 
-	onMount(async () => {
-		// Проверям подписку на пуш
-		subscribed = await isSubscribed();
-		showModal = !subscribed;
-
-		getSession();
+	onMount(() => {
+		void getSession();
+		void isSubscribed().then((value) => {
+			subscribed = value;
+			showModal = !value && phase === 'category-select';
+		});
 	});
 
 	onDestroy(() => {
@@ -504,6 +525,7 @@
 
 <div class="flex w-3/4 flex-col items-center gap-6">
 	{#if phase === 'category-select'}
+		<h1 class="text-center text-xl font-semibold">Сочетания</h1>
 		<CategorySelect {selectCategory} />
 	{:else if phase === 'time-select'}
 		<TimeSelect
@@ -529,22 +551,31 @@
 	{:else if phase === 'replace-noun'}
 		<ReplaceNoun {category} {nounChoices} {colorChoices} {currentShape} {setNoun} />
 	{:else if phase === 'wait'}
-		<WaitTimer {timerEndsAt} {currentTime} />
 		<ProgressBar
 			min={0}
 			max={waitDuration}
+			remainingSeconds={((timerEndsAt ?? currentTime) - currentTime) / 1000}
 			progress={Math.min(
 				waitDuration,
 				Math.max(0, waitDuration - ((timerEndsAt ?? 0) - currentTime) / 1000)
 			)}
 		/>
+		{#if waitingPersisted && allowLeaveDuringWait}
+			<p class="text-center text-sm">Отсчёт продолжится, если вы уйдёте с этой страницы.</p>
+			<Button color="secondary" goto="/exercises">Вернуться в тренажёр</Button>
+		{/if}
 	{:else if phase === 'recall'}
 		<p>
 			Задержка: {selectedDelaySeconds} с · Фактическая задержка: {Math.round(
 				(recallOpenedAt - createdAtMs) / 1000
 			)} с
 		</p>
-		<ProgressBar min={0} max={120000} progress={Math.max(0, recallDeadline - currentTime)} />
+		<ProgressBar
+			min={0}
+			max={120000}
+			progress={Math.max(0, recallDeadline - currentTime)}
+			remainingSeconds={(recallDeadline - currentTime) / 1000}
+		/>
 		<Recall {category} bind:input1 bind:input2 bind:input3 onFinishRecall={finishRecall} />
 	{/if}
 </div>

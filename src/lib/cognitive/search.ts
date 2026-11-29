@@ -1,3 +1,5 @@
+import rawWords from '../../../static/words?raw';
+import { filterWords } from '$lib/words';
 import { randomFromSeed, shuffle, integer } from '$lib/exercises/protocol/generators';
 import type { StreamTrial, StreamPayload } from './stream';
 import { clampScore } from './quality';
@@ -12,6 +14,13 @@ export type SearchBoard = {
 	cells: string[];
 	targets: SearchTarget[];
 };
+const sharedWords = [
+	...new Set(
+		filterWords(rawWords)
+			.map((word) => word.trim().toLowerCase())
+			.filter((word) => /^[а-яё]{5,9}$/u.test(word))
+	)
+];
 const bank = [
 	'дом',
 	'кот',
@@ -54,7 +63,73 @@ const bank = [
 	'лодка',
 	'город'
 ];
-export function searchBoard(type: SearchType, index: number, rng: () => number): SearchBoard {
+function sharedWordBoard(index: number, rng: () => number, usedWords: Set<string>): SearchBoard {
+	const rows = [9, 11, 15][index];
+	const columns = [11, 13, 15][index];
+	const count = integer(rng, [7, 9, 13][index], [9, 13, 26][index]);
+	const alphabet = 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя';
+	const cells = Array.from(
+		{ length: rows * columns },
+		() => alphabet[integer(rng, 0, alphabet.length - 1)]
+	);
+	const targets: SearchTarget[] = [];
+	const available = shuffle(
+		sharedWords.filter((word) => !usedWords.has(word)),
+		rng
+	);
+	const rowOrder = shuffle(
+		Array.from({ length: rows }, (_, row) => row),
+		rng
+	);
+
+	for (const [i, row] of rowOrder.entries()) {
+		const needed = Math.ceil((count - targets.length) / (rows - i));
+		if (needed === 0) break;
+
+		const chosen: string[] = [];
+		let remaining = columns;
+		for (let j = 0; j < needed; j++) {
+			const slots = needed - j;
+			const maxLength = Math.min(
+				9,
+				Math.floor((remaining - slots + 1) / slots) + (slots > 1 ? 1 : 0)
+			);
+			const preferred = Math.max(5, maxLength - 2);
+			let wordIndex = available.findIndex(
+				(word) => word.length >= preferred && word.length <= maxLength
+			);
+			if (wordIndex < 0) wordIndex = available.findIndex((word) => word.length <= maxLength);
+			if (wordIndex < 0) throw new Error('Not enough words from the shared dictionary');
+			const [word] = available.splice(wordIndex, 1);
+			chosen.push(word);
+			remaining -= word.length + 1;
+		}
+
+		let spare = remaining + 1;
+		let column = 0;
+		for (const word of chosen) {
+			const gap = integer(rng, 0, spare);
+			spare -= gap;
+			column += gap;
+			const path = Array.from(
+				{ length: word.length },
+				(_, offset) => row * columns + column + offset
+			);
+			path.forEach((id, offset) => (cells[id] = word[offset]));
+			targets.push({ value: word, path });
+			usedWords.add(word);
+			column += word.length + 1;
+		}
+	}
+	return { rows, columns, cells, targets };
+}
+
+export function searchBoard(
+	type: SearchType,
+	index: number,
+	rng: () => number,
+	usedWords?: Set<string>
+): SearchBoard {
 	if (type === 'attention') {
 		const size = [20, 30, 40][index],
 			count = [3, 5, 7][index];
@@ -72,6 +147,7 @@ export function searchBoard(type: SearchType, index: number, rng: () => number):
 			).slice(0, count)
 		};
 	}
+	if (usedWords) return sharedWordBoard(index, rng, usedWords);
 	const rows = [9, 11, 15][index],
 		columns = [11, 13, 15][index];
 	const count = integer(rng, [7, 9, 13][index], [9, 13, 26][index]);
@@ -122,9 +198,12 @@ export class SearchEngine {
 	completed = false;
 	phase: 'ready' | 'answer' | 'finished' = 'ready';
 	private rng: () => number;
+	private extraPresses = 0;
+	private usedWords = new Set<string>();
 	constructor(
 		public type: SearchType,
-		public seed: string = crypto.randomUUID()
+		public seed: string = crypto.randomUUID(),
+		private useSharedWords = true
 	) {
 		this.rng = randomFromSeed(seed);
 	}
@@ -132,8 +211,14 @@ export class SearchEngine {
 		if (this.phase === 'ready') this.next(now);
 	}
 	private next(now: number) {
-		this.board = searchBoard(this.type, this.index, this.rng);
+		this.board = searchBoard(
+			this.type,
+			this.index,
+			this.rng,
+			this.type === 'munsterberg' && this.useSharedWords ? this.usedWords : undefined
+		);
 		this.found = [];
+		this.extraPresses = 0;
 		this.onset = now;
 		this.deadline = now + 60000;
 		this.phase = 'answer';
@@ -147,7 +232,10 @@ export class SearchEngine {
 		const index = this.board!.targets.findIndex(
 			(t) => JSON.stringify(t.path) === JSON.stringify(path)
 		);
-		if (index < 0 || this.found.some((f) => f.target === index)) return;
+		if (index < 0 || this.found.some((f) => f.target === index)) {
+			if (this.type === 'attention') this.extraPresses++;
+			return;
+		}
 		this.found.push({ target: index, time: now - this.onset });
 		if (this.found.length === this.board!.targets.length) this.close(now);
 	}
@@ -163,7 +251,8 @@ export class SearchEngine {
 				options: [],
 				expected: '',
 				rule: this.type,
-				board: structuredClone(this.board)
+				board: structuredClone(this.board),
+				...(this.type === 'attention' && { extraPresses: this.extraPresses })
 			},
 			response: JSON.stringify(this.found),
 			rt: now - this.onset,
@@ -183,6 +272,8 @@ export class SearchEngine {
 			meta: {
 				finished_at: new Date().toISOString(),
 				catalog_version: '1',
+				...(this.type === 'munsterberg' &&
+					this.useSharedWords && { wordSource: 'shared' as const }),
 				task: this.type,
 				seed: this.seed,
 				completed: String(this.completed),
@@ -199,10 +290,18 @@ export function evaluateSearch(type: SearchType, trials: StreamTrial[], complete
 		const found = JSON.parse(t.response ?? '[]') as { target: number }[];
 		return found.length / b.targets.length;
 	});
-	const valid =
-		completed && trials.length === 3 && ratios[0] >= (type === 'attention' ? 2 / 3 : 0.5);
+	const invalidReason =
+		!completed || trials.length !== 3
+			? 'Пройдены не все три поля.'
+			: ratios[0] >= (type === 'attention' ? 2 / 3 : 0.5)
+				? null
+				: type === 'attention'
+					? 'На первом поле найдено меньше двух третей целей.'
+					: 'На первом поле найдено меньше половины слов.';
+	const valid = invalidReason === null;
 	return {
 		valid,
+		invalidReason,
 		score: valid ? clampScore((100 * ratios.reduce((a, b) => a + b, 0)) / 3) : null
 	};
 }

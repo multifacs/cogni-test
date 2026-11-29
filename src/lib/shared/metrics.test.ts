@@ -113,7 +113,7 @@ describe('computeSessionScore', () => {
 		expect(computeSessionScore('ravenMatrices', attempts)).toBe(33);
 	});
 
-	it('computes accuracy-based scores (rotation)', () => {
+	it('supports rotation rows without difficulty data', () => {
 		const attempts = [
 			{ isCorrect: true },
 			{ isCorrect: true },
@@ -121,6 +121,13 @@ describe('computeSessionScore', () => {
 			{ isCorrect: false }
 		];
 		expect(computeSessionScore('rotation', attempts)).toBe(75);
+		expect(
+			computeSessionScore('rotation', [
+				{ difficultyLevel: 1, isCorrect: true },
+				{ difficultyLevel: 2, isCorrect: true },
+				{ difficultyLevel: 3, isCorrect: false, timedOut: true }
+			])
+		).toBe(50);
 	});
 
 	it('computes accuracy-based scores (wordMorphingExercise)', () => {
@@ -688,7 +695,7 @@ describe('getMetricScores', () => {
 		expect(scores.attention).toBe(50); // (100 + 0) / 2
 	});
 
-	it('returns 100 for campimetry stage 2', async () => {
+	it('excludes hidden figure attempts from metrics', async () => {
 		const { getResults } = await import('$lib/server/db/controllers/result');
 		vi.mocked(getResults).mockImplementation(async (type) => {
 			if (type === 'campimetry')
@@ -703,7 +710,7 @@ describe('getMetricScores', () => {
 		});
 		const { getMetricScores } = await restoreRealModulesAndImportMetrics();
 		const scores = await getMetricScores('user1');
-		expect(scores.attention).toBe(100);
-		expect(scores.color_perception).toBe(100);
+		expect(scores.attention).toBe(0);
+		expect(scores.color_perception).toBe(0);
 	});
 });

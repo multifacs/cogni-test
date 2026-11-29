@@ -27,6 +27,7 @@ vi.mock('$app/state', () => ({
 }));
 
 vi.mock('$app/navigation', () => ({
+	beforeNavigate: vi.fn(),
 	goto: (...args: unknown[]) => navMocks.goto(...(args as [string]))
 }));
 
@@ -111,6 +112,7 @@ async function mountPage(data: Record<string, unknown>) {
 // ─── Хуки ─────────────────────────────────────────────────────────────
 
 beforeEach(() => {
+	sessionStorage.clear();
 	// дефолт: любой POST успешен (generate-random и save)
 	fetchMock.mockReset();
 	fetchMock.mockImplementation(async () => jsonResponse({ results: SAMPLE_RESULTS }));
@@ -284,7 +286,9 @@ describe('exercises playground — await-before-navigate контракт onSend
 		// навигации нет, пользователь видит error/retry UI
 		expect(navMocks.goto).not.toHaveBeenCalled();
 		await expect.element(page.getByText('Не удалось сохранить результаты')).toBeVisible();
-		await expect.element(page.getByRole('button', { name: 'Попробовать снова' })).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'Повторить сохранение' }))
+			.toBeVisible();
 	});
 
 	it('(f) enqueue-reject: POST fail + enqueueAttempt отклоняется → goto нет, error-UI, retry виден', async () => {
@@ -301,7 +305,9 @@ describe('exercises playground — await-before-navigate контракт onSend
 		// await enqueueAttempt отклонился → outer catch → error-UI без навигации
 		expect(navMocks.goto).not.toHaveBeenCalled();
 		await expect.element(page.getByText('Не удалось сохранить результаты')).toBeVisible();
-		await expect.element(page.getByRole('button', { name: 'Попробовать снова' })).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'Повторить сохранение' }))
+			.toBeVisible();
 	});
 
 	it('(d) double-fire: второй вызов save-пути во время isSaving не дублирует POST', async () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { flashInteraction } from '$lib/cognitive/interaction-feedback';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import type { MetaResult } from '$lib/exercises/types';
 	import type { RhythmResult } from './types';
@@ -336,6 +337,7 @@
 
 		// Остальные 6 проходов: принимаем нажатия
 		userAttempts = [...userAttempts, { timeRel }];
+		if (canvas) flashInteraction(canvas.parentElement ?? canvas);
 
 		// Звук от нажатий
 		playMetronomeSound(0.35);
@@ -762,14 +764,6 @@
 			}}
 			onclick={handleCanvasClick}
 		></canvas>
-		{#if !gameInitialized}
-			<div class="start-overlay flex flex-col">
-				<div class="overlay-text flex flex-col text-lg font-bold whitespace-pre-line">
-					1. Запоминайте ритм 2. Повторяйте ритм с подсказками 3. Повторяйте ритм без
-					подсказок Для старта нажмите кнопку "Начать"
-				</div>
-			</div>
-		{/if}
 	</div>
 
 	{#if difficulty === null}
@@ -793,7 +787,7 @@
 		</div>
 	{:else}
 		<button class="tap-button hover:brightness-110" onclick={handleTapButton}
-			>{!gameInitialized ? 'Начать' : 'Нажимайте в ритм'}</button
+			>{!gameInitialized ? 'Готов' : 'Нажимайте в ритм'}</button
 		>
 	{/if}
 
@@ -836,19 +830,6 @@
 		cursor: pointer;
 	}
 
-	.start-overlay {
-		position: absolute;
-		inset: 0;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		background: radial-gradient(
-			circle at center,
-			rgba(15, 23, 42, 0.7),
-			rgba(15, 23, 42, 0.95)
-		);
-	}
-
 	:global(.difficulty-btn) {
 		width: 100%;
 		position: relative;
@@ -863,12 +844,6 @@
 		font-size: 0.75rem;
 		font-weight: 400;
 		opacity: 0.85;
-	}
-
-	.overlay-text {
-		font-size: 0.85rem;
-		color: #cbd5f5;
-		text-align: center;
 	}
 
 	.tap-button {

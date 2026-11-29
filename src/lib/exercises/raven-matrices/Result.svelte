@@ -1,8 +1,10 @@
 <script lang="ts">
+	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
+	import { accuracyMetric, timeMetric } from '$lib/components/charts/result-metrics';
 	import ResultsChart from './ResultsChart.svelte';
 	import type { ExerciseResults } from '$lib/exercises/types';
 	import type { RavenAttemptRow } from './types';
-	import { formatMs, summary } from './results-adapter';
+	import { summary } from './results-adapter';
 
 	let { results }: { results: ExerciseResults } = $props();
 
@@ -10,36 +12,12 @@
 	const s = $derived(summary(rows));
 </script>
 
-<div class="grid grid-cols-4 gap-2 py-2 sm:gap-4">
-	<div
-		class="flex flex-col items-center justify-center rounded-2xl bg-[#364b6c] p-2 text-white sm:p-4"
-	>
-		<span class="mb-1 block text-xs opacity-70 sm:mb-2 sm:text-sm">Верно</span>
-		<strong class="text-base sm:text-2xl">{s.correctCount}/{s.totalQuestions}</strong>
-	</div>
-	<div
-		class="flex flex-col items-center justify-center rounded-2xl bg-[#364b6c] p-2 text-white sm:p-4"
-	>
-		<span class="mb-1 block text-xs opacity-70 sm:mb-2 sm:text-sm">Точность</span>
-		<strong class="text-base sm:text-2xl"
-			>{s.totalQuestions ? Math.round(s.accuracy * 100) : 0}%</strong
-		>
-	</div>
-	<div
-		class="flex flex-col items-center justify-center rounded-2xl bg-[#364b6c] p-2 text-white sm:p-4"
-	>
-		<span class="text-center mb-1 block text-xs opacity-70 sm:mb-2 sm:text-sm"
-			>Среднее время</span
-		>
-		<strong class="text-base sm:text-2xl">{formatMs(s.averageResponseTimeMs)}</strong>
-	</div>
-	<div
-		class="flex flex-col items-center justify-center rounded-2xl bg-[#364b6c] p-2 text-white sm:p-4"
-	>
-		<span class="mb-1 block text-center text-xs opacity-70 sm:mb-2 sm:text-sm">Общее время</span
-		>
-		<strong class="text-base sm:text-2xl">{formatMs(s.totalDurationMs)}</strong>
-	</div>
+<div class="w-full space-y-4">
+	<ResultMetrics
+		metrics={[
+			accuracyMetric(s.correctCount, s.totalQuestions),
+			timeMetric(s.totalQuestions ? s.averageResponseTimeMs : null)
+		]}
+	/>
+	<ResultsChart attempts={rows} />
 </div>
-
-<ResultsChart attempts={rows} />

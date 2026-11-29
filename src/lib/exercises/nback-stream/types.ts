@@ -1,12 +1,13 @@
-export type Domain = 'figures' | 'numbers';
-export type TargetFeature = 'shape' | 'color' | 'number';
+export type Domain = 'figures' | 'numbers' | 'emoji';
+export type TargetFeature = 'shape' | 'color' | 'number' | 'emoji';
 
 export type FigureStim = { shape: string; color: string };
 export type NumberStim = { value: number };
 
 export type Stimulus =
 	| { idx: number; domain: 'figures'; payload: FigureStim; truth: boolean | null }
-	| { idx: number; domain: 'numbers'; payload: NumberStim; truth: boolean | null };
+	| { idx: number; domain: 'numbers'; payload: NumberStim; truth: boolean | null }
+	| { idx: number; domain: 'emoji'; payload: { value: string }; truth: boolean | null };
 
 export type ClickEvent = {
 	ts: number;

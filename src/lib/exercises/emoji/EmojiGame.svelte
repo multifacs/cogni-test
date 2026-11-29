@@ -183,7 +183,12 @@
 		</div>
 
 		{#if started}
-			<ProgressBar min={0} max={TEST_DURATION} progress={TEST_DURATION - timeLeft} />
+			<ProgressBar
+				min={0}
+				max={TEST_DURATION}
+				progress={TEST_DURATION - timeLeft}
+				remainingSeconds={timeLeft}
+			/>
 		{/if}
 
 		<div

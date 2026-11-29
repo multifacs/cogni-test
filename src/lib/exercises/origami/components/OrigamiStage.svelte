@@ -5,12 +5,16 @@
 		steps,
 		onfinished,
 		onreplay,
-		stepMs = 1200
+		stepMs = 1200,
+		allowSkip = true,
+		allowReplay = true
 	}: {
 		steps: OrigamiStep[];
 		onfinished?: () => void;
 		onreplay?: () => void;
 		stepMs?: number;
+		allowSkip?: boolean;
+		allowReplay?: boolean;
 	} = $props();
 
 	let stepIndex = $state(0);
@@ -19,13 +23,14 @@
 	const currentStep = $derived(steps[stepIndex]);
 
 	function skip() {
-		if (isFinished) return;
+		if (!allowSkip || isFinished) return;
 		stepIndex = steps.length - 1;
 		isFinished = true;
 		onfinished?.();
 	}
 
 	function replay() {
+		if (!allowReplay) return;
 		onreplay?.();
 		stepIndex = 0;
 		isFinished = steps.length <= 1;
@@ -64,22 +69,11 @@
 	}}
 >
 	<svg
-		viewBox="-50 -50 200 200"
-		class="h-64 w-64 sm:h-80 sm:w-80"
+		viewBox="-20 -20 140 140"
+		class="aspect-square w-full max-w-64 rounded-xl border border-slate-200 bg-slate-50 sm:max-w-80"
 		role="img"
 		aria-label="Схема сложения листа"
 	>
-		<!-- Лист-подложка -->
-		<rect
-			x="0"
-			y="0"
-			width="100"
-			height="100"
-			fill="#ffffff"
-			stroke="#94a3b8"
-			stroke-width="1"
-		/>
-
 		{#if currentStep}
 			<!-- Куски бумаги: полупрозрачные полигоны, перекрытия темнее (alpha-композитинг) -->
 			{#each currentStep.pieces as piece (piece)}
@@ -117,25 +111,37 @@
 
 			<!-- Точки проколов -->
 			{#each currentStep.dots as dot, i (i)}
-				<circle cx={dot.x} cy={dot.y} r="2.5" fill="#dc2626" />
+				<circle
+					cx={dot.x}
+					cy={dot.y}
+					r="2.5"
+					fill="#dc2626"
+					stroke={currentStep.kind === 'puncture' && i === currentStep.dots.length - 1
+						? '#fff'
+						: undefined}
+					stroke-width="1.2"
+				/>
 			{/each}
 		{/if}
 	</svg>
 
 	<div class="flex items-center gap-2 text-sm text-slate-600">
 		<span class="tabular-nums" aria-live="polite">{stepIndex + 1} / {steps.length}</span>
-		<button
-			type="button"
-			class="rounded-full bg-white/70 px-3 py-1.5 ring-1 ring-slate-300/40 transition-colors hover:bg-white"
-			onclick={skip}
-			disabled={isFinished}
-		>
-			Пропустить
-		</button>
+		{#if allowSkip}
+			<button
+				type="button"
+				class="rounded-full bg-white/70 px-3 py-1.5 ring-1 ring-slate-300/40 transition-colors hover:bg-white"
+				onclick={skip}
+				disabled={isFinished}
+			>
+				Пропустить
+			</button>
+		{/if}
 		<button
 			type="button"
 			class="rounded-full bg-white/70 px-3 py-1.5 ring-1 ring-slate-300/40 transition-colors hover:bg-white"
 			onclick={replay}
+			disabled={!allowReplay}
 		>
 			Повторить
 		</button>

@@ -1,8 +1,5 @@
 <script lang="ts">
-	import { instructions } from '$lib/cognitive/instructions';
 	import AsyncView from '$lib/cognitive/AsyncView.svelte';
-	import catalog from '$lib/cognitive/catalog.json';
-	import { isCatalogType } from '$lib/cognitive/tasks';
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { testRegistry } from '$lib/tests';
@@ -50,12 +47,7 @@
 					class="main flex w-full flex-col items-center justify-center-safe text-justify"
 				>
 					<Card className="w-full max-w-5xl">
-						{#if isCatalogType(slug) || slug === 'campimetry'}<h1>
-								{catalog.tasks.find((t) => t.id === slug)?.title}
-							</h1>
-							<p>
-								{instructions[slug]}
-							</p>{:else}<Component></Component>{/if}
+						<Component />
 					</Card>
 				</main>
 
@@ -63,7 +55,7 @@
 					class="low-content grid {gtoSessionId ? 'grid-cols-2' : 'grid-cols-3'} gap-4"
 				>
 					<Button color="red" goto={backTarget}>Назад</Button>
-					<Button color="green" goto={playgroundUrl}>Начать</Button>
+					<Button color="green" goto={playgroundUrl}>Перейти к прохождению</Button>
 					{#if !gtoSessionId}
 						<Button color="blue" goto={withFromAi(`/tests/${slug}/results`, page.url)}
 							>История</Button

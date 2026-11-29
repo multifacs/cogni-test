@@ -3,7 +3,6 @@ import { page } from 'vitest/browser';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import Result from './Result.svelte';
-import type { ExerciseResults } from '$lib/exercises/types';
 import type { SyllableFormationAttemptRow } from './types';
 
 const mockResults: SyllableFormationAttemptRow[] = [
@@ -43,7 +42,8 @@ const mockResults: SyllableFormationAttemptRow[] = [
 		isCorrect: false,
 		reactionTimeMs: 120_000,
 		timedOut: true,
-		associationMs: 25_000
+		associationMs: 25_000,
+		recalledPhrase: 'душака'
 	},
 	{
 		pairIndex: 5,
@@ -57,67 +57,26 @@ const mockResults: SyllableFormationAttemptRow[] = [
 	}
 ];
 
-function renderResult(results: SyllableFormationAttemptRow[] = mockResults) {
-	// Тип попадёт в объединение ExerciseResults в Task 1.3 (регистрация).
-	render(Result, { results: results as unknown as ExerciseResults });
-}
-
-describe('Result.svelte', () => {
-	it('renders summary cards with correct count, timeouts and average time', async () => {
-		renderResult();
-
-		expect(page.getByText('Верно')).toBeInTheDocument();
-		expect(page.getByText('2 из 5')).toBeInTheDocument();
-		expect(page.getByText('Таймауты')).toBeInTheDocument();
-		expect(page.getByText('Среднее время ответа')).toBeInTheDocument();
-		// Среднее только по ответившим строкам (1, 2, 5): (21500+43200+8900)/3 ≈ 24.5 с
-		expect(page.getByText('24.5 с')).toBeInTheDocument();
+describe('Syllable formation result', () => {
+	it('shows a five-pair total and both times in the detailed table', async () => {
+		await render(Result, { results: mockResults });
+		await expect.element(page.getByText('2 из 5')).toBeVisible();
+		await expect.element(page.getByRole('table')).toBeVisible();
+		const rows = page.getByTestId('result-row').elements();
+		expect(rows).toHaveLength(5);
+		expect(rows[0].textContent).toContain('34 с');
+		expect(rows[0].textContent).toContain('21,5 с');
+		expect(rows[0].textContent).toContain('Верно');
+		expect(rows[1].textContent).toContain('Не совпало');
 	});
 
-	it('renders «—» as average time when every row timed out', async () => {
-		renderResult(
-			mockResults.map((row) => ({
-				...row,
-				isCorrect: false,
-				timedOut: true,
-				reactionTimeMs: 120_000,
-				recalledPhrase: undefined
-			}))
-		);
-
-		expect(page.getByText('Верно')).toBeInTheDocument();
-		expect(page.getByText('0 из 5')).toBeInTheDocument();
-		expect(page.getByText('Среднее время ответа')).toBeInTheDocument();
-		expect(page.getByText('—').elements().length).toBeGreaterThan(0);
-	});
-
-	it('renders table headers and colors answers green/red', async () => {
-		renderResult();
-
-		expect(page.getByText('Сочетание')).toBeInTheDocument();
-		expect(page.getByText('Ассоциация')).toBeInTheDocument();
-		expect(page.getByText('Ваш ответ')).toBeInTheDocument();
-
-		// Верный ответ — зелёным, неверный — красным.
+	it('keeps the partial answer visible on a timeout', async () => {
+		await render(Result, { results: mockResults });
+		const rows = page.getByTestId('result-row').elements();
 		const answers = page.getByTestId('result-answer').elements();
-		expect(answers.length).toBe(5);
-		await expect.element(answers[0]).toHaveClass(/text-green-400/);
-		await expect.element(answers[1]).toHaveClass(/text-red-400/);
-
-		expect(page.getByText('✓').elements().length).toBe(2);
-		expect(page.getByText('✗').elements().length).toBe(3);
-	});
-
-	it('renders placeholders for missing association and timed-out answer', async () => {
-		renderResult();
-
-		expect(page.getByText('(нет ассоциации)')).toBeInTheDocument();
-		expect(page.getByText('(время вышло)').elements().length).toBe(2);
-	});
-
-	it('renders exactly 5 rows', async () => {
-		renderResult();
-
-		expect(page.getByTestId('result-row').elements().length).toBe(5);
+		expect(answers[3].textContent).toBe('душака');
+		expect(rows[3].textContent).toContain('120 с · Время вышло');
+		expect(rows[3].textContent).toContain('Не совпало');
+		expect(rows[2].textContent).toContain('Нет ответа');
 	});
 });

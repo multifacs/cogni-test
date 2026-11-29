@@ -367,6 +367,11 @@ export class ProtocolEngine {
 		t.end_reason = reason;
 		t.is_correct = reason === 'all_found';
 		this.trials.push(t);
+		if (reason === 'time_limit') {
+			this.phase = 'feedback';
+			this.phaseUntil = now + (this.trials.length === 3 ? 5000 : 3000);
+			return;
+		}
 		this.current = null;
 		if (this.trials.length === 3) this.finish('completed');
 		else

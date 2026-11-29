@@ -25,6 +25,7 @@ export type DailyItem = {
 	skill: string;
 	reason: 'Низкий скор' | 'Давно не обновлялся' | 'Первый замер';
 	completedAt: string | null;
+	completedSessionId?: string;
 };
 export const dailyTrainingNew = sqliteTable(
 	'daily_training_new',

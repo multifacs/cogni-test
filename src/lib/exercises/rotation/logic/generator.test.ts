@@ -186,25 +186,18 @@ describe('answer options', () => {
 });
 
 describe('generateRotationSession', () => {
-	it('builds exactly 9 tasks: 3 easy (grid 3), 3 medium (grid 4), 3 hard (grid 6), taskIndex 1..9', () => {
+	it('builds ten shuffled tasks with at least three tasks per difficulty', () => {
 		const tasks = generateRotationSession('session-seed');
-		expect(tasks).toHaveLength(9);
-		expect(tasks.map((task) => task.difficulty)).toEqual([
-			'easy',
-			'easy',
-			'easy',
-			'medium',
-			'medium',
-			'medium',
-			'hard',
-			'hard',
-			'hard'
-		]);
-		expect(tasks.map((task) => task.gridSize)).toEqual([3, 3, 3, 4, 4, 4, 6, 6, 6]);
-		expect(tasks.map((task) => task.taskIndex)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-		for (const task of tasks) {
-			checkStructure(task.structure);
+		expect(tasks).toHaveLength(10);
+		expect(tasks.map((task) => task.taskIndex)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+		for (const difficulty of DIFFICULTIES) {
+			expect(
+				tasks.filter((task) => task.difficulty === difficulty).length
+			).toBeGreaterThanOrEqual(3);
 		}
+		const levels = tasks.map((task) => task.difficulty);
+		expect(levels).not.toEqual([...levels].sort());
+		for (const task of tasks) checkStructure(task.structure);
 	});
 
 	it('is deterministic for the same seed', () => {

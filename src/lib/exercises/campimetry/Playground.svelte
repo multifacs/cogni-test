@@ -17,4 +17,4 @@
 	Exercise mode: reuse the tests playground UI, but with the full color palette
 	(one task pair per color) instead of the random ~60% subset used in test mode.
 -->
-<TestsPlayground {data} {gameEnd} {sendResults} fullPalette={true} />
+<TestsPlayground {data} {gameEnd} {sendResults} fullPalette={true} revised={true} />

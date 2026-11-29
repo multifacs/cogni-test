@@ -17,6 +17,7 @@ const navMocks = vi.hoisted(() => ({
 // ─── Моки ─────────────────────────────────────────────────────────────
 
 vi.mock('$app/navigation', () => ({
+	beforeNavigate: vi.fn(),
 	goto: (target?: string | URL) => navMocks.goto(target)
 }));
 
@@ -95,8 +96,7 @@ describe('/gto/session/[id]/words — кнопка анкеты на экран�
 		const btn = findButtonByText(container, 'заполните анкету');
 		expect(btn).toBeTruthy();
 
-		// Красная кнопка «Выйти» в low-content секции не затронута
-		expect(findButtonByText(container, 'Выйти')).toBeTruthy();
+		expect(findButtonByText(container, 'Назад')).toBeTruthy();
 	});
 
 	it('клик по кнопке ведёт на /questionary?gto=false', async () => {
@@ -115,9 +115,12 @@ describe('/gto/session/[id]/words — кнопка анкеты на экран�
 		const { promise } = renderPage(null);
 		const { container } = await promise;
 
-		// Ветка ввода: 5 полей и кнопка «Отправить»
+		expect(container.querySelector('input')).toBeNull();
+		clickButton(findButtonByText(container, 'Готов')!);
+		await flushUpdate();
 		expect(container.querySelectorAll('input').length).toBe(5);
 		expect(findButtonByText(container, 'Отправить')).toBeTruthy();
+		expect(findButtonByText(container, 'Назад')).toBeUndefined();
 		expect(findButtonByText(container, 'заполните анкету')).toBeUndefined();
 	});
 });

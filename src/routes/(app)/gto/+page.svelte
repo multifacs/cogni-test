@@ -108,12 +108,9 @@
 	function getProgressLabel(index: number): string {
 		const entry = GTO_TEST_ORDER[index];
 		if (!entry) return '';
-		const test = testRegistry[entry.type];
-		if (test) return test.title;
-		// For exercises (e.g. ravenMatrices), look up by exercise slug from route
 		const exerciseSlug = entry.route.split('/').pop() ?? '';
 		const exercise = exerciseRegistry[exerciseSlug];
-		return exercise?.title ?? entry.type;
+		return exercise?.title ?? testRegistry[entry.type]?.title ?? entry.type;
 	}
 </script>
 
@@ -307,10 +304,9 @@
 											<div class="flex flex-col gap-1">
 												{#each GTO_TEST_ORDER as entry, i (entry.type)}
 													{@const test =
-														testRegistry[entry.type] ??
 														exerciseRegistry[
 															entry.route.split('/').pop() ?? ''
-														]}
+														] ?? testRegistry[entry.type]}
 													{@const done = i < progress}
 													{@const current = i === progress}
 													<div

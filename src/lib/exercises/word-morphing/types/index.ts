@@ -9,6 +9,7 @@ export type WordMorphingResult = {
 export type WordMorphingSession = {
 	createdAtMs?: number;
 	selectedDelaySeconds?: number;
+	recallOpenedAt?: number;
 	timerEndsAt: number; // Unix timestamp in milliseconds
 	expectedCombos: string[];
 	category: 'words' | 'shapes';

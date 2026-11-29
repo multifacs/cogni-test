@@ -1,4 +1,5 @@
-import type { Domain, TargetFeature, Stimulus, FigureStim, NumberStim } from '../types';
+import { randomFromSeed } from '$lib/exercises/protocol/generators';
+import type { Domain, TargetFeature, Stimulus, FigureStim } from '../types';
 
 const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'hex'];
 const COLORS = ['#EF4444', '#10B981', '#3B82F6', '#F59E0B', '#8B5CF6', '#14B8A6'];
@@ -40,81 +41,55 @@ function newFigureWithConstraint(
 	return { shape, color };
 }
 
-// Генерация фиксированного количества стимулов (по клику, не по таймеру)
-// truth = совпадение целевого признака с n шагов назад
-export function generateSequence(opts: {
-	domain: Domain;
-	nBack: 1 | 2 | 3;
-	target: TargetFeature;
-	totalCount: number;
-	matchRatio?: number;
-}): Stimulus[] {
-	const { domain, nBack, target, totalCount } = opts;
-	const matchRatio = Math.min(0.8, Math.max(0.1, opts.matchRatio ?? 0.3));
-	const total = Math.max(nBack + 3, totalCount);
+const NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const EMOJI = ['😀', '🐱', '🌻', '🚀', '🍎', '🎈'];
 
-	const seq: Stimulus[] = [];
+function chooseValue<T>(pool: T[], reference: T | undefined, match: boolean): T {
+	return match && reference !== undefined
+		? reference
+		: pick(pool.filter((value) => value !== reference));
+}
+
+export function nextStimulus(
+	domain: Domain,
+	nBack: 1 | 2 | 3,
+	target: TargetFeature,
+	sequence: Stimulus[]
+): Stimulus {
+	const idx = sequence.length;
+	const reference = sequence[idx - nBack];
+	const truth = reference
+		? Math.random() < 0.3 && !(sequence.at(-1)?.truth && sequence.at(-2)?.truth)
+		: null;
 	if (domain === 'figures') {
-		for (let i = 0; i < nBack; i++) {
-			seq.push({ idx: i, domain: 'figures', payload: randFigure(), truth: null });
-		}
-		for (let i = nBack; i < total; i++) {
-			const wantMatch = Math.random() < matchRatio;
-			const ref = seq[i - nBack].payload as FigureStim;
-			const payload = newFigureWithConstraint(
-				ref,
-				target === 'shape' ? 'shape' : 'color',
-				wantMatch
-			);
-			seq.push({ idx: i, domain: 'figures', payload, truth: wantMatch });
-		}
-	} else {
-		const range = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-		// for (let i = 0; i + nBack < total; i++) {}
-		for (let i = 0; i < nBack; i++) {
-			const v = pick(range);
-			seq.push({ idx: i, domain: 'numbers', payload: { value: v }, truth: null });
-		}
-		for (let i = nBack; i < total; i++) {
-			const wantMatch = Math.random() < matchRatio;
-			const refVal = (seq[i - nBack].payload as NumberStim).value;
-			let v = refVal;
-			if (!wantMatch) {
-				const cand = range.filter((x) => x !== refVal);
-				v = pick(cand);
-			}
-			seq.push({ idx: i, domain: 'numbers', payload: { value: v }, truth: wantMatch });
-		}
+		const payload =
+			reference?.domain === 'figures'
+				? newFigureWithConstraint(
+						reference.payload,
+						target === 'shape' ? 'shape' : 'color',
+						truth === true
+					)
+				: randFigure();
+		return { idx, domain, payload, truth };
 	}
-	// ограничим серии совпадений до 2
-	let streak = 0;
-	for (let i = 0; i < seq.length; i++) {
-		const stim = seq[i];
-		const t = seq[i].truth;
-		if (t === true) {
-			streak++;
-			if (streak > 2) {
-				if (stim.domain === 'figures') {
-					const ref = seq[i - nBack].payload as FigureStim;
-					if (target === 'shape') {
-						const shapes = SHAPES.filter((s) => s !== ref.shape);
-						stim.payload.shape = pick(shapes);
-					} else if (target === 'color') {
-						const colors = COLORS.filter((c) => c !== ref.color);
-						stim.payload.color = pick(colors);
-					}
-				} else {
-					const refVal = (seq[i - nBack].payload as NumberStim).value;
-					const range = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-					const cand = range.filter((x) => x !== refVal);
-					stim.payload.value = pick(cand);
-				}
-				stim.truth = false;
-				streak = 0;
-			}
-		} else {
-			streak = 0;
-		}
+	if (domain === 'emoji') {
+		const value = chooseValue(
+			EMOJI,
+			reference?.domain === 'emoji' ? reference.payload.value : undefined,
+			truth === true
+		);
+		return { idx, domain, payload: { value }, truth };
 	}
-	return seq;
+	const value = chooseValue(
+		NUMBERS,
+		reference?.domain === 'numbers' ? reference.payload.value : undefined,
+		truth === true
+	);
+	return { idx, domain, payload: { value }, truth };
+}
+
+export function dailyNBackDomain(day: string, userId: string): Domain {
+	const materials = ['figures', 'numbers', 'emoji'] as const;
+	const random = randomFromSeed(JSON.stringify([day, userId, 'nback-stream']));
+	return materials[Math.floor(random() * materials.length)];
 }

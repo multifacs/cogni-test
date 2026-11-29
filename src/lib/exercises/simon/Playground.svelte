@@ -288,9 +288,14 @@
 		     долю времени части (как таймер в «Ласточке»). -->
 		<div class="flex w-full flex-col items-center gap-2" aria-hidden="true">
 			<p class="text-sm font-semibold text-slate-600" data-block-counter>
-				Часть {block} из 3 · ⏱ {displayedSeconds} с
+				Часть {block} из 3
 			</p>
-			<ProgressBar min={0} max={blockDuration} progress={elapsed} />
+			<ProgressBar
+				min={0}
+				max={blockDuration}
+				progress={elapsed}
+				remainingSeconds={displayedSeconds}
+			/>
 		</div>
 
 		<!-- Фраза состояния над полем: режим фазы без счётчиков. -->

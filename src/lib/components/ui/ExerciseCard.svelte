@@ -1,10 +1,24 @@
 <script lang="ts">
-	let { name, title, path, label, img, testSessionCounts = {} } = $props();
+	let {
+		name,
+		title,
+		path,
+		label,
+		img,
+		skillLabel = '',
+		standaloneOnly = false,
+		testSessionCounts = {}
+	} = $props();
 </script>
 
 <a href={path} class="card">
-	<div class="line"></div>
-	<div class="flex h-[80%] flex-col items-center justify-between p-[5%]">
+	<div class="line" class:labeled={skillLabel} class:standalone={standaloneOnly}>
+		{skillLabel}
+		{#if standaloneOnly}<span class="sr-only">
+				Только для самостоятельного прохождения</span
+			>{/if}
+	</div>
+	<div class="flex h-[80%] flex-col items-center justify-between p-[5%]" class:grow={skillLabel}>
 		<div>
 			<h2
 				class="text-center"
@@ -59,9 +73,28 @@
 		object-fit: contain;
 	}
 
+	.line.labeled {
+		display: grid;
+		place-items: center;
+		box-sizing: border-box;
+		height: auto;
+		min-height: 2.5rem;
+		flex-shrink: 0;
+		padding: 0.25rem 0.4rem;
+		color: white;
+		font-size: clamp(0.7rem, 2.4vw, 0.875rem);
+		font-weight: 600;
+		line-height: 1.15;
+		text-align: center;
+		overflow-wrap: anywhere;
+	}
+
 	.line {
 		background-color: var(--main-accent-color);
 		height: clamp(1rem, 3.5vw, 2rem);
 		width: 100%;
+	}
+	.line.standalone {
+		background-color: #781c3a;
 	}
 </style>

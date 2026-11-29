@@ -2,13 +2,17 @@ import { generateRavenTask } from '$lib/exercises/raven-matrices/logic/generator
 import { generateRotationTask } from '$lib/exercises/rotation/logic/generator';
 import { generateOrigamiTask } from '$lib/exercises/origami/logic/engine';
 import { randomFromSeed, shuffle, integer } from '$lib/exercises/protocol/generators';
-import { timingQuality, clampScore } from './quality';
+import { timingInvalidReason, clampScore } from './quality';
 import type { StreamPayload, StreamTrial } from './stream';
 export const choiceTypes = ['raven-matrices', 'rotation', 'origami'] as const;
 export type ChoiceType = (typeof choiceTypes)[number];
 export const isChoiceType = (s: string): s is ChoiceType =>
 	(choiceTypes as readonly string[]).includes(s);
-export function choicePlan(type: ChoiceType, seed: string) {
+export function choicePlan(
+	type: ChoiceType,
+	seed: string,
+	origamiProtocol: StreamPayload['meta']['origamiProtocol'] | 'legacy' = 'puncture-clearance'
+) {
 	const rng = randomFromSeed(seed);
 	const levels = shuffle([1, 1, 1, 2, 2, 2, 3, 3, 3, integer(rng, 1, 3)], rng) as (1 | 2 | 3)[];
 	return levels.map((level, index) => {
@@ -33,6 +37,11 @@ export function choicePlan(type: ChoiceType, seed: string) {
 				? generateOrigamiTask({
 						seed: taskSeed,
 						difficulty: (['simple', 'medium', 'hard'] as const)[level - 1],
+						legacy: origamiProtocol === 'legacy',
+						legacyFold: origamiProtocol === 'two-punctures',
+						legacyPuncture: origamiProtocol === 'uniform-fold',
+						legacySecondPuncture: origamiProtocol === 'deepest-puncture',
+						legacyClearance: origamiProtocol === 'three-layer-puncture',
 						taskIndex: index + 1
 					})
 				: null;
@@ -76,7 +85,9 @@ export class ChoiceEngine {
 		this.deadline = now + 30000;
 	}
 	replay(now: number) {
-		if (this.phase === 'answer') this.replays.push(now - this.onset);
+		if (this.phase !== 'answer') return;
+		if (now >= this.deadline) this.tick(now);
+		else this.replays.push(now - this.onset);
 	}
 	tick(now: number) {
 		if (this.phase === 'answer' && now >= this.deadline) this.answer(null, this.deadline);
@@ -120,6 +131,9 @@ export class ChoiceEngine {
 			meta: {
 				finished_at: new Date().toISOString(),
 				catalog_version: '1',
+				...(this.type === 'origami' && {
+					origamiProtocol: 'puncture-clearance' as const
+				}),
 				task: this.type,
 				seed: this.seed,
 				completed: String(this.completed),
@@ -131,14 +145,17 @@ export class ChoiceEngine {
 	}
 }
 export function evaluateChoice(trials: StreamTrial[], completed: boolean) {
-	const valid =
-		completed &&
-		trials.length === 10 &&
-		trials.some((t) => t.correct && t.stimulus.level === 1) &&
-		timingQuality(trials.flatMap((t) => (t.rt === null ? [] : [t.rt])));
+	const invalidReason =
+		!completed || trials.length !== 10
+			? 'Пройдены не все десять задач.'
+			: !trials.some((t) => t.correct && t.stimulus.level === 1)
+				? 'Нет правильных ответов на первом уровне.'
+				: timingInvalidReason(trials.flatMap((t) => (t.rt === null ? [] : [t.rt])));
+	const valid = invalidReason === null;
 	const total = trials.reduce((n, t) => n + Number(t.stimulus.level), 0);
 	return {
 		valid,
+		invalidReason,
 		score: valid
 			? clampScore(
 					(100 *
