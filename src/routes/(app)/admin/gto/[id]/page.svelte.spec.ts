@@ -108,6 +108,61 @@ function makeData(): PageProps['data'] {
 	};
 }
 
+/** Участник с идеальными показателями: движок должен дать ему золото. */
+function makeMetric(): PageProps['data']['metrics'][number] {
+	return {
+		participantId: 'p1',
+		userId: 'u1',
+		firstname: 'Иван',
+		lastname: 'Иванов',
+		sex: 'male',
+		age: 30,
+		missingSurveyFields: [],
+		stroop: {
+			stage1: { meanTime: 0.5, stdDevTime: 0.1, accuracy: 1 },
+			stage2: { meanTime: 0.5, stdDevTime: 0.1, accuracy: 1 },
+			stage3: { meanTime: 0.5, stdDevTime: 0.1, accuracy: 1 }
+		},
+		math: { meanTime: 0.5, stdDevTime: 0.1, accuracy: 1 },
+		munsterberg: { meanTime: 0.5, stdDevTime: 0.1, fractionGuessed: 1, totalWordsHidden: 20 },
+		campimetry: {
+			stage1: { meanTime: 0.5, stdDevTime: 0.1, meanDelta: 0 },
+			stage2: { meanTime: 0.5, stdDevTime: 0.1, meanDelta: 0 },
+			stage2Breakdown: { underPress: 0, exact: 20, overPress: 0 }
+		},
+		memory: { meanTime: 0.5, stdDevTime: 0.1, accuracy: 1 },
+		swallow: { meanTime: 30, stdDevTime: 1, accuracy: 0.9, totalTime: 60 },
+		raven: {
+			totalQuestions: 12,
+			correctCount: 12,
+			accuracy: 1,
+			averageResponseTimeMs: 5000,
+			byDifficulty: {
+				level1: { correct: 4, total: 4, accuracy: 1 },
+				level2: { correct: 4, total: 4, accuracy: 1 },
+				level3: { correct: 4, total: 4, accuracy: 1 }
+			},
+			byTaskClass: {}
+		},
+		editableMetrics: {
+			id: 'm1',
+			balanceTest: '60+',
+			mazeQ1: 1,
+			mazeQ2: 1,
+			mazeQ3: 1,
+			mazeVRNumber: 1,
+			mazeVRFileName: null,
+			buttonTestFileName: null,
+			buttonTestNumber: null,
+			logic: 1,
+			wordSetNumber: null,
+			verdict: null
+		},
+		wordScore: 5,
+		submittedWords: null
+	} as unknown as PageProps['data']['metrics'][number];
+}
+
 // ─── Хелперы ──────────────────────────────────────────────────────────
 
 function findButtonByText(container: HTMLElement, text: string): HTMLButtonElement | undefined {
@@ -219,6 +274,35 @@ describe('/admin/gto/[id] — реструктурированная стран�
 		expect(exportBtn).toBeTruthy();
 		// Статус-бейдж активной сессии
 		expect(container.textContent).toContain('Активна');
+	});
+
+	it('кнопка «Рассчитать вердикты» считает статус движком и шлёт PATCH setVerdicts', async () => {
+		const fetchMock = vi.fn(() => Promise.resolve({ ok: true } as Response));
+		vi.stubGlobal('fetch', fetchMock);
+
+		const { promise } = renderPage({ data: { metrics: [makeMetric()] } });
+		const { container } = await promise;
+
+		const computeButton = findButtonByText(container, 'Рассчитать вердикты');
+		expect(computeButton).toBeTruthy();
+		expect(computeButton?.disabled).toBe(false);
+		clickButton(computeButton!);
+
+		await vi.waitFor(() => {
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+		});
+
+		const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+		expect(url).toBe('');
+		expect(init.method).toBe('PATCH');
+		const fd = init.body as FormData;
+		expect(fd.get('action')).toBe('setVerdicts');
+		expect(JSON.parse(String(fd.get('verdicts')))).toEqual([
+			{ participantId: 'p1', verdict: 'ЗОЛОТО' }
+		]);
+		await vi.waitFor(() => {
+			expect(navMocks.invalidateAll).toHaveBeenCalledTimes(1);
+		});
 	});
 
 	it('записывает имя сессии в headerText-контекст через $effect', async () => {

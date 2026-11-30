@@ -24,6 +24,8 @@
 	import ParticipantsTable from './components/ParticipantsTable.svelte';
 	import { buildCertificateData } from '$lib/certificate/certificate-data';
 	import { downloadCertificatePdf } from '$lib/certificate/generate';
+	import { computeVerdicts, NO_MEDALS_WARNING, NO_NORMS_WARNING } from '$lib/gto/verdict';
+	import { buildVerdictInput, type MotorResults } from '$lib/gto/verdict-input';
 	import { onMount, untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { getContext } from 'svelte';
@@ -66,6 +68,7 @@
 	let participantButtonIds = new SvelteMap<string, number[]>();
 	let selectedButtonFile = new SvelteMap<string, string>();
 	let generatingCertificateId = $state<string | null>(null);
+	let computingVerdicts = $state(false);
 
 	function closeMenuOutside(e: MouseEvent) {
 		if (menuOpen && !(e.target as HTMLElement).closest('.session-menu')) {
@@ -443,15 +446,73 @@
 		await handleSaveMetrics(participantId, payload);
 	}
 
+	async function handleComputeVerdicts() {
+		if (data.metrics.length === 0) return;
+		computingVerdicts = true;
+		try {
+			const inputs = [];
+			for (const m of data.metrics) {
+				const fileNumber = m.editableMetrics.buttonTestFileName;
+				const buttonId = m.editableMetrics.buttonTestNumber;
+				let motor: MotorResults = { left: null, right: null };
+				if (fileNumber && buttonId !== null) {
+					motor = await getResultForParticipant(fileNumber, buttonId);
+				}
+				inputs.push(buildVerdictInput(m, motor));
+			}
+
+			const results = computeVerdicts(inputs);
+			const fd = new FormData();
+			fd.set('action', 'setVerdicts');
+			fd.set(
+				'verdicts',
+				JSON.stringify(
+					results.map((result) => ({
+						participantId: result.id,
+						verdict: result.verdict
+					}))
+				)
+			);
+			const response = await fetch('', { method: 'PATCH', body: fd });
+			if (!response.ok) {
+				showToast('Ошибка расчёта вердиктов');
+				return;
+			}
+
+			const withoutNorms = results.filter(
+				(result) => result.warning === NO_NORMS_WARNING
+			).length;
+			const withoutMedals = results.filter(
+				(result) => result.warning === NO_MEDALS_WARNING
+			).length;
+			const notes: string[] = [];
+			if (withoutMedals > 0) notes.push(`без выполненных нормативов: ${withoutMedals}`);
+			if (withoutNorms > 0) notes.push(`без нормативов по возрасту/полу: ${withoutNorms}`);
+			if (notes.length > 0) {
+				showToast(`Вердикты рассчитаны (${notes.join(', ')})`, 'info');
+			} else {
+				showToast('Вердикты рассчитаны', 'success');
+			}
+			await refreshData();
+		} catch {
+			showToast('Ошибка расчёта вердиктов');
+		} finally {
+			computingVerdicts = false;
+		}
+	}
+
 	async function handleDownloadCertificate(m: ParticipantMetrics) {
+		const verdict = m.editableMetrics.verdict;
+		if (!verdict) {
+			showToast('Сначала рассчитайте вердикты', 'info');
+			return;
+		}
 		generatingCertificateId = m.participantId;
 		try {
 			const certificateData = buildCertificateData({
-				participant: { firstname: m.firstname, lastname: m.lastname },
-				session: { name: data.session.name, createdAt: data.session.createdAt },
-				wordScore: m.wordScore,
-				submittedWords: m.submittedWords,
-				metrics: m
+				gtoId: data.gtoIdMap.get(m.userId) ?? null,
+				firstname: m.firstname,
+				verdict
 			});
 			await downloadCertificatePdf(certificateData);
 		} catch {
@@ -504,6 +565,13 @@
 				</button>
 			{/if}
 			<div class="flex-1"></div>
+			<Button
+				color="purple"
+				disabled={computingVerdicts || data.metrics.length === 0}
+				onclick={handleComputeVerdicts}
+			>
+				{#if computingVerdicts}Расчёт…{:else}Рассчитать вердикты{/if}
+			</Button>
 			<Button color="green" onclick={() => exportMetrics(data.metrics, sessionName)}>
 				Экспорт результатов
 			</Button>
