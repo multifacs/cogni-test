@@ -1,5 +1,6 @@
 // lib/notifications.ts
 import localforage from 'localforage';
+import * as m from '$lib/paraglide/messages.js';
 
 export async function scheduleTestReminder(testSlug: string, delayMinutes: number = 10) {
 	// Request notification permission
@@ -41,8 +42,9 @@ export async function scheduleTestReminder(testSlug: string, delayMinutes: numbe
 async function showNotification(testSlug: string) {
 	const registration = await navigator.serviceWorker.ready;
 
-	registration.showNotification('Время для теста!', {
-		body: `Пора завершить тест "${testSlug}"`,
+	// i18n: тексты в момент показа — локаль Paraglide уже установлена документом.
+	registration.showNotification(m.push_test_time_title(), {
+		body: m.push_test_time_body({ test: testSlug }),
 		tag: `test-${testSlug}`,
 		requireInteraction: true
 	});

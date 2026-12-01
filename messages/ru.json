@@ -141,5 +141,13 @@
 	"search_field_n": "Поле {n}",
 	"search_invalid_not_finished": "Пройдены не все три поля.",
 	"search_invalid_attention": "На первом поле найдено меньше двух третей целей.",
-	"search_invalid_munsterberg": "На первом поле найдено меньше половины слов."
+	"search_invalid_munsterberg": "На первом поле найдено меньше половины слов.",
+	"verdict_gold": "ЗОЛОТО",
+	"verdict_silver": "СЕРЕБРО",
+	"verdict_bronze": "БРОНЗА",
+	"verdict_participant": "УЧАСТНИК",
+	"push_welcome_title": "Добро пожаловать!",
+	"push_welcome_body": "Вы подписались на пуш-уведомления.",
+	"push_test_time_title": "Время для теста!",
+	"push_test_time_body": "Пора завершить тест \"{test}\""
 }

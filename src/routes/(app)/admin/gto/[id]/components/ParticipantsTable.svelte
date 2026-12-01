@@ -10,6 +10,7 @@
 	import type { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { MetricsDraft } from '../table-helpers';
 	import { GTO_VERDICTS, type GtoVerdict } from '$lib/gto/norms';
+	import { verdictLabel } from '$lib/i18n/gto-verdict';
 
 	function verdictClass(verdict: GtoVerdict): string {
 		switch (verdict) {
@@ -202,7 +203,7 @@
 									<span
 										class="rounded-full px-2 py-0.5 text-xs whitespace-nowrap {verdictClass(
 											em.verdict
-										)}">{em.verdict}</span
+										)}">{verdictLabel(em.verdict)}</span
 									>
 								{:else}
 									<span class="text-xs text-gray-300">—</span>
@@ -507,7 +508,7 @@
 											>
 												<option value="">— не выставлен —</option>
 												{#each GTO_VERDICTS as verdict (verdict)}
-													<option value={verdict}>{verdict}</option>
+													<option value={verdict}>{verdictLabel(verdict)}</option>
 												{/each}
 											</select>
 											<p class="mt-2 text-xs text-gray-500">

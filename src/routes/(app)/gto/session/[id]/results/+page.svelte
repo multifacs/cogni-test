@@ -5,6 +5,7 @@
 	import { buildCertificateData } from '$lib/certificate/certificate-data';
 	import { downloadCertificatePdf } from '$lib/certificate/generate';
 	import { certificateReadiness } from '$lib/certificate/readiness';
+	import { verdictLabel } from '$lib/i18n/gto-verdict';
 	import type { SimpleTestMetrics } from '$lib/server/db/controllers/gto';
 
 	type TimingMetrics = Pick<SimpleTestMetrics, 'meanTime' | 'stdDevTime'>;
@@ -137,7 +138,7 @@
 			<div class="flex flex-col items-center gap-3">
 				{#if readiness.ready}
 					<p class="text-center text-sm text-gray-700">
-						Статус: <span class="font-semibold">{m.editableMetrics.verdict}</span>
+						Статус: <span class="font-semibold">{verdictLabel(m.editableMetrics.verdict)}</span>
 					</p>
 					<Button
 						color="purple"

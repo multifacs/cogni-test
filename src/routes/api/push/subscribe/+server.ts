@@ -1,5 +1,6 @@
 // src/routes/api/push/subscribe/+server.js
 import { json } from '@sveltejs/kit';
+import * as m from '$lib/paraglide/messages.js';
 import { webpush } from '$lib/server/webpush.js';
 import { PushSubscriptionService } from '$lib/server/pushSubscriptionService.js';
 import type { RequestHandler } from './$types';
@@ -19,10 +20,10 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 			userAgent
 		);
 
-		// Send welcome notification
+		// Send welcome notification (i18n: title/body локализуются по локали запроса)
 		const payload = JSON.stringify({
-			title: 'Добро пожаловать!',
-			body: 'Вы подписались на пуш-уведомления.',
+			title: m.push_welcome_title(),
+			body: m.push_welcome_body(),
 			data: {
 				subscriptionId
 			}

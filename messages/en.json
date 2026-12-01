@@ -141,5 +141,13 @@
 	"search_field_n": "Field {n}",
 	"search_invalid_not_finished": "Not all three fields were completed.",
 	"search_invalid_attention": "Less than two thirds of the targets were found on the first field.",
-	"search_invalid_munsterberg": "Less than half of the words were found on the first field."
+	"search_invalid_munsterberg": "Less than half of the words were found on the first field.",
+	"verdict_gold": "GOLD",
+	"verdict_silver": "SILVER",
+	"verdict_bronze": "BRONZE",
+	"verdict_participant": "PARTICIPANT",
+	"push_welcome_title": "Welcome!",
+	"push_welcome_body": "You have subscribed to push notifications.",
+	"push_test_time_title": "Time for your test!",
+	"push_test_time_body": "Time to finish the \"{test}\" test"
 }
