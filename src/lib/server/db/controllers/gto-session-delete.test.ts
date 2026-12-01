@@ -25,7 +25,7 @@ vi.mock('$lib/server/db', async () => {
 });
 
 import { db } from '$lib/server/db';
-import { deleteGtoSession } from './gto';
+import { createGtoSession, deleteGtoSession } from './gto';
 
 async function seedUser(id: string) {
 	await db.insert(user).values({
@@ -76,6 +76,25 @@ beforeEach(async () => {
 	await db.delete(gtoSessionParticipant);
 	await db.delete(gtoSession);
 	await db.delete(user);
+});
+
+describe('createGtoSession', () => {
+	it('creates a participant and editable metrics with an unset verdict', async () => {
+		await seedUser('u1');
+
+		const sessionId = await createGtoSession('ГТО-М', 'cognitive-age', ['u1']);
+		const [participant] = await db
+			.select()
+			.from(gtoSessionParticipant)
+			.where(eq(gtoSessionParticipant.gtoSessionId, sessionId));
+		const [metric] = await db
+			.select()
+			.from(gtoEditableMetric)
+			.where(eq(gtoEditableMetric.participantId, participant.id));
+
+		expect(participant.userId).toBe('u1');
+		expect(metric.verdict).toBeNull();
+	});
 });
 
 describe('deleteGtoSession', () => {
