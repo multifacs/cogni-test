@@ -15,15 +15,16 @@ import type { ExerciseType } from './types';
 export type ExerciseData = {
 	name: string;
 	primarySkill?: SkillMetric;
-	title: string;
 	path: string;
-	label?: string;
 	img: string;
 	admin_metrics?: SkillMetric[];
 	user_metrics?: SkillMetric[];
 };
 
 export type { ExerciseType, ExerciseResult, ExerciseResults } from './types';
+
+// i18n: заголовки упражнений — в src/lib/i18n/task-titles.ts
+// (exerciseTitle/exerciseLabel/trainerTitle), не в литералах реестра.
 
 export const exercises: ExerciseData[] = [
 	...tests
@@ -32,14 +33,12 @@ export const exercises: ExerciseData[] = [
 			const name = trainerTestSlug(test.name);
 			return {
 				name,
-				title: `${test.title} 2.0`,
 				path: `/exercises/${name}/about`,
 				img: test.img
 			};
 		}),
 	...protocolTypes.map((name) => ({
 		name,
-		title: definitions[name].title,
 		path: `/exercises/${name}/about`,
 		img: `/exercises/protocol.svg`,
 		admin_metrics: definitions[name].skills,
@@ -47,9 +46,7 @@ export const exercises: ExerciseData[] = [
 	})),
 	{
 		name: 'word-morphing',
-		title: 'Сочетания',
 		path: '/exercises/word-morphing/about',
-		label: '\u00A0',
 		img: '/exercises/word-morphing.svg',
 		admin_metrics: [
 			'working_memory',
@@ -63,96 +60,72 @@ export const exercises: ExerciseData[] = [
 	},
 	{
 		name: 'campimetry',
-		title: 'Поле зрения',
 		path: '/exercises/campimetry/about',
-		label: 'Расширенная кампиметрия',
 		img: '/tests/campimetry.svg',
 		admin_metrics: ['attention', 'color_perception'],
 		user_metrics: ['color_perception']
 	},
 	{
 		name: 'memory-match',
-		title: 'Найди пару',
 		path: '/exercises/memory-match/about',
-		label: '\u00A0',
 		img: '/exercises/memory-match.svg',
 		admin_metrics: ['spacial_perception', 'short_memory', 'attention'],
 		user_metrics: ['memory']
 	},
 	{
 		name: 'nback-stream',
-		title: 'Повторы в ряду',
 		path: '/exercises/nback-stream/about',
-		label: '\u00A0',
 		img: '/exercises/n-back.svg',
 		admin_metrics: ['executive_function', 'attention', 'working_memory'],
 		user_metrics: ['memory']
 	},
 	{
 		name: 'raven-matrices',
-		title: 'Матрицы Равена',
-		label: '\u00A0',
 		path: '/exercises/raven-matrices/about',
 		img: '/exercises/raven-matrices.svg'
 	},
 	{
 		name: 'emoji',
-		title: 'Смена эмодзи',
-		label: '\u00A0',
 		path: '/exercises/emoji/about',
 		img: '/exercises/emoji.svg'
 	},
 	{
 		name: 'attention',
-		title: 'Найди число',
-		label: '\u00A0',
 		path: '/exercises/attention/about',
 		img: '/exercises/attention.svg'
 	},
 	{
 		name: 'pictures',
-		title: 'Детали картинок',
-		label: '\u00A0',
 		path: '/exercises/pictures/about',
 		img: '/exercises/pictures.svg'
 	},
 	{
 		name: 'numbers',
-		title: 'Числовой ряд',
-		label: '\u00A0',
 		path: '/exercises/numbers/about',
 		img: '/exercises/numbers.svg'
 	},
 	{
 		name: 'flanker',
-		title: 'Стрелки',
-		label: '\u00A0',
 		path: '/exercises/flanker/about',
 		img: '/exercises/flanker.svg'
 	},
 	{
 		name: 'letters',
-		title: 'Цепочка букв',
-		label: '\u00A0',
 		path: '/exercises/letters/about',
 		img: '/exercises/letters.svg'
 	},
 	{
 		name: 'rhythm',
-		title: 'Ритм',
-		label: '\u00A0',
 		path: '/exercises/rhythm/about',
 		img: '/exercises/rhythm.svg'
 	},
 	{
 		name: 'dot-position',
-		title: 'Точная точка',
 		path: '/exercises/dot-position/about',
 		img: '/exercises/dot-position1.svg'
 	},
 	{
 		name: 'rotation',
-		title: 'Ментальное вращение',
 		path: '/exercises/rotation/about',
 		img: '/exercises/rotation1.svg',
 		admin_metrics: ['spacial_perception', 'thinking', 'attention'],
@@ -160,25 +133,21 @@ export const exercises: ExerciseData[] = [
 	},
 	{
 		name: 'corsi-block',
-		title: 'Блоки Корси',
 		path: '/exercises/corsi-block/about',
 		img: '/exercises/corsi-block1.svg'
 	},
 	{
 		name: 'origami',
-		title: 'Оригами',
 		path: '/exercises/origami/about',
 		img: '/exercises/origami1.svg'
 	},
 	{
 		name: 'simon',
-		title: 'Задание Симона',
 		path: '/exercises/simon/about',
 		img: '/exercises/simon1.svg'
 	},
 	{
 		name: 'syllable-formation',
-		title: 'Слогообразование',
 		path: '/exercises/syllable-formation/about',
 		img: '/exercises/syllable-formation1.svg',
 		admin_metrics: ['working_memory', 'short_memory', 'verbal_function'],

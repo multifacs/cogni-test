@@ -81,8 +81,8 @@ const STUB_RESULTS = { results: [{ answer: 3, correct: true }], meta: {} };
 // Фикстура streaming-очереди: stroop (текущий) + math (другой) — ассерты
 // проверяют снятие именно stroop, а не очистку всей очереди.
 const STREAM_TESTS: TestData[] = [
-	{ name: 'stroop', title: 'Струп', path: '/tests/stroop/about', img: '' },
-	{ name: 'math', title: 'Быстрый счет', path: '/tests/math/about', img: '' }
+	{ name: 'stroop', path: '/tests/stroop/about', img: '' },
+	{ name: 'math', path: '/tests/math/about', img: '' }
 ];
 
 /** Имена тестов в streaming-очереди (для ассертов снятия). */

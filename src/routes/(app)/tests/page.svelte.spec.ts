@@ -9,6 +9,13 @@ import '../../../app.css';
 
 import { streaming, startStreaming, requestStreamingStart } from '$lib/stores/streaming.svelte';
 import { tests } from '$lib/tests';
+import { testTitle, testLabel } from '$lib/i18n/task-titles';
+
+// i18n: серверный load материализует title/label из локализуемых функций;
+// фикстура в спеке повторяет этот контракт (в тестах локаль ru — baseLocale).
+const visibleTests = tests
+	.filter((test) => !test.hidden)
+	.map((t) => ({ ...t, title: testTitle(t.name), label: testLabel(t.name) }));
 
 // ─── Хоистированные моки navigation ───────────────────────────────────
 
@@ -97,7 +104,7 @@ afterEach(() => {
 // ─── Тесты ────────────────────────────────────────────────────────────
 
 it('показывает каноничные названия тестов в заголовках карточек', async () => {
-	await mountPage({ ...makeData(), tests: tests.filter((test) => !test.hidden) });
+	await mountPage({ ...makeData(), tests: visibleTests });
 
 	const wordSearch = page.getByRole('link').filter({ hasText: 'Тест Мюнстерберга' });
 	await expect

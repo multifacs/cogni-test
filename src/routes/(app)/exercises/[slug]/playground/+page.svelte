@@ -13,6 +13,7 @@
 	import type { MetaResult, ExerciseResults } from '$lib/exercises/types.js';
 	import { getContext, onDestroy, type Component as ComponentType } from 'svelte';
 	import { exerciseRegistry, EXERCISE_SLUG_TO_TEST_TYPE } from '$lib/exercises';
+	import { exerciseTitle } from '$lib/i18n/task-titles';
 	import type { DevAction } from '$lib/types/header-action';
 	import { generate } from 'short-uuid';
 	import { enqueueAttempt, flushQueue } from '$lib/client/offline-queue';
@@ -249,7 +250,7 @@
 		{#if Component && !recovered}
 			{#if ['campimetry', 'campimetry-v2', 'dot-position', 'pictures'].includes(slug) && !ready}
 				<div class="flex flex-col items-center gap-4">
-					<h1 class="text-center">{exercise.title}</h1>
+					<h1 class="text-center">{exerciseTitle(slug)}</h1>
 					<Button color="green" onclick={() => (ready = true)}>Готов</Button>
 				</div>
 			{:else}

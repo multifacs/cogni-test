@@ -27,9 +27,7 @@ vi.mock('$app/environment', () => ({
 
 // ─── Фикстуры ─────────────────────────────────────────────────────────
 
-const STREAM_TESTS: TestData[] = [
-	{ name: 'stroop', title: 'Струп', path: '/tests/stroop/about', img: '' }
-];
+const STREAM_TESTS: TestData[] = [{ name: 'stroop', path: '/tests/stroop/about', img: '' }];
 
 /** Минимальные props: text обязателен, action не нужен для пилюли. */
 async function mountHeader() {

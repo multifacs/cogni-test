@@ -3,6 +3,7 @@
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import { GTO_TEST_ORDER, testRegistry } from '$lib/tests';
 	import { exerciseRegistry } from '$lib/exercises';
+	import { testTitle, exerciseTitle } from '$lib/i18n/task-titles';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { PathnameWithSearchOrHash } from '$app/types';
@@ -108,9 +109,17 @@
 	function getProgressLabel(index: number): string {
 		const entry = GTO_TEST_ORDER[index];
 		if (!entry) return '';
+		return gtoEntryTitle(entry);
+	}
+
+	// i18n: локализованные названия выполняемых заданий. Упражнение по слагу,
+	// иначе тест по типу, иначе сырой тип (см. src/lib/i18n/task-titles.ts).
+	function gtoEntryTitle(entry: { type: string; route: string }): string {
 		const exerciseSlug = entry.route.split('/').pop() ?? '';
-		const exercise = exerciseRegistry[exerciseSlug];
-		return exercise?.title ?? testRegistry[entry.type]?.title ?? entry.type;
+		const hasExercise = !!exerciseRegistry[exerciseSlug];
+		if (hasExercise) return exerciseTitle(exerciseSlug) || entry.type;
+		if (testRegistry[entry.type]) return testTitle(entry.type) || entry.type;
+		return entry.type;
 	}
 </script>
 
@@ -303,10 +312,6 @@
 											<!-- Test list -->
 											<div class="flex flex-col gap-1">
 												{#each GTO_TEST_ORDER as entry, i (entry.type)}
-													{@const test =
-														exerciseRegistry[
-															entry.route.split('/').pop() ?? ''
-														] ?? testRegistry[entry.type]}
 													{@const done = i < progress}
 													{@const current = i === progress}
 													<div
@@ -344,7 +349,7 @@
 																	? 'text-(--main-text-color)/80'
 																	: 'text-(--main-text-color)/80'}
 														>
-															{i + 1}. {test?.title ?? entry.type}
+															{i + 1}. {gtoEntryTitle(entry)}
 														</span>
 													</div>
 												{/each}

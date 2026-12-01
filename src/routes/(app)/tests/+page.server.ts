@@ -1,5 +1,5 @@
-// Import static test definitions
 import { tests } from '$lib/tests';
+import { testTitle, testLabel } from '$lib/i18n/task-titles';
 
 // Import age-related helpers
 import { getFeaturesFromDB } from '$lib/server/age/getFeaturesFromDB';
@@ -8,6 +8,18 @@ import type { PageServerLoad } from './$types';
 
 // Import the session-count query
 import { getTestSessionCounts } from '$lib/server/db/controllers/test';
+
+// i18n: реестр несёт только структурные поля; локализованные title/label
+// материализуются внутри request-контекста (локаль Paraglide request-scoped).
+function withLocalizedText<T extends { name: string }>(
+	entry: T
+): T & { title: string; label: string } {
+	return {
+		...entry,
+		title: testTitle(entry.name),
+		label: testLabel(entry.name)
+	};
+}
 
 export const load: PageServerLoad = async ({ cookies }) => {
 	// Read the user ID from cookies
@@ -20,7 +32,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 
 	// If the user is not logged in, return minimal data
 	if (!userId) {
-		return { tests: visibleTests };
+		return { tests: visibleTests.map(withLocalizedText) };
 	}
 
 	// Fetch features used for age prediction
@@ -37,7 +49,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 
 	// Data returned here is available as `data` in +page.svelte
 	return {
-		tests: visibleTests,
+		tests: visibleTests.map(withLocalizedText),
 		userId,
 		predictedAge,
 		testSessionCounts: await getTestSessionCounts(userId)

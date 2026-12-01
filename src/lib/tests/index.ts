@@ -5,57 +5,49 @@ import type { TestType } from './types';
 
 export type TestData = {
 	name: string;
-	title: string;
 	path: string;
-	label?: string;
 	img: string;
 	hidden?: boolean;
 	admin_metrics?: SkillMetric[];
 	user_metrics?: SkillMetric[];
 };
 
+// i18n: заголовки/подзаголовки тестов — в src/lib/i18n/task-titles.ts
+// (testTitle/testLabel), не в литералах реестра (spread в testRegistry
+// вычислил бы локаль один раз на module init и заморозил её).
+
 export const tests: TestData[] = [
 	{
 		name: 'stroop',
-		title: 'Цвет и смысл',
 		path: '/tests/stroop/about',
-		label: 'Тест Струпа',
 		img: '/tests/stroop.svg',
 		admin_metrics: ['executive_function', 'attention', 'thinking'],
 		user_metrics: ['executive_function']
 	},
 	{
 		name: 'math',
-		title: 'Быстрый счет',
 		path: '/tests/math/about',
 		img: '/tests/math.svg',
-		label: '\u00A0',
 		admin_metrics: ['attention', 'thinking', 'reaction_speed'],
 		user_metrics: ['reaction_speed']
 	},
 	{
 		name: 'munsterberg',
-		title: 'Поиск слов',
 		path: '/tests/munsterberg/about',
-		label: 'Тест Мюнстерберга',
 		img: '/tests/munsterberg.svg',
 		admin_metrics: ['attention', 'verbal_function'],
 		user_metrics: ['attention']
 	},
 	{
 		name: 'campimetry',
-		title: 'Скрытая фигура',
 		path: '/tests/campimetry/about',
-		label: 'Кампиметрия',
 		img: '/tests/campimetry.svg',
 		admin_metrics: ['attention', 'color_perception'],
 		user_metrics: ['color_perception']
 	},
 	{
 		name: 'memory',
-		title: 'Слова и повторы',
 		path: '/tests/memory/about',
-		label: '\u00A0',
 		img: '/tests/memory.svg',
 		admin_metrics: [
 			'attention',
@@ -68,9 +60,7 @@ export const tests: TestData[] = [
 	},
 	{
 		name: 'swallow',
-		title: 'Полет птицы',
 		path: '/tests/swallow/about',
-		label: 'Тест "Ласточка"',
 		img: '/tests/swallow1.svg',
 		admin_metrics: ['executive_function', 'spacial_perception', 'working_memory'],
 		user_metrics: ['spacial_perception']
@@ -78,7 +68,6 @@ export const tests: TestData[] = [
 	{
 		name: 'numericStroop',
 		hidden: true,
-		title: 'Число и размер',
 		path: '/tests/numericStroop/about',
 		img: '/tests/numeric-stroop1.svg',
 		admin_metrics: ['executive_function', 'attention'],

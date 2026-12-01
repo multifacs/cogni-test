@@ -1,5 +1,6 @@
 import type { PageServerLoad } from './$types';
 import { tests } from '$lib/tests';
+import { testTitle } from '$lib/i18n/task-titles';
 import { getCognitiveProfile } from '$lib/server/db/controllers/cognitive';
 import { getMetricScores, getRecommendations } from '$lib/shared/metrics';
 import { redirect } from '@sveltejs/kit';
@@ -32,7 +33,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 			.slice(0, 3)
 			.map((t) => ({
 				name: t.name,
-				title: t.title,
+				title: testTitle(t.name),
 				path: t.path,
 				img: t.img
 			}));

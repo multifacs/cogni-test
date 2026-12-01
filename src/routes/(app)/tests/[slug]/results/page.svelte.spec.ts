@@ -100,7 +100,6 @@ const SERVER_SESSIONS: ServerSession[] = [
 // Живая streaming-очередь: один непройденный видимый тест
 const QUEUE_ITEM: TestData = {
 	name: 'math',
-	title: 'Быстрый счет',
 	path: '/tests/math/about',
 	img: '/tests/math1.svg'
 };

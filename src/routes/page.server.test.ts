@@ -69,6 +69,11 @@ const { envMock } = vi.hoisted(() => ({ envMock: { MODE: undefined as string | u
 
 vi.mock('$env/dynamic/private', () => ({ env: envMock }));
 
+// i18n/paraglide увеличил SSR-модульный граф: первый динамический
+// `await import('./+page.server')` в каждом describe платит за cold
+// vite-transform и стабильно занимает >5s дефолтного таймаута.
+vi.setConfig({ testTimeout: 15000 });
+
 // ─── Tests ─────────────────────────────────────────────────────────────
 
 describe('root +page.server save action', () => {

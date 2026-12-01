@@ -8,6 +8,7 @@
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { exerciseRegistry } from '$lib/exercises';
+	import { exerciseTitle, taskTitle, trainerTitle } from '$lib/i18n/task-titles';
 	import { page } from '$app/state';
 
 	const { data } = $props();
@@ -52,7 +53,11 @@
 					<Card className="w-full max-w-5xl">
 						{#if originalType || isCatalogType(slug) || slug === 'campimetry'}
 							<InstructionText
-								title={originalType ? exercise.title : task?.title}
+								title={originalType
+									? trainerTitle(originalType)
+									: task
+										? taskTitle(task)
+										: exerciseTitle(slug)}
 								text={instructions[originalType ?? slug]}
 							/>{:else}<Component></Component>{/if}
 					</Card>
