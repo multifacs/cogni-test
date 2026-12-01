@@ -78,13 +78,14 @@ export default defineConfig({
 		external: SSR_EXTERNAL_DEPS
 	},
 	plugins: [
-		// i18n: сообщения — в messages/{ru,en}.json, сгенерированный код — в src/lib/paraglide (не коммитится).
-		// strategy: url — русские URL без префикса (baseLocale), английские — /en/...; cookie запоминает выбор.
+		// i18n: cookie выше url — в приложении сотни хардкод-ссылок без resolve()
+		// (переход из /en по href="/tests" обязан сохранить EN). URL-префикс всё
+		// равно распознаётся перенаправлением для шаринга, но выбор хранится в cookie.
 		paraglideVitePlugin({
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
 			emitTsDeclarations: true,
-			strategy: ['url', 'cookie', 'baseLocale']
+			strategy: ['cookie', 'url', 'baseLocale']
 		}),
 		tailwindcss(),
 		sveltekit({

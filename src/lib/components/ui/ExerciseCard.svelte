@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { measuresSpeed } from '$lib/cognitive/speed';
+	import * as m from '$lib/paraglide/messages.js';
 	const tipId = $props.id();
 	let {
 		name,
@@ -25,7 +26,7 @@
 		>
 			{skillLabel}
 			{#if standaloneOnly}<span class="sr-only">
-					Только для самостоятельного прохождения</span
+					{m.exercise_standalone_only()}</span
 				>{/if}
 		</div>
 		<div
@@ -47,30 +48,30 @@
 			<img src={img} alt={name} class="img" />
 			{#if testSessionCounts[name] && testSessionCounts[name] > 0}
 				<h3 class="text-center">
-					Пройдено: {testSessionCounts[name]}
+					{m.exercise_completed()}: {testSessionCounts[name]}
 				</h3>
 			{:else}
-				<h3 class="text-center">Не пройдено</h3>
+				<h3 class="text-center">{m.exercise_not_completed()}</h3>
 			{/if}
 		</div>
 	</a>
 	{#if hasSpeedBadge}
 		<button
 			class="absolute top-1 left-1 rounded-full bg-white px-1.5 py-1 text-xs font-semibold text-blue-900"
-			aria-label="СР — скорость реакции"
+			aria-label={m.exercise_reaction_aria()}
 			aria-describedby={tipId}
 			onfocus={(e) => {
 				if (e.currentTarget.matches(':focus-visible'))
 					document.getElementById(tipId)?.showPopover();
 			}}
-			popovertarget={tipId}>СР</button
+			popovertarget={tipId}>{m.exercise_reaction_sr()}</button
 		>
 		<div
 			id={tipId}
 			popover="auto"
 			class="fixed inset-0 m-auto h-fit w-64 max-w-full rounded-xl bg-slate-900 p-4 text-sm text-white shadow-lg"
 		>
-			Здесь измеряется скорость реакции: как быстро вы выбираете правильный ответ.
+			{m.exercise_reaction_tip()}
 		</div>
 	{/if}
 </div>

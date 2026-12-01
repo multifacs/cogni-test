@@ -14,6 +14,7 @@
 	import { isSubscribed } from '$lib/utils/push';
 	import Header from '$lib/components/ui/Header.svelte';
 	import type { DevAction } from '$lib/types/header-action';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let showModal = $state(false);
 	let showSpinner = $state(false);
@@ -110,7 +111,7 @@
 	{#if showModal}
 		<Modal bind:showModal>
 			{#snippet header()}
-				<h2 class="text-center text-2xl">Подпишитесь на push-уведомления</h2>
+				<h2 class="text-center text-2xl">{m.push_modal_title()}</h2>
 			{/snippet}
 			<div class="flex flex-col gap-4">
 				{#if showSpinner}
@@ -118,20 +119,18 @@
 						class="flex w-full flex-col items-center justify-center gap-2 align-middle"
 					>
 						<Spinner></Spinner>
-						<p class="text-center">Перезагрузите страницу, если загрузка идет долго</p>
+						<p class="text-center">{m.push_modal_loading()}</p>
 					</div>
 				{:else}
 					<p>
-						Для корректной работы некоторых функций требуется подписка на уведомления.
-						Например, мы сможем отправлять вам напоминания о прохождении тестов.
+						{m.push_modal_body_1()}
 					</p>
-					<p>Для подписки достаточно нажать зелёную кнопочку.</p>
+					<p>{m.push_modal_body_2()}</p>
 					<p>
-						Вы сможете подписаться или отписаться от push-уведомлений в любое время на
-						странице профиля.
+						{m.push_modal_body_3()}
 					</p>
-					<Button color="green" onclick={subscribe}>Подписаться</Button>
-					<Button color="red" onclick={() => (showModal = false)}>Нет, спасибо</Button>
+					<Button color="green" onclick={subscribe}>{m.action_subscribe()}</Button>
+					<Button color="red" onclick={() => (showModal = false)}>{m.action_no_thanks()}</Button>
 				{/if}
 			</div>
 		</Modal>
