@@ -104,6 +104,13 @@ npm run build                      # зелёный; grep -rn "require('cookie')
 - Плюрализация/форматирование — ICU MessageFormat (плагин message-format в `project.inlang/settings.json`).
 - Фаза 2 (механический перенос ~182 svelte-файлов с кириллицей на `m.*`-ключи) и Фаза 3 (DB-enum verdict `ЗОЛОТО|...`, словные банки игр, анкета ИИ — согласование формулировок) — НЕ выполнены; контент-план в истории сессии анализа.
 
+### Банки слов EN (i18n, Фаза 3.1/3.2, 2026-12)
+
+- `static/words-en` (1545 слов, 3–9 букв, строчные a-z) — EN-словарь; `src/lib/lexicon-en.ts` — его модуль, версия `en-2026-12-02.1` с префиксом `en-`. Префикс — КОНТРАКТ: серверная валидация replay выбирает EN-банк по `meta.lexiconVersion.startsWith('en-')`; русские editions (990/1090 строк) работают как раньше.
+- Выбор банка — ТОЛЬКО в момент генерации (`getLocale()` request-scoped): search-борды (`search.ts poolForVersion/activeLexiconVersion`), memory-пул (`stream.ts`), fetch в `tests/[slug]/playground/+page.server.ts` (`/words-en`), word-morphing (`activeAdjectives/activeNouns`), syllables (`activeSyllables`). ВАЖНО: `$lib/utils` `shuffle` мутирует вход — копировать банк перед шафлом.
+- НЕ переведено (сознательно, следующий заход): `protocol/dictionary.json` (lexical decision/verbal classification — версионированный meta-контракт), GTO word-sets (админ вводит русские слова в БД — контент-зона владельцев), `goshas_dict.txt` (RU-стоп-лист).
+- `filterWords` ограничивает длину ≤9 (влезает в строку борды); EN-банк собран с соблюдением 3..9. Слова >9 букв в EN добавлять НЕЛЬЗЯ — не влезут в поля Munsterberg.
+
 ### Vitest browser-режим: один порт на все инстансы (2026-12)
 
 - Vitest browser-режим слушает **фиксированный дефолтный порт 63315** (`defaultBrowserPort` в `node_modules/vitest/dist/chunks/constants.*.js`). Два параллельно запущенных browser-рана (полный + solo, два терминала, CI+локально) конфликтуют на нём: iframe-ы цепляются за чужой sessionId → `Cannot connect to the iframe ... unknown due to CORS` → ран умирает на ~60–120s с случайной «жертвой».
