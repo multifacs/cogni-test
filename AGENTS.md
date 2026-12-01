@@ -93,3 +93,22 @@ npx vitest run --project client    # ноль [vite](ssr) "exports is not define
 npx vitest run --project server    # зелёный
 npm run build                      # зелёный; grep -rn "require('cookie')" .svelte-kit/output/server/ → пусто
 ```
+
+### Локализация i18n: Paraglide JS (Фаза 1 внедрена, 2026-12)
+
+- Стек: `@inlang/paraglide-js` v3 (официальная i18n-интеграция SvelteKit). Локали: `ru` (baseLocale, URL без префикса) и `en` (URL `/en/...`). Стратегия: `['url', 'cookie', 'baseLocale']`.
+- **Переводы живут в `messages/{ru,en}.json`.** НИКОГДА не редактировать `src/lib/paraglide/` — это генерат (компилируется плагином в vite.config.ts и скриптом `npm run i18n:compile`, вызываемым из `prepare`).
+- В коде использовать `import { m } from '$lib/paraglide/messages.js'` и `m.some_key()`. Опечатка в ключе = ошибка компиляции; типы параметров проверяются.
+- Интеграционные точки: `paraglideVitePlugin` в `vite.config.ts`; `paraglideMiddleware` в `src/hooks.server.ts` (подставляет `%lang%`/`%dir%` в `app.html`); `reroute` с `deLocalizeUrl` в `src/hooks.ts` (канонические роуты не локализуются). Переключатель — `src/lib/components/ui/LocaleSwitcher.svelte` в Header.
+- Проверка переводов: `npm run check:i18n` (inlang check: отсутствующие/неиспользуемые ключи).
+- Плюрализация/форматирование — ICU MessageFormat (плагин message-format в `project.inlang/settings.json`).
+- Фаза 2 (механический перенос ~182 svelte-файлов с кириллицей на `m.*`-ключи) и Фаза 3 (DB-enum verdict `ЗОЛОТО|...`, словные банки игр, анкета ИИ — согласование формулировок) — НЕ выполнены; контент-план в истории сессии анализа.
+
+### Vitest browser-режим: один порт на все инстансы (2026-12)
+
+- Vitest browser-режим слушает **фиксированный дефолтный порт 63315** (`defaultBrowserPort` в `node_modules/vitest/dist/chunks/constants.*.js`). Два параллельно запущенных browser-рана (полный + solo, два терминала, CI+локально) конфликтуют на нём: iframe-ы цепляются за чужой sessionId → `Cannot connect to the iframe ... unknown due to CORS` → ран умирает на ~60–120s с случайной «жертвой».
+- Симптом легко принять за регрессию кода (бисект ложно «подтверждает» — жертва рандомна). Диагностика: если соло-прогон файла зелёный, а полный падает — проверить `ss -tlnp | grep 63315` и параллельные раны.
+- Правило: browser client-раны не запускать параллельно (один инстанс vitest в контейнере). Для параллельности задавать явные разные `test.browser.port` в конфигах.
+- Полный client-ран в этом контейнере нестабилен и на чистом baseline (обрыв на N-м файле iframe-таймаутом 60s) — окружение (headless chromium), не код. Сольные прогоны файлов зелёные. Не лечится правками кода; чек-лист «после vite.config.ts» может выполняться сольными прогонами затронутых спеков.
+- Teardown-шум `[vite] (ssr) transport was disconnected` после закрытия браузера — Post-ран pendings heartbeat `/api/ping`; тот же класс шума, что исторические `exports is not defined` (появляется с paraglide-плагином вместо старой формы). Тесты при этом зелёные.
+

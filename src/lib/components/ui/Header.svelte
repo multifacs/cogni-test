@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { isStreamingActive } from '$lib/stores/streaming.svelte';
 	import StreamingBadge from './StreamingBadge.svelte';
+	import LocaleSwitcher from './LocaleSwitcher.svelte';
 	import type { DevAction } from '$lib/types/header-action';
 
 	let {
@@ -64,6 +65,7 @@
 				<span class="dev-action-label">{action.label}</span>
 			</button>
 		{/if}
+		<LocaleSwitcher />
 	</div>
 	{#if showPill}
 		<div class="streaming-pill">

@@ -24,7 +24,10 @@
 		"start": "npx drizzle-kit push --force && node index.js",
 		"init-db-dev": "cross-env DATABASE_URL=file:sqlite.db npx drizzle-kit push --force",
 		"clear-db-dev": "rm -f sqlite.db sqlite.db-shm sqlite.db-wal && npm run init-db-dev",
-		"test:seed": "cross-env SEED_DB=true vitest run --no-file-parallelism src/lib/server/db/seed-"
+		"test:seed": "cross-env SEED_DB=true vitest run --no-file-parallelism src/lib/server/db/seed-",
+		"check:i18n": "inlang check --project ./project.inlang",
+		"i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
+		"prepare": "npm run i18n:compile && svelte-kit sync || echo ''"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -68,7 +71,9 @@
 		"vite-plugin-mkcert": "^2.1.0",
 		"vitest": "^5.0.0",
 		"vitest-browser-svelte": "^3.1.0",
-		"xlsx": "^0.18.5"
+		"xlsx": "^0.18.5",
+		"@inlang/paraglide-js": "^3.2.2",
+		"@inlang/cli": "^3.4.0"
 	},
 	"dependencies": {
 		"@libsql/client": "^0.18.0",
