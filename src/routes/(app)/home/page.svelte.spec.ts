@@ -107,6 +107,35 @@ describe('/home page — cognitive skills', () => {
 		expect(container.querySelector('[role="meter"]')).toBeNull();
 	});
 
+	it('centers desktop cards when they fit and stretches the empty skills card', async () => {
+		const { innerWidth, innerHeight } = window;
+		try {
+			await page.viewport(1280, 900);
+			const { container } = await mountPage(makeData({ hasData: false }));
+			const main = container.querySelector('main')!;
+			main.style.height = '850px';
+			main.style.overflowY = 'auto';
+
+			const cards = Array.from(main.children, (element) => element.getBoundingClientRect());
+			const bounds = main.getBoundingClientRect();
+			expect(cards[0].top - bounds.top).toBeGreaterThan(0);
+			expect(cards[0].top - bounds.top).toBeCloseTo(bounds.bottom - cards.at(-1)!.bottom);
+
+			const skills = page.getByRole('region', { name: 'Когнитивные навыки' }).element();
+			expect(skills.getBoundingClientRect().bottom).toBeCloseTo(
+				container.querySelector('.age-slot')!.getBoundingClientRect().bottom
+			);
+
+			main.style.height = '100px';
+			expect(main.firstElementChild!.getBoundingClientRect().top).toBeCloseTo(
+				main.getBoundingClientRect().top
+			);
+			expect(main.scrollHeight).toBeGreaterThan(main.clientHeight);
+		} finally {
+			await page.viewport(innerWidth, innerHeight);
+		}
+	});
+
 	it('displays a measured zero as a score', async () => {
 		const data = makeData();
 		data.cognitiveSkills[0].score = 0;

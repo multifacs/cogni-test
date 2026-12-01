@@ -140,7 +140,7 @@
 	};
 </script>
 
-<main class="main flex flex-col items-center gap-4 sm:gap-6">
+<main class="main flex flex-col items-center gap-4 sm:gap-6 lg:justify-center-safe">
 	<DailyTraining />
 	{#if !undiagnosed}
 		<div class="flex w-full max-w-5xl shrink-0 flex-col items-center gap-4 sm:gap-6">
@@ -221,7 +221,7 @@
 			{/if}
 		</div>
 	{:else}
-		<div class="mx-auto flex w-full max-w-xs flex-col gap-4 text-center">
+		<div class="mx-auto flex w-full max-w-xs flex-col gap-4 text-center lg:shrink-0">
 			<h2 class="text-center">
 				Пройдите начальную диагностику, чтобы узнать свой когнитивный возраст.
 			</h2>
@@ -248,6 +248,9 @@
 		}
 		.skills-slot {
 			grid-area: skills;
+		}
+		.skills-slot > :global(section) {
+			flex-grow: 1;
 		}
 	}
 </style>
