@@ -55,11 +55,10 @@
 		const date = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
 		return date.toLocaleDateString('ru-RU');
 	}
-
 </script>
 
 <section
-	class="glass-card w-full max-w-5xl min-w-0 rounded-3xl p-4 sm:p-6"
+	class="glass-card flex w-full max-w-5xl min-w-0 flex-col gap-4 rounded-3xl p-4 sm:p-6"
 	aria-label="Когнитивные навыки"
 >
 	<div class="flex flex-wrap items-start justify-between gap-3">
@@ -71,7 +70,7 @@
 		</div>
 		{#if preview}
 			<a
-				class="rounded-full bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-900 hover:bg-blue-100"
+				class="rounded-full bg-(--main-accent-color) px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
 				href={resolve('/profile')}>Подробнее в профиле</a
 			>
 		{/if}
@@ -80,8 +79,8 @@
 	{#if measuredCount || (!preview && rows.length > 0)}
 		<div
 			class={preview
-				? 'mx-auto mt-4 w-full max-w-2xl'
-				: 'mt-4 grid items-center gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'}
+				? 'mx-auto w-full max-w-2xl'
+				: 'grid items-center gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'}
 		>
 			<SkillRadar {rows} {preview} />
 			{#if preview}
@@ -188,7 +187,7 @@
 		</div>
 	{:else}
 		<p
-			class="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white/60 p-4 text-sm text-slate-600"
+			class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-4 text-sm text-slate-600"
 		>
 			Оценки появятся после первого замера в ежедневной тренировке.
 		</p>

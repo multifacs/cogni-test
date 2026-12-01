@@ -101,8 +101,13 @@ describe('/home page — cognitive skills', () => {
 
 	it('shows an empty state when there are no measurements', async () => {
 		const { container } = await mountPage(makeData({ hasData: false }));
-		expect(container.textContent).toContain(
-			'Оценки появятся после первого замера в ежедневной тренировке'
+		const summary = page.getByText(
+			'Оценки появятся после первого замера в ежедневной тренировке.'
+		);
+		const profileLink = page.getByRole('link', { name: 'Подробнее в профиле' });
+		await expect.element(summary).toBeVisible();
+		expect(summary.element().getBoundingClientRect().top).toBeGreaterThan(
+			profileLink.element().getBoundingClientRect().bottom
 		);
 		expect(container.querySelector('[role="meter"]')).toBeNull();
 	});
