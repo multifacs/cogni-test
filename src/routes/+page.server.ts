@@ -9,6 +9,7 @@ import { getProfileSurvey, updateProfileSurvey } from '$lib/server/db/controller
 import { autoAddToLatestActiveSession } from '$lib/server/db/controllers/gto';
 import { env } from '$env/dynamic/private';
 import { DEFAULT_USER, shouldSeedDefaultUser } from '$lib/server/db/seed/default-user';
+import * as m from '$lib/paraglide/messages.js';
 
 function formatDDMMYYYY(d: Date): string {
 	const day = String(d.getUTCDate()).padStart(2, '0');
@@ -52,7 +53,7 @@ export const actions = {
 		const data = await request.formData();
 		const aiFlow = data.has('ai') || new URL(request.url).searchParams.has('ai');
 		if (!checkFormData(data)) {
-			return fail(400, { message: 'Проверьте правильность заполнения полей' });
+			return fail(400, { message: m.login_error_fields() });
 		}
 		let id;
 		try {
@@ -62,7 +63,7 @@ export const actions = {
 			}
 		} catch (error) {
 			console.error('createUser failed:', error);
-			return fail(500, { message: 'Не удалось сохранить данные. Попробуйте ещё раз' });
+			return fail(500, { message: m.login_error_save() });
 		}
 
 		if (id) {
@@ -81,7 +82,7 @@ export const actions = {
 			redirect(307, aiFlow ? '/ai' : '/home');
 		}
 
-		return fail(500, { message: 'Не удалось создать пользователя. Попробуйте ещё раз' });
+		return fail(500, { message: m.login_error_create() });
 	},
 
 	logout: async ({ cookies }) => {

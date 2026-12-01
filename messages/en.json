@@ -172,5 +172,19 @@
 	"error_test_not_found": "Test not found",
 	"error_exercise_not_found": "Exercise not found",
 	"error_back_to_tests": "Back to tests",
-	"error_back_to_exercises": "Back to exercises"
+	"error_back_to_exercises": "Back to exercises",
+	"login_welcome": "Welcome",
+	"login_welcome_2": " to Cogni-Test!",
+	"login_firstname": "Enter your first name",
+	"login_lastname": "Enter the first 2 letters of your last name",
+	"login_birthday": "Enter your date of birth",
+	"login_sex_caption": "Select your sex",
+	"login_sex_male": "Male",
+	"login_sex_female": "Female",
+	"login_consent_prefix": "I agree to",
+	"login_consent_link": "personal data processing",
+	"login_submit": "Sign in",
+	"login_error_fields": "Please check that the fields are filled in correctly",
+	"login_error_save": "Could not save your data. Please try again",
+	"login_error_create": "Could not create the user. Please try again"
 }
