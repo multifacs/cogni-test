@@ -158,9 +158,6 @@
 					/>
 					<CognitiveSkillsChart skills={data.cognitiveSkills ?? []} preview />
 				</div>
-				<Button class="training-link" color="green" goto="/exercises"
-					>Продолжить тренировки</Button
-				>
 			</div>
 
 			{#if showInstallButton}
@@ -244,16 +241,13 @@
 	@media (min-width: 1024px) {
 		.main-content {
 			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-			grid-template-areas: 'age skills' '. action';
+			grid-template-areas: 'age skills';
 		}
 		.age-slot {
 			grid-area: age;
 		}
 		.skills-slot {
 			grid-area: skills;
-		}
-		.main-content > :global(.training-link) {
-			grid-area: action;
 		}
 	}
 </style>
