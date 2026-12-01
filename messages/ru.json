@@ -137,5 +137,9 @@
 	"exercise_title_corsi_block": "Блоки Корси",
 	"exercise_title_origami": "Оригами",
 	"exercise_title_simon": "Задание Симона",
-	"exercise_title_syllable_formation": "Слогообразование"
+	"exercise_title_syllable_formation": "Слогообразование",
+	"search_field_n": "Поле {n}",
+	"search_invalid_not_finished": "Пройдены не все три поля.",
+	"search_invalid_attention": "На первом поле найдено меньше двух третей целей.",
+	"search_invalid_munsterberg": "На первом поле найдено меньше половины слов."
 }

@@ -6,7 +6,7 @@
 	import { shuffle } from '$lib/utils';
 	import { isSubscribed } from '$lib/utils/push';
 	import { pushService } from '$lib/pushService';
-	import { adjectives, nouns } from './logic/data';
+	import { activeAdjectives, activeNouns } from './logic/data';
 	import localforage from 'localforage';
 	import type { Color, Shape, WordMorphingSession, WordMorphingSummaryRow } from './types';
 
@@ -244,7 +244,10 @@
 
 	function prepareData() {
 		if (category === 'words') {
-			// Перемешиваем и выбираем уникальные слова
+			// Перемешиваем и выбираем уникальные слова (i18n: банк — по текущей локали)
+			// shuffle мутирует вход, поэтому копируем, чтобы не портить общий банк
+			const adjectives = [...activeAdjectives()];
+			const nouns = [...activeNouns()];
 			shuffle(adjectives);
 			shuffle(nouns);
 

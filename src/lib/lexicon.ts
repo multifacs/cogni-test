@@ -1,5 +1,4 @@
 import rawWords from '../../static/words?raw';
-
 // Keep the order stable within each edition: saved seeds reproduce the displayed words.
 export const previousLexiconVersion = '2026-11-29';
 export const secondLexiconVersion = '2026-11-29.2';

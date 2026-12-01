@@ -1,5 +1,11 @@
 import type { SyllablePair } from '../types';
-import { SYLLABLES } from './syllables';
+import { SYLLABLES, SYLLABLES_EN } from './syllables';
+import { getLocale } from '$lib/paraglide/runtime';
+
+/** Банк слогов по текущей локали (выбор в момент генерации сессии). */
+function activeSyllables(): readonly string[] {
+	return getLocale() === 'en' ? SYLLABLES_EN : SYLLABLES;
+}
 
 export const PAIRS_PER_SESSION = 5;
 const WORDS_PER_PAIR = 2;
@@ -59,7 +65,7 @@ export function randomWordLength(rng: () => number = Math.random): number {
  */
 export function generateSessionPairs(
 	rng: () => number = Math.random,
-	pool: readonly string[] = SYLLABLES
+	pool: readonly string[] = activeSyllables()
 ): SyllablePair[] {
 	const distinctPoolSize = new Set(pool).size;
 	let bag = shuffledCopy(pool, rng);

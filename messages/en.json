@@ -137,5 +137,9 @@
 	"exercise_title_corsi_block": "Corsi Blocks",
 	"exercise_title_origami": "Origami",
 	"exercise_title_simon": "Simon Task",
-	"exercise_title_syllable_formation": "Syllable Formation"
+	"exercise_title_syllable_formation": "Syllable Formation",
+	"search_field_n": "Field {n}",
+	"search_invalid_not_finished": "Not all three fields were completed.",
+	"search_invalid_attention": "Less than two thirds of the targets were found on the first field.",
+	"search_invalid_munsterberg": "Less than half of the words were found on the first field."
 }
