@@ -8,6 +8,7 @@ import Page from './+page.svelte';
 import '../../../app.css';
 
 import { streaming, startStreaming, requestStreamingStart } from '$lib/stores/streaming.svelte';
+import { tests } from '$lib/tests';
 
 // ─── Хоистированные моки navigation ───────────────────────────────────
 
@@ -94,6 +95,30 @@ afterEach(() => {
 });
 
 // ─── Тесты ────────────────────────────────────────────────────────────
+
+it('показывает каноничные названия тестов в заголовках карточек', async () => {
+	await mountPage({ ...makeData(), tests: tests.filter((test) => !test.hidden) });
+
+	const wordSearch = page.getByRole('link').filter({ hasText: 'Тест Мюнстерберга' });
+	await expect
+		.element(wordSearch.getByRole('heading', { level: 2 }))
+		.toHaveTextContent('Тест Мюнстерберга');
+	await expect
+		.element(wordSearch.getByRole('heading', { name: 'Поиск слов', level: 3 }))
+		.toBeVisible();
+
+	const swallow = page.getByRole('link').filter({ hasText: 'Ласточка' });
+	await expect
+		.element(swallow.getByRole('heading', { level: 2 }))
+		.toHaveTextContent('Тест "Ласточка"');
+	await expect
+		.element(swallow.getByRole('heading', { name: 'Направление', level: 3 }))
+		.toBeVisible();
+
+	await expect
+		.element(page.getByRole('heading', { name: 'Быстрый счет', level: 2 }))
+		.toBeVisible();
+});
 
 describe('/tests page — переход из ИИ (?from=ai)', () => {
 	it('при ?from=ai рендерится кнопка «← Меню ИИ-влияние», клик ведёт на /ai', async () => {

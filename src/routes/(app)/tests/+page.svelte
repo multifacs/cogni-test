@@ -62,13 +62,14 @@
 		<div
 			class="grid w-full grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] sm:gap-6"
 		>
-			{#each data.tests as { name, title, path, label, img } (title)}
+			{#each data.tests as { name, title, path, label, img } (name)}
+				{@const canonicalTitle = label?.trim()}
 				<ExerciseCard
 					showSpeedBadge={false}
 					{name}
-					{title}
+					title={canonicalTitle || title}
 					path={withFromAi(path, page.url)}
-					{label}
+					label={name === 'swallow' ? 'Направление' : canonicalTitle ? title : label}
 					{img}
 					{testSessionCounts}
 				/>
