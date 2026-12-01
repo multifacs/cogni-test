@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import * as m from '$lib/paraglide/messages.js';
 	import { resolve } from '$app/paths';
 	import type { PathnameWithSearchOrHash, ResolvedPathname } from '$app/types';
 	import type { SkillMetric } from '$lib/types';
@@ -59,12 +60,12 @@
 	href={resolvePathname('/metrics' as PathnameWithSearchOrHash)}
 	onclick={handleClick}
 	onkeydown={handleKeydown}
-	aria-label="Открыть раздел Метрики"
+	aria-label={m.metrics_aria()}
 >
-	<h2 class="card-title">Метрики</h2>
+	<h2 class="card-title">{m.metrics_title()}</h2>
 	{#if !hasData || shares.length === 0}
 		<div class="placeholder">
-			<p>Данных по метрикам нет</p>
+			<p>{m.metrics_no_data()}</p>
 		</div>
 	{:else}
 		<div class="donut-wrapper">

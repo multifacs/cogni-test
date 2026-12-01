@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { localeTag } from '$lib/i18n/format';
 	import Chart from 'chart.js/auto';
+	import * as m from '$lib/paraglide/messages.js';
 	let {
 		rows,
 		preview = false
@@ -18,7 +20,7 @@
 	const measuredCount = $derived(rows.filter((row) => row.score !== null).length);
 	function formatDate(value: string) {
 		const date = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
-		return date.toLocaleDateString('ru-RU');
+		return date.toLocaleDateString(localeTag());
 	}
 
 	$effect(() => {
@@ -79,13 +81,13 @@
 						callbacks: {
 							title: ([item]) => chartRows[item.dataIndex].label,
 							label: ({ dataIndex }) =>
-								`Оценка: ${chartRows[dataIndex].score} из 100`,
+								m.radar_score({ score: String(chartRows[dataIndex].score ?? '') }),
 							afterLabel: ({ dataIndex }) => {
 								const row = chartRows[dataIndex];
 								return [
 									...row.description,
 									...(row.updatedAt
-										? [`Замер: ${formatDate(row.updatedAt)}`]
+										? [m.radar_measured({ date: formatDate(row.updatedAt) })]
 										: [])
 								];
 							}
@@ -99,7 +101,7 @@
 </script>
 
 <span class="sr-only" id={descriptionId}
-	>{rows.map((row) => row.label + ': ' + (row.score ?? 'нет оценки')).join(', ')}</span
+	>{rows.map((row) => row.label + ': ' + (row.score ?? m.radar_no_score())).join(', ')}</span
 >
 
 <div
@@ -107,7 +109,7 @@
 		? 'relative h-[clamp(240px,72vw,280px)] min-w-0 rounded-2xl bg-blue-50/50'
 		: 'relative h-[clamp(260px,80vw,370px)] min-w-0 rounded-2xl bg-blue-50/50'}
 	role="img"
-	aria-label="Лепестковая диаграмма когнитивных навыков"
+	aria-label={m.radar_aria()}
 	aria-describedby={descriptionId}
 >
 	<canvas bind:this={canvas} aria-hidden="true"></canvas>

@@ -3,6 +3,7 @@
 	import annotationPlugin from 'chartjs-plugin-annotation';
 
 	import { Colors, type ScriptableContext } from 'chart.js';
+	import * as m from '$lib/paraglide/messages.js';
 	Chart.register(Colors);
 	Chart.register(annotationPlugin);
 
@@ -180,22 +181,22 @@
 									const mathResult = raw as MathResult;
 									return `${mathResult.left} ${mathResult.sign} ${mathResult.right}`;
 								}
-								return `Попытка ${value.x}`;
+								return m.chart_attempt_n({ n: String(value.x) });
 							},
 							afterTitle: (context) => {
 								const value = context[0].raw as Result;
 								const raw = value.raw;
 								if (testType == 'math') {
 									const mathResult = raw as MathResult;
-									return `Ответ: ${mathResult.userAnswer ? 'да' : 'нет'}`;
+									return mathResult.userAnswer ? m.rc_answer_yes() : m.rc_answer_no();
 								}
 								return '';
 							},
 							label: function (context) {
 								const value = context.raw as Result;
 								const isCorrect = value.isCorrect;
-								const status = isCorrect ? 'Верно' : 'Неверно';
-								return `Реакция: ${value.y} мс (${status})`;
+								const status = isCorrect ? m.rc_correct() : m.rc_incorrect();
+								return m.rc_reaction({ value: value.y + ' ' + m.chart_unit_ms(), status });
 							}
 						}
 					},
@@ -215,7 +216,7 @@
 								// Добавляем вручную легенду для средней линии
 								newLabels.push(
 									{
-										text: `Средне время реакции`,
+										text: m.rc_avg_reaction(),
 										fontColor,
 										fillStyle: 'rgba(255,99,132,0.4)',
 										strokeStyle: 'rgba(255,99,132,1)',
@@ -225,7 +226,7 @@
 										index: -1
 									},
 									{
-										text: 'Верно',
+										text: m.rc_correct(),
 										fontColor,
 										fillStyle: getCSSVar('--color-green-500'),
 										strokeStyle,
@@ -234,7 +235,7 @@
 										index: -1
 									},
 									{
-										text: 'Неверно',
+										text: m.rc_incorrect(),
 										fontColor,
 										fillStyle: getCSSVar('--color-red-400'),
 										strokeStyle,
@@ -271,13 +272,13 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Попытки'
+							text: m.chart_attempts()
 						}
 					},
 					y: {
 						title: {
 							display: true,
-							text: 'Время реакции (мс)'
+							text: m.chart_reaction_axis()
 						}
 					}
 				}
@@ -292,6 +293,6 @@
 	});
 </script>
 
-<p>Время прохождения теста: {allTime} с</p>
-<p>Среднее время реакции: {avg} мc</p>
+<p>{m.rc_total_time({ time: allTime })}</p>
+<p>{m.rc_avg_time({ avg })}</p>
 <canvas bind:this={canvas}></canvas>

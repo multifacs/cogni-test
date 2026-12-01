@@ -3,6 +3,7 @@
 	import type { PageProps } from './$types';
 	import { getContext, onMount } from 'svelte';
 	import { buildCertificateData } from '$lib/certificate/certificate-data';
+	import { localeTag } from '$lib/i18n/format';
 	import { downloadCertificatePdf } from '$lib/certificate/generate';
 	import { certificateReadiness } from '$lib/certificate/readiness';
 	import { verdictLabel } from '$lib/i18n/gto-verdict';
@@ -17,8 +18,8 @@
 	let generatingCertificate = $state(false);
 	let certificateError = $state<string | null>(null);
 
-	const decimal = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
-	const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 });
+	const decimal = new Intl.NumberFormat(localeTag(), { maximumFractionDigits: 2 });
+	const percent = new Intl.NumberFormat(localeTag(), { style: 'percent', maximumFractionDigits: 1 });
 	const m = $derived(data.metrics);
 	const ravenDifficulty = $derived([
 		{ label: 'Лёгкие', result: m.raven.byDifficulty.level1 },

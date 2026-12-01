@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { localeTag } from '$lib/i18n/format';
 	import SkillRadar from '$lib/components/ui/SkillRadar.svelte';
 	import { metricColor, DISPLAYED_SKILL_METRICS } from '$lib/shared/metricShares';
 	import { resolve } from '$app/paths';
 	import { translate } from '$lib/utils/common';
 	import type { PageData } from './$types';
 	let { data }: { data: PageData } = $props();
-	const formatter = new Intl.DateTimeFormat('ru-RU', {
+	const formatter = new Intl.DateTimeFormat(localeTag(), {
 		day: 'numeric',
 		month: 'short',
 		year: 'numeric',

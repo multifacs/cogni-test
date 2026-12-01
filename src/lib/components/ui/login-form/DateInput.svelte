@@ -2,6 +2,7 @@
 	import { SvelteDate } from 'svelte/reactivity';
 
 	import { INPUT_CLASS } from './inputStyles';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		id = undefined,
@@ -74,13 +75,13 @@
 
 	function validateDate(dateStr: string) {
 		if (dateStr.length < 10) {
-			errorMessage = 'Нужно ввести поле полностью';
+			errorMessage = m.date_err_incomplete();
 			return false;
 		}
 
 		const parts = dateStr.split('.');
 		if (parts.length !== 3 || parts.some((part) => !part)) {
-			errorMessage = 'Некорректный формат даты';
+			errorMessage = m.date_err_format();
 			return false;
 		}
 
@@ -91,20 +92,20 @@
 		// Проверка года (1900 - текущий год)
 		const currentYear = new Date().getFullYear();
 		if (year < 1900 || year > currentYear) {
-			errorMessage = `Год должен быть между 1900 и ${currentYear}`;
+			errorMessage = m.date_err_year({ year: currentYear });
 			return false;
 		}
 
 		// Проверка месяца
 		if (month < 1 || month > 12) {
-			errorMessage = 'Месяц должен быть от 1 до 12';
+			errorMessage = m.date_err_month();
 			return false;
 		}
 
 		// Проверка дня
 		const daysInMonth = new Date(year, month, 0).getDate();
 		if (day < 1 || day > daysInMonth) {
-			errorMessage = `В этом месяце должно быть от 1 до ${daysInMonth} дней`;
+			errorMessage = m.date_err_days({ days: daysInMonth });
 			return false;
 		}
 
@@ -114,7 +115,7 @@
 		today.setHours(0, 0, 0, 0); // Сбрасываем время для точного сравнения
 
 		if (inputDate > today) {
-			errorMessage = 'Дата не может быть больше текущей';
+			errorMessage = m.date_err_future();
 			return false;
 		}
 
@@ -130,7 +131,7 @@
 	type="text"
 	inputmode="numeric"
 	bind:value
-	placeholder="ДД.ММ.ГГГГ"
+	placeholder={m.date_placeholder()}
 	oninput={handleInput}
 	onkeydown={handleKeyDown}
 	onblur={handleBlur}

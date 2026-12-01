@@ -16,6 +16,8 @@
 </script>
 
 <script lang="ts">
+	import { localeTag } from '$lib/i18n/format';
+	import * as m from '$lib/paraglide/messages.js';
 	import Chart from 'chart.js/auto';
 	import annotationPlugin from 'chartjs-plugin-annotation';
 
@@ -24,14 +26,14 @@
 	let {
 		points,
 		label,
-		yLabel = 'Время реакции (мс)',
-		unit = 'мс',
+		yLabel = m.chart_reaction_axis(),
+		unit = m.chart_unit_ms(),
 		reference,
 		beginAtZero = true,
 		padZero = false,
 		integerYTicks = false,
 		spanGaps = true,
-		statusLabels = { correct: 'Верно', error: 'Ошибка' },
+		statusLabels = { correct: m.rc_correct(), error: m.status_error() },
 		showLegend = true,
 		errorColor = '#f87171'
 	}: {
@@ -180,7 +182,7 @@
 						offset: stimulusAxis,
 						min: stimulusAxis ? points[0]?.x - 0.5 : undefined,
 						max: stimulusAxis ? points.at(-1)!.x + 0.5 : undefined,
-						title: { display: !stimulusAxis, text: 'Попытки' },
+						title: { display: !stimulusAxis, text: m.chart_attempts() },
 						ticks: { display: !stimulusAxis, precision: 0, maxTicksLimit: 12 }
 					},
 					y: {
@@ -213,7 +215,7 @@
 								const point = item.raw as TrialPoint;
 								return (
 									point.stimulus ??
-									(getSwatches(point).length ? '' : `Попытка ${point.x}`)
+									(getSwatches(point).length ? '' : m.chart_attempt_n({ n: String(point.x) }))
 								);
 							},
 							footer: ([item]) => {
@@ -223,7 +225,7 @@
 							afterTitle: ([item]) => (item.raw as TrialPoint).description ?? '',
 							label: (item) => {
 								const { y, correct } = item.raw as TrialPoint;
-								const value = y?.toLocaleString('ru-RU', {
+								const value = y?.toLocaleString(localeTag(), {
 									maximumFractionDigits: 3
 								});
 								const status =

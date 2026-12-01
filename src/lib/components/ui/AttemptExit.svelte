@@ -2,6 +2,7 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import Button from './Button.svelte';
 	import Modal from './Modal.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		back,
@@ -63,24 +64,24 @@
 {#if !required}
 	<div class="flex w-full justify-end pb-2">
 		<Button color="red" onclick={() => (canLeave ? void goto(back) : askToLeave(back))}
-			>Назад</Button
+			>{m.action_back()}</Button
 		>
 	</div>
 {:else if blocked && !canLeave}
 	<p role="status" class="text-center text-sm">
-		Дождитесь завершения теста и сохранения результата.
+		{m.attempt_wait_save()}
 	</p>
 {/if}
 
 {#if showModal}
 	<Modal bind:showModal>
 		{#snippet header()}
-			<h2 class="text-center text-2xl">Прервать тест?</h2>
+			<h2 class="text-center text-2xl">{m.attempt_exit_title()}</h2>
 		{/snippet}
 		<div class="flex flex-col gap-4">
-			<p class="text-center">Результат этой попытки не будет сохранён.</p>
-			<Button color="green" onclick={() => (showModal = false)}>Продолжить тест</Button>
-			<Button color="red" onclick={confirmExit}>Прервать тест</Button>
+			<p class="text-center">{m.attempt_exit_body()}</p>
+			<Button color="green" onclick={() => (showModal = false)}>{m.action_continue_test()}</Button>
+			<Button color="red" onclick={confirmExit}>{m.action_exit_test()}</Button>
 		</div>
 	</Modal>
 {/if}

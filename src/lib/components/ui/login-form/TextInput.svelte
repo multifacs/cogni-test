@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { HTMLInputAttributes } from 'svelte/elements';
 	import { INPUT_CLASS } from './inputStyles';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		id = undefined,
@@ -50,7 +51,7 @@
 	function validate() {
 		if (plain) return true;
 		if (value.length < 2) {
-			errorMessage = 'Нужно ввести всё';
+			errorMessage = m.input_required();
 			return false;
 		}
 
@@ -65,7 +66,7 @@
 	{name}
 	type={restProps.type ?? 'text'}
 	bind:value
-	placeholder={placeholder ? placeholder : name == 'firstname' ? 'ИМЯ' : 'ФА'}
+	placeholder={placeholder ? placeholder : name == 'firstname' ? m.placeholder_firstname() : m.placeholder_lastname()}
 	oninput={handleInput}
 	onblur={handleBlur}
 	maxlength={plain ? 99 : 10}
