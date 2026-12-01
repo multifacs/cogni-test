@@ -22,12 +22,19 @@
 		return el.scrollTop > THRESHOLD;
 	}
 
+	function isScrollable(el: HTMLElement) {
+		const { overflowY } = getComputedStyle(el);
+		return (
+			(overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight
+		);
+	}
+
 	function findRoot(): HTMLElement | null {
 		const main = document.querySelector<HTMLElement>('main.main, .main');
-		if (main && main.scrollHeight > main.clientHeight) return main;
+		if (main && isScrollable(main)) return main;
 		// stand-alone pages (e.g. /consent) scroll in their own <section>
 		for (const el of document.querySelectorAll<HTMLElement>('section, main')) {
-			if (el.scrollHeight > el.clientHeight) return el;
+			if (isScrollable(el)) return el;
 		}
 		return null;
 	}
