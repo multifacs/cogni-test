@@ -14,7 +14,6 @@ export type CertificateReadinessInput = {
 	mazeQ1?: number | null;
 	mazeQ2?: number | null;
 	mazeQ3?: number | null;
-	mazeVRNumber?: number | null;
 	buttonTestNumber?: number | null;
 	logic?: number | null;
 };
@@ -34,7 +33,6 @@ const REQUIRED_FIELDS: {
 	{ key: 'mazeQ1', label: 'Лабиринт Q1' },
 	{ key: 'mazeQ2', label: 'Лабиринт Q2' },
 	{ key: 'mazeQ3', label: 'Лабиринт Q3' },
-	{ key: 'mazeVRNumber', label: 'Лабиринт VR №' },
 	{ key: 'buttonTestNumber', label: 'Кнопочный тест №' },
 	{ key: 'logic', label: 'Логика' }
 ];

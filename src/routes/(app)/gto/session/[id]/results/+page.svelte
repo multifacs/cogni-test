@@ -35,8 +35,6 @@
 			{ label: 'Лабиринт · вопрос 1', value: m.editableMetrics.mazeQ1 },
 			{ label: 'Лабиринт · вопрос 2', value: m.editableMetrics.mazeQ2 },
 			{ label: 'Лабиринт · вопрос 3', value: m.editableMetrics.mazeQ3 },
-			{ label: 'Лабиринт VR · номер', value: m.editableMetrics.mazeVRNumber },
-			{ label: 'Лабиринт VR · файл', value: m.editableMetrics.mazeVRFileName },
 			{ label: 'Тест «Кнопочки» · номер', value: m.editableMetrics.buttonTestNumber },
 			{ label: 'Тест «Кнопочки» · файл', value: m.editableMetrics.buttonTestFileName },
 			{ label: 'Логика', value: m.editableMetrics.logic }

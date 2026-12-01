@@ -163,14 +163,6 @@
 							>Лаб Q3</th
 						>
 						<th
-							class="w-28 px-2 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Лаб VR №</th
-						>
-						<th
-							class="w-28 px-2 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Лаб VR файл</th
-						>
-						<th
 							class="w-32 px-2 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
 							>Кноп. файл</th
 						>
@@ -318,34 +310,6 @@
 										onSetDraft(
 											m.participantId,
 											'mazeQ3',
-											(e.currentTarget as HTMLInputElement).value
-										)}
-								/>
-							</td>
-							<td class="px-1 py-2">
-								<input
-									type="number"
-									class="w-20 rounded border border-gray-300 bg-white px-1 py-1 text-xs focus:border-blue-400 focus:outline-none"
-									value={draft?.mazeVRNumber ?? ''}
-									disabled={!draft}
-									oninput={(e) =>
-										onSetDraft(
-											m.participantId,
-											'mazeVRNumber',
-											(e.currentTarget as HTMLInputElement).value
-										)}
-								/>
-							</td>
-							<td class="px-1 py-2">
-								<input
-									type="text"
-									class="w-24 rounded border border-gray-300 bg-white px-1 py-1 text-xs focus:border-blue-400 focus:outline-none"
-									value={draft?.mazeVRFileName ?? ''}
-									disabled={!draft}
-									oninput={(e) =>
-										onSetDraft(
-											m.participantId,
-											'mazeVRFileName',
 											(e.currentTarget as HTMLInputElement).value
 										)}
 								/>
@@ -519,7 +483,7 @@
 						</tr>
 						{#if isExpanded}
 							<tr>
-								<td colspan="18" class="border-b border-gray-100 px-4 py-4">
+								<td colspan="16" class="border-b border-gray-100 px-4 py-4">
 									<div
 										class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
 									>

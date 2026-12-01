@@ -8,8 +8,6 @@ export type MetricsDraft = {
 	mazeQ1: string;
 	mazeQ2: string;
 	mazeQ3: string;
-	mazeVRNumber: string;
-	mazeVRFileName: string;
 	buttonTestNumber: string;
 	buttonTestFileName: string;
 	logic: string;
@@ -27,11 +25,6 @@ export function initMetricsDraft(
 		mazeQ1: em.mazeQ1 !== null && em.mazeQ1 !== undefined ? String(em.mazeQ1) : '',
 		mazeQ2: em.mazeQ2 !== null && em.mazeQ2 !== undefined ? String(em.mazeQ2) : '',
 		mazeQ3: em.mazeQ3 !== null && em.mazeQ3 !== undefined ? String(em.mazeQ3) : '',
-		mazeVRNumber:
-			em.mazeVRNumber !== null && em.mazeVRNumber !== undefined
-				? String(em.mazeVRNumber)
-				: '',
-		mazeVRFileName: em.mazeVRFileName ?? '',
 		buttonTestNumber:
 			em.buttonTestNumber !== null && em.buttonTestNumber !== undefined
 				? String(em.buttonTestNumber)
@@ -45,21 +38,13 @@ export function initMetricsDraft(
 
 export function collectMetricsFromDraft(draft: MetricsDraft): Record<string, string> {
 	const payload: Record<string, string> = {};
-	const numericFields = [
-		'mazeQ1',
-		'mazeQ2',
-		'mazeQ3',
-		'mazeVRNumber',
-		'buttonTestNumber',
-		'logic'
-	] as const;
+	const numericFields = ['mazeQ1', 'mazeQ2', 'mazeQ3', 'buttonTestNumber', 'logic'] as const;
 	for (const key of numericFields) {
 		if (draft[key] !== '') {
 			payload[key] = draft[key];
 		}
 	}
 	if (draft.balanceTest) payload.balanceTest = draft.balanceTest;
-	if (draft.mazeVRFileName) payload.mazeVRFileName = draft.mazeVRFileName;
 	if (draft.buttonTestFileName) payload.buttonTestFileName = draft.buttonTestFileName;
 	// Пустая строка — явная очистка вердикта (сервер превратит её в null).
 	if (draft.verdict !== undefined) payload.verdict = draft.verdict;

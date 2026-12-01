@@ -26,8 +26,6 @@ describe('initMetricsDraft', () => {
 		expect(draft.mazeQ1).toBe('');
 		expect(draft.mazeQ2).toBe('');
 		expect(draft.mazeQ3).toBe('');
-		expect(draft.mazeVRNumber).toBe('');
-		expect(draft.mazeVRFileName).toBe('');
 		expect(draft.buttonTestNumber).toBe('');
 		expect(draft.buttonTestFileName).toBe('');
 		expect(draft.logic).toBe('');
@@ -57,8 +55,6 @@ describe('initMetricsDraft', () => {
 		expect(draft.mazeQ1).toBe('0.5');
 		expect(draft.mazeQ2).toBe('1');
 		expect(draft.mazeQ3).toBe('0');
-		expect(draft.mazeVRNumber).toBe('42');
-		expect(draft.mazeVRFileName).toBe('vr.dat');
 		expect(draft.buttonTestNumber).toBe('7');
 		expect(draft.buttonTestFileName).toBe('bt.xls');
 		expect(draft.logic).toBe('1');
@@ -87,7 +83,6 @@ describe('initMetricsDraft', () => {
 		const draft = initMetricsDraft(participant, undefined);
 		expect(draft.mazeQ1).toBe('0');
 		expect(draft.mazeQ2).toBe('0');
-		expect(draft.mazeVRNumber).toBe('0');
 		expect(draft.buttonTestNumber).toBe('0');
 		expect(draft.logic).toBe('0');
 		expect(draft.wordSetId).toBe('');
@@ -126,8 +121,6 @@ describe('collectMetricsFromDraft', () => {
 			mazeQ1: '0.75',
 			mazeQ2: '',
 			mazeQ3: '1',
-			mazeVRNumber: '12',
-			mazeVRFileName: 'file.dat',
 			buttonTestNumber: '3',
 			buttonTestFileName: 'btn.xls',
 			logic: '0.5',
@@ -141,14 +134,12 @@ describe('collectMetricsFromDraft', () => {
 		expect(payload.balanceTest).toBe('30-45');
 		expect(payload.mazeQ1).toBe('0.75');
 		expect(payload.mazeQ3).toBe('1');
-		expect(payload.mazeVRNumber).toBe('12');
-		expect(payload.mazeVRFileName).toBe('file.dat');
 		expect(payload.buttonTestNumber).toBe('3');
 		expect(payload.buttonTestFileName).toBe('btn.xls');
 		expect(payload.logic).toBe('0.5');
 	});
 
-	it('roundtrip: init then collect preserves non-empty values and omits wordSetId', () => {
+	it('roundtrip: preserves editable values and omits VR metrics and wordSetId', () => {
 		const participant = {
 			editableMetrics: {
 				id: 'm-1',
@@ -173,8 +164,8 @@ describe('collectMetricsFromDraft', () => {
 		expect(payload.mazeQ1).toBe('1');
 		expect(payload).not.toHaveProperty('mazeQ2');
 		expect(payload.mazeQ3).toBe('0.25');
-		expect(payload.mazeVRNumber).toBe('7');
-		expect(payload.mazeVRFileName).toBe('vr.txt');
+		expect(payload).not.toHaveProperty('mazeVRNumber');
+		expect(payload).not.toHaveProperty('mazeVRFileName');
 		expect(payload.buttonTestNumber).toBe('15');
 		expect(payload.buttonTestFileName).toBe('b.txt');
 		expect(payload.logic).toBe('0');
@@ -189,8 +180,6 @@ describe('collectMetricsFromDraft', () => {
 			mazeQ1: '',
 			mazeQ2: '',
 			mazeQ3: '',
-			mazeVRNumber: '',
-			mazeVRFileName: '',
 			buttonTestNumber: '',
 			buttonTestFileName: '',
 			logic: '',

@@ -76,7 +76,7 @@ function makeMetrics(): PageProps['data']['metrics'] {
 			mazeQ1: 1,
 			mazeQ2: 1,
 			mazeQ3: 0,
-			mazeVRNumber: 4,
+			mazeVRNumber: null,
 			mazeVRFileName: null,
 			buttonTestNumber: 5,
 			buttonTestFileName: null,

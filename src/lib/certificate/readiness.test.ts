@@ -7,7 +7,6 @@ const COMPLETE: CertificateReadinessInput = {
 	mazeQ1: 1,
 	mazeQ2: 1,
 	mazeQ3: 0,
-	mazeVRNumber: 12,
 	buttonTestNumber: 7,
 	logic: 1
 };
@@ -35,7 +34,6 @@ describe('certificateReadiness', () => {
 			'Лабиринт Q1',
 			'Лабиринт Q2',
 			'Лабиринт Q3',
-			'Лабиринт VR №',
 			'Кнопочный тест №',
 			'Логика'
 		]);
@@ -47,7 +45,6 @@ describe('certificateReadiness', () => {
 			mazeQ1: 0,
 			mazeQ2: 0,
 			mazeQ3: 0,
-			mazeVRNumber: 0,
 			buttonTestNumber: 0,
 			logic: 0
 		});
