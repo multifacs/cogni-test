@@ -105,11 +105,6 @@
 </script>
 
 <main class="main flex flex-col items-center justify-center-safe gap-4 sm:gap-6">
-	<CognitiveSkillsChart
-		skills={data.cognitiveSkills ?? []}
-		trends={data.trends}
-		end={data.trendEnd}
-	/>
 	{#await user}
 		<div class="flex justify-center p-8">
 			<p>Загрузка...</p>
@@ -158,6 +153,12 @@
 						</p>
 						<Button color="green" goto="/questionary">Перейти к анкете</Button>
 					</div>
+
+					<CognitiveSkillsChart
+						skills={data.cognitiveSkills ?? []}
+						trends={data.trends}
+						end={data.trendEnd}
+					/>
 
 					<!-- Metrics -->
 					<div class="grid grid-cols-3 gap-4 max-sm:grid-cols-[repeat(2,1fr)] sm:gap-6">
