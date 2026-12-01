@@ -1,3 +1,4 @@
+import * as m from '$lib/paraglide/messages.js';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import {
@@ -17,7 +18,7 @@ export const POST: RequestHandler = async ({ request, params, cookies }) => {
 		return json({ error: 'You are not a participant of this session' }, { status: 403 });
 	}
 	if (!canEnterGtoWords(sessionDetail.status, participant)) {
-		return json({ error: 'Ввод слов пока недоступен.' }, { status: 409 });
+		return json({ error: m.gto_words_input_closed() }, { status: 409 });
 	}
 
 	const body = await request.json();

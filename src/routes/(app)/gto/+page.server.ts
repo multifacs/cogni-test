@@ -1,3 +1,4 @@
+import * as m from '$lib/paraglide/messages.js';
 import { loginUrl } from '$lib/gto/login-return';
 import type { PageServerLoad, Actions } from './$types';
 import {
@@ -36,7 +37,7 @@ export const actions = {
 		const sessionId = data.get('sessionId');
 		if (typeof sessionId !== 'string' || !(await finishMemorizingGtoWords(sessionId, userId))) {
 			return fail(400, {
-				memorizationError: 'Не удалось начать отсчёт. Обновите страницу и попробуйте снова.'
+				memorizationError: m.gto_memorization_start_failed()
 			});
 		}
 		redirect(303, '/gto');
@@ -52,7 +53,7 @@ export const actions = {
 			typeof wordSetId !== 'string' ||
 			!(await selectParticipantWordSet(sessionId, userId, wordSetId))
 		) {
-			return fail(400, { wordSetError: 'Не удалось сохранить набор слов.', sessionId });
+			return fail(400, { wordSetError: m.gto_wordset_save_failed(), sessionId });
 		}
 		redirect(303, '/gto');
 	},
@@ -64,7 +65,7 @@ export const actions = {
 		const gtoId = (formData.get('gtoId') as string | null)?.trim() ?? '';
 
 		if (!gtoId) {
-			return fail(400, { error: 'Введите ваш ГТО-М ID' });
+			return fail(400, { error: m.gto_id_required() });
 		}
 
 		await setGtoIdAndAutoAdd(userId, gtoId);

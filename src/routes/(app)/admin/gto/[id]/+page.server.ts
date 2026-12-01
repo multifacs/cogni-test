@@ -1,3 +1,4 @@
+import * as m from '$lib/paraglide/messages.js';
 import type { PageServerLoad } from './$types';
 import { error } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
@@ -13,7 +14,7 @@ import {
 export const load: PageServerLoad = async ({ params }) => {
 	const sessionDetail = await getGtoSessionById(params.id);
 	if (!sessionDetail) {
-		error(404, 'Сессия не найдена');
+		error(404, m.gto_session_not_found());
 	}
 	const metrics = await getGtoSessionMetrics(params.id);
 	const wordSets = await getWordSets();
