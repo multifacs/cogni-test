@@ -3,6 +3,7 @@
 	import SimonBoard from '$lib/exercises/simon/SimonBoard.svelte';
 	import { BLOCK_DURATIONS_MS } from '$lib/exercises/simon/logic/engine';
 	import StroopBoard from './StroopBoard.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 	import { stimulusFeedback } from '$lib/cognitive/interaction-feedback';
 	import { onMount } from 'svelte';
 	import catalog from './catalog.json';
@@ -131,9 +132,10 @@
 		{#if !view || view.phase === 'intro'}
 			<h1 class="text-center text-2xl font-semibold">{definition?.title}</h1>
 			{#if type === 'stroop'}<p>
-					Часть {view?.part ?? 1}: {(view?.part ?? 1) === 2
-						? 'Выбирайте значение слова.'
-						: 'Выбирайте цвет надписи.'}
+					{m.stroop_part_line({
+						part: String(view?.part ?? 1),
+						rule: (view?.part ?? 1) === 2 ? m.stroop_rule_word() : m.stroop_rule_color()
+					})}
 				</p>{/if}
 			{#if type === 'nback-stream' && !engine}<label
 					>N <select bind:value={n}
@@ -141,14 +143,14 @@
 							>{/each}</select
 					></label
 				><label
-					>Материал <select bind:value={material}
-						><option value="figures">Фигуры</option><option value="numbers"
-							>Числа</option
-						><option value="emoji">Эмодзи</option></select
+					>{m.stroop_material()} <select bind:value={material}
+						><option value="figures">{m.mat_figures()}</option><option value="numbers"
+							>{m.mat_numbers()}</option
+						><option value="emoji">{m.mat_emoji()}</option></select
 					></label
 				>{/if}
 			<button class="rounded-xl bg-green-700 px-6 py-3 text-white" onclick={start}
-				>{type === 'stroop' ? 'Начать часть' : 'Готов'}</button
+				>{type === 'stroop' ? m.stroop_start_part() : m.action_ready()}</button
 			>
 		{:else if view.phase === 'memorize'}
 			<ProgressBar
@@ -157,7 +159,7 @@
 				progress={Math.max(0, view.phaseUntil - now)}
 				remainingSeconds={(view.phaseUntil - now) / 1000}
 			/>
-			<p class="text-lg font-semibold">Запомните шесть слов</p>
+			<p class="text-lg font-semibold">{m.memo_six_words()}</p>
 			<ul class="grid w-full max-w-lg grid-cols-2 gap-3 sm:grid-cols-3">
 				{#each engine?.memoryWords ?? [] as word (word)}
 					<li
@@ -169,7 +171,7 @@
 			</ul>
 		{:else if view.phase === 'countdown'}
 			<div class="flex flex-col items-center gap-4 py-10 text-center">
-				<p class="text-xl font-semibold">Готовьтесь отвечать</p>
+				<p class="text-xl font-semibold">{m.prepare_answers()}</p>
 				<p class="text-7xl tabular-nums" aria-live="polite">
 					{Math.max(1, Math.ceil((view.phaseUntil - now) / 1000))}
 				</p>
@@ -183,9 +185,9 @@
 			/>
 			{@const stimulusNumber = Number(view.stimulus.historyIndex ?? 0) + 1}
 			<div class="flex w-full items-center justify-between gap-3 text-sm tabular-nums">
-				<p>Стимул {stimulusNumber}</p>
+				<p>{m.stimulus_n({ n: stimulusNumber })}</p>
 				{#if view.lastResponse?.part === view.part && view.lastResponse?.timeout}
-					<p>Время вышло</p>
+					<p>{m.res_timeout()}</p>
 				{/if}
 			</div>
 			<p>{view.stimulus.rule}</p>
@@ -223,6 +225,6 @@
 						onclick={() => answer(option)}>{option}</button
 					>{/each}
 			</div>
-		{:else if view.phase === 'finished'}<p>Прохождение завершено.</p>{/if}
+		{:else if view.phase === 'finished'}<p>{m.flow_finished()}</p>{/if}
 	</section>
 {/if}

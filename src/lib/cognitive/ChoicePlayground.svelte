@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import * as m from '$lib/paraglide/messages.js';
 	import { ChoiceEngine, isChoiceType } from './choice';
 	import type { StreamPayload } from './stream';
 	import RotationStage from '$lib/exercises/rotation/components/RotationStage.svelte';
@@ -68,18 +69,18 @@
 				engine = new ChoiceEngine(type);
 				engine.start(performance.now());
 				update();
-			}}>Готов</button
+			}}>{m.action_ready()}</button
 		>
 	{:else if view.task?.raven && view.phase !== 'finished'}
 		<header
 			class="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-300/25 bg-linear-to-br from-blue-50 to-orange-50 p-3"
 		>
 			<div>
-				<p class="text-sm font-semibold">Задание {view.index + 1} из 10</p>
-				<p>Выберите недостающую ячейку</p>
+				<p class="text-sm font-semibold">{m.task_n_of_10({ n: String(view.index + 1) })}</p>
+				<p>{m.choice_pick_cell()}</p>
 			</div>
 			<div class="flex flex-wrap gap-1.5 text-sm">
-				<span class="rounded-full bg-white/80 px-3 py-1">Сложность {view.task.level}</span>
+				<span class="rounded-full bg-white/80 px-3 py-1">{m.level_n({ level: String(view.task.level) })}</span>
 				<span class="rounded-full bg-white/80 px-3 py-1"
 					>{taskClassLabel(view.task.raven.taskClass)}</span
 				>
@@ -101,7 +102,7 @@
 				class:invisible={view.phase !== 'pause' || !view.lastResponse?.timeout}
 				role="status"
 			>
-				Время вышло
+				{m.res_timeout()}
 			</p>
 		</div>
 		<div class="grid w-full gap-3 md:grid-cols-2">
@@ -133,8 +134,8 @@
 				: 0}
 		<div class="flex w-full max-w-3xl flex-col items-center gap-3">
 			<div class="flex w-full items-center justify-between gap-2 text-sm text-slate-600">
-				<span>Задание {view.index + 1} из 10</span>
-				<span>Сложность {view.task.level}</span>
+				<span>{m.task_n_of_10({ n: String(view.index + 1) })}</span>
+				<span>{m.level_n({ level: String(view.task.level) })}</span>
 			</div>
 			<div class="h-6 w-full shrink-0">
 				{#if ready || paused}<ProgressBar
@@ -166,10 +167,10 @@
 						role="status"
 					>
 						{paused && view.lastResponse?.timeout
-							? 'Время вышло'
+							? m.res_timeout()
 							: ready || paused
-								? 'Выберите развёрнутый лист'
-								: 'Посмотрите, как складывают и прокалывают лист'}
+								? m.choice_pick_sheet()
+								: m.choice_watch_fold()}
 					</p>
 					<div class:invisible={!ready && !paused} aria-hidden={!ready && !paused}>
 						<OrigamiOptions
@@ -202,5 +203,5 @@
 			isLocked={view.phase !== 'answer'}
 			onselect={answer}
 		/>
-	{:else}<p>Прохождение завершено.</p>{/if}
+	{:else}<p>{m.flow_finished()}</p>{/if}
 </section>
