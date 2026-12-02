@@ -2,12 +2,32 @@
 	// Переключатель языка (Фаза 1 i18n): с url-стратегией Paraglide setLocale
 	// выполняет переход на локализованный URL (/en/... для английского;
 	// baseLocale ru — без префикса) и перезагружает документ.
-	import { getLocale, locales, setLocale } from '$lib/paraglide/runtime';
+	import { getLocale, localizeUrl, locales, setLocale } from '$lib/paraglide/runtime';
+
+	type Locale = (typeof locales)[number];
 
 	const labels: Record<string, string> = {
 		ru: 'RU',
 		en: 'EN'
 	};
+
+	function switchTo(locale: Locale) {
+		// Тупик paraglide (runtime.js, ветка «locale is already set»): если cookie
+		// уже содержит целевую локаль, а страница осталась в другой (bfcache после
+		// «назад» на не-локализованный URL, либо прошлый переход сорвался на полпути
+		// и cookie успел записаться), setLocale не делает ничего — дёргаем переход
+		// на локализованный URL вручную.
+		const target = localizeUrl(window.location.href, { locale });
+		if (
+			typeof window !== 'undefined' &&
+			getLocale() === locale &&
+			new URL(target).pathname !== window.location.pathname
+		) {
+			window.location.assign(target);
+			return;
+		}
+		setLocale(locale);
+	}
 </script>
 
 <div class="flex items-center gap-1" aria-label="Язык / Language">
@@ -18,7 +38,7 @@
 			class:active={locale === getLocale()}
 			aria-pressed={locale === getLocale()}
 			aria-label={locale === 'ru' ? 'Русский' : 'English'}
-			onclick={() => setLocale(locale)}
+			onclick={() => switchTo(locale)}
 			disabled={locale === getLocale()}
 		>
 			{labels[locale] ?? locale.toUpperCase()}
