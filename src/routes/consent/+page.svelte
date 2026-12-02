@@ -32,25 +32,24 @@
 		<p>
 			The information obtained during the research
 			<strong> will not contain personal data of the participants.</strong>
-			All information is used exclusively for scientific research purposes in an anonymized
-			form. Your personal data will not be mentioned anywhere in connection with the results of
-			the research. All data collected during the experiment will be presented only in
-			aggregated form and will be available exclusively to the research group.
+			All information is used exclusively for scientific research purposes in an anonymized form.
+			Your personal data will not be mentioned anywhere in connection with the results of the research.
+			All data collected during the experiment will be presented only in aggregated form and will
+			be available exclusively to the research group.
 		</p>
 
 		<p>
 			By agreeing to participate in the research, you give the researchers consent to access
 			your personal data and to process it in accordance with the current legislation, as well
-			as to transfer such information to third parties in cases provided for by the legislation
-			of the Russian Federation, or in an anonymized form.
+			as to transfer such information to third parties in cases provided for by the
+			legislation of the Russian Federation, or in an anonymized form.
 		</p>
 
 		<p>
-			By pressing the <strong>“I Agree”</strong> button, you consent to the processing of your
-			personal data, that is, the performance, among other things, of the following actions:
-			processing (including collection, systematization, accumulation, storage, clarification
-			(updating, modification), use, anonymization, blocking, and destruction of personal
-			data).
+			By pressing the <strong>“I Agree”</strong> button, you consent to the processing of your personal
+			data, that is, the performance, among other things, of the following actions: processing (including
+			collection, systematization, accumulation, storage, clarification (updating, modification),
+			use, anonymization, blocking, and destruction of personal data).
 		</p>
 
 		<p>
@@ -61,8 +60,8 @@
 		</p>
 
 		<p>
-			This consent is <strong>valid indefinitely</strong> and may be withdrawn by you at any
-			time by the personal data subject submitting a written statement.
+			This consent is <strong>valid indefinitely</strong> and may be withdrawn by you at any time
+			by the personal data subject submitting a written statement.
 		</p>
 
 		<Button color="red" goto="/">{msg.exr_back()}</Button>
@@ -82,16 +81,17 @@
 
 		<p>
 			В ходе исследования ожидается получение результатов, которые могут быть применимы для
-			улучшения когнитивных функций человека, повышения работоспособности и стрессоустойчивости.
+			улучшения когнитивных функций человека, повышения работоспособности и
+			стрессоустойчивости.
 		</p>
 
 		<p>
 			Полученная в ходе исследования информация
 			<strong> не будет содержать персональных данных участников.</strong>
-			Все сведения используются исключительно в научно-исследовательских целях в обезличенном
-			виде. Ваши персональные данные не будут упомянуты где-либо в связи с результатами
-			исследования. Все данные, собранные в ходе эксперимента, будут представлены только в
-			агрегированном виде и доступны исключительно исследовательской группе.
+			Все сведения используются исключительно в научно-исследовательских целях в обезличенном виде.
+			Ваши персональные данные не будут упомянуты где-либо в связи с результатами исследования.
+			Все данные, собранные в ходе эксперимента, будут представлены только в агрегированном виде
+			и доступны исключительно исследовательской группе.
 		</p>
 
 		<p>
@@ -109,15 +109,15 @@
 		</p>
 
 		<p>
-			Общее описание указанных способов обработки приведено в Федеральном законе от 27.07.2006 №
-			152-ФЗ «О персональных данных». Также Вы даёте согласие на передачу такой информации
+			Общее описание указанных способов обработки приведено в Федеральном законе от 27.07.2006
+			№ 152-ФЗ «О персональных данных». Также Вы даёте согласие на передачу такой информации
 			третьим лицам в случаях, установленных нормативными документами вышестоящих органов и
 			законодательством.
 		</p>
 
 		<p>
-			Настоящее согласие действует <strong>бессрочно</strong> и может быть отозвано Вами в
-			любое время путём подачи письменного заявления субъектом персональных данных.
+			Настоящее согласие действует <strong>бессрочно</strong> и может быть отозвано Вами в любое
+			время путём подачи письменного заявления субъектом персональных данных.
 		</p>
 
 		<Button color="red" goto="/">{msg.exr_back()}</Button>

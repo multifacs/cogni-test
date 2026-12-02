@@ -308,7 +308,9 @@
 			{#if isEnglish}
 				<!-- EN-стимул — МАШИННЫЙ ПЕРЕВОД: черновик, юридически/методически
 				     значима русская версия. -->
-				<p class="instruction italic opacity-70">{CLASSIFICATION_MACHINE_TRANSLATION_DISCLAIMER}</p>
+				<p class="instruction italic opacity-70">
+					{CLASSIFICATION_MACHINE_TRANSLATION_DISCLAIMER}
+				</p>
 			{/if}
 
 			<!--

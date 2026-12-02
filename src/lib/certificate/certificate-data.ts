@@ -51,12 +51,10 @@ export const VERDICT_LINES: Record<GtoVerdict, string> = {
 
 /** EN-черновик формулировок (машинный перевод, требует ревью владельцев программы ГТО-М). */
 export const VERDICT_LINES_EN: Record<GtoVerdict, string> = {
-	ЗОЛОТО:
-		'Is awarded the GOLD badge of distinction of the testing “Mentally Ready for Labor and Defense”',
+	ЗОЛОТО: 'Is awarded the GOLD badge of distinction of the testing “Mentally Ready for Labor and Defense”',
 	СЕРЕБРО:
 		'Is awarded the SILVER badge of distinction of the testing “Mentally Ready for Labor and Defense”',
-	БРОНЗА:
-		'Is awarded the BRONZE badge of distinction of the testing “Mentally Ready for Labor and Defense”',
+	БРОНЗА: 'Is awarded the BRONZE badge of distinction of the testing “Mentally Ready for Labor and Defense”',
 	УЧАСТНИК:
 		'Is granted the PARTICIPANT status of the testing “Mentally Ready for Labor and Defense”'
 };

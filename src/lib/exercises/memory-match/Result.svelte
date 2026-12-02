@@ -7,6 +7,7 @@
 		timeMetric
 	} from '$lib/components/charts/result-metrics';
 	import type { MemoryMatchSummaryRow } from './types';
+	import * as m from '$lib/paraglide/messages.js';
 	import type { ExerciseResults } from '$lib/exercises/types';
 	import ResultsChart from './ResultsChart.svelte';
 
@@ -36,11 +37,11 @@
 <div class="w-full space-y-4">
 	<ResultMetrics
 		metrics={[
-			accuracyMetric(pairs, pairs + mistakes, 'Точность подбора пар'),
+			accuracyMetric(pairs, pairs + mistakes, m.mm_metric_pair_accuracy()),
 			timeMetric(
 				averageTime(chartData.map((row) => row.durationMs / 1000)),
-				'Среднее время этапа',
-				'с'
+				m.mm_metric_avg_stage_time(),
+				m.chart_unit_sec()
 			)
 		]}
 	/>
