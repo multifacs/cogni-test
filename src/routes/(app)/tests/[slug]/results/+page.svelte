@@ -176,7 +176,7 @@
 				<Button color="red" goto={withFromAi('/tests', page.url)}>
 					{isStreamingActive() ? 'К следующему' : 'К тестам'}
 				</Button>
-				<Button color="blue" goto={withFromAi(`/tests/${slug}`, page.url)}>Заново</Button>
+				<Button color="blue" goto={withFromAi(page.url.searchParams.get('v') === '2' ? `/tests/v2/${slug}/about` : `/tests/${slug}`, page.url)}>Заново</Button>
 			</section>
 
 			<style>

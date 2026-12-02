@@ -49,7 +49,7 @@
 
 	const daily = $derived(page.url.searchParams.get('daily'));
 	const ageTest = $derived(
-		page.url.searchParams.get('age') === '1' && !gtoSessionId && !daily
+		(page.url.pathname.startsWith('/tests/v2/') || page.url.searchParams.get('age') === '1') && !gtoSessionId && !daily
 			? GTO_TEST_ORDER.find(({ route }) => route === `/exercises/${slug}`)?.type
 			: undefined
 	);
@@ -65,7 +65,7 @@
 	const backUrl = $derived(
 		resolve(
 			(ageTest
-				? withFromAi(`/tests/${ageTest}/about`, page.url)
+				? withFromAi(`/tests/v2/${ageTest}/about`, page.url)
 				: `/exercises/${slug}/about`) satisfies PathnameWithSearchOrHash
 		)
 	);
@@ -225,7 +225,7 @@
 				}
 				allowExit();
 				completeTest(ageTest);
-				goto(resolve(withFromAi(`/tests/${ageTest}/results`, page.url)));
+				goto(resolve(withFromAi(`/tests/${ageTest}/results${page.url.pathname.startsWith('/tests/v2/') ? '?v=2' : ''}`, page.url)));
 			} else {
 				let response: Response | undefined;
 				try {

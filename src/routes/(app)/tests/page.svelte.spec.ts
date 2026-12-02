@@ -109,7 +109,7 @@ it('показывает каноничные названия тестов в �
 	const wordSearch = page.getByRole('link').filter({ hasText: 'Тест Мюнстерберга' });
 	await expect
 		.element(wordSearch.getByRole('heading', { level: 2 }))
-		.toHaveTextContent('Тест Мюнстерберга');
+		.toHaveTextContent('Тест Мюнстерберга 2.0');
 	await expect
 		.element(wordSearch.getByRole('heading', { name: 'Поиск слов', level: 3 }))
 		.toBeVisible();
@@ -117,13 +117,13 @@ it('показывает каноничные названия тестов в �
 	const swallow = page.getByRole('link').filter({ hasText: 'Ласточка' });
 	await expect
 		.element(swallow.getByRole('heading', { level: 2 }))
-		.toHaveTextContent('Тест "Ласточка"');
+		.toHaveTextContent('Тест "Ласточка" 2.0');
 	await expect
 		.element(swallow.getByRole('heading', { name: 'Направление', level: 3 }))
 		.toBeVisible();
 
 	await expect
-		.element(page.getByRole('heading', { name: 'Быстрый счет', level: 2 }))
+		.element(page.getByRole('heading', { name: 'Быстрый счет 2.0', level: 2 }))
 		.toBeVisible();
 });
 

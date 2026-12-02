@@ -144,14 +144,15 @@ export const GTO_TEST_ORDER = [
 	{ type: 'ravenMatrices', route: '/exercises/raven-matrices' }
 ] as const;
 
-export const ageTests: TestData[] = GTO_TEST_ORDER.map(
-	({ type }) =>
-		tests.find((test) => test.name === type) ?? {
-			name: type,
-			path: `/tests/${type}/about`,
-			img: '/exercises/raven-matrices.svg'
-		}
-);
+export const ageTests: TestData[] = GTO_TEST_ORDER.map(({ type }) => {
+	const test = tests.find((entry) => entry.name === type);
+	return {
+		...test,
+		name: type,
+		path: `/tests/v2/${type}/about`,
+		img: test?.img ?? '/exercises/raven-matrices.svg'
+	};
+});
 
 /**
  * Given a test type from the GTO battery, return the about page URL
