@@ -1,7 +1,7 @@
 import { exercises, EXERCISE_SLUG_TO_TEST_TYPE } from '$lib/exercises';
-import { isStandaloneOnlyExercise } from '$lib/cognitive/versions';
+import { isStandaloneOnlyExercise, trainerTestType } from '$lib/cognitive/versions';
 import { translate } from '$lib/utils/common';
-import { exerciseTitle, exerciseLabel } from '$lib/i18n/task-titles';
+import { exerciseTitle, exerciseLabel, trainerTitle, testLabel } from '$lib/i18n/task-titles';
 import { getFeaturesFromDB } from '$lib/server/age/getFeaturesFromDB';
 import { runAgeModel } from '$lib/server/age/runAgeModel';
 import { getTestSessionCounts } from '$lib/server/db/controllers/test';
@@ -15,11 +15,14 @@ const standalone = exercises.filter((exercise) => exercise.name !== 'emoji');
 // порядок. localeCompare-коллатор берётся из текущей локали запроса.
 function localizedCatalog() {
 	return standalone
-		.map((exercise) => ({
-			...exercise,
-			title: exerciseTitle(exercise.name),
-			label: exerciseLabel(exercise.name)
-		}))
+		.map((exercise) => {
+			const testType = trainerTestType(exercise.name);
+			return {
+				...exercise,
+				title: testType ? trainerTitle(testType) : exerciseTitle(exercise.name),
+				label: testType ? testLabel(testType) : exerciseLabel(exercise.name)
+			};
+		})
 		.sort((a, b) => {
 			const group =
 				Number(isStandaloneOnlyExercise(a.name)) - Number(isStandaloneOnlyExercise(b.name));
