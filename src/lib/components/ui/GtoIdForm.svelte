@@ -6,11 +6,13 @@
 	let {
 		currentId = null,
 		savedIds = [],
+		hideLabel = false,
 		error = undefined,
 		onSaved = undefined
 	}: {
 		currentId?: string | null;
 		savedIds?: string[] | null;
+		hideLabel?: boolean;
 		error?: string;
 		onSaved?: () => void;
 	} = $props();
@@ -31,7 +33,9 @@
 		}}
 	class="flex flex-col gap-3"
 >
-	<label for={inputId} class="text-sm font-medium">{m.gto_id_label()}</label>
+	<label for={inputId} class={hideLabel ? 'sr-only' : 'text-sm font-medium'}
+		>{m.gto_id_label()}</label
+	>
 	<input
 		id={inputId}
 		name="gtoId"

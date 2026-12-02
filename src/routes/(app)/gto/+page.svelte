@@ -149,7 +149,7 @@
 				<p class="text-center text-sm text-(--main-text-color)/80">
 					{m.gto_id_hint()}
 				</p>
-				<GtoIdForm error={form?.error} />
+				<GtoIdForm hideLabel error={form?.error} />
 			</div>
 		{:else}
 			<div class="mx-auto mb-3 flex w-full max-w-3xl flex-col gap-3 sm:mb-5">
