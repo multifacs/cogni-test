@@ -35,18 +35,18 @@
 		</div>
 	{/if}
 
-	<div
-		use:stimulusFeedback={stimulusNumber ?? 0}
-		class="flex w-full max-w-xs items-center justify-center rounded-2xl border-2 border-(--input-bg-color) bg-white px-4 py-3"
-	>
-		<h1 class="word text-center font-bold" style:color>{word}</h1>
-	</div>
 
-	<div class="grid w-full grid-cols-2 justify-items-center gap-x-4 gap-y-3" data-stroop-colors>
+	<div class="choices-grid" data-stroop-colors>
+		<div
+			use:stimulusFeedback={stimulusNumber ?? 0}
+			class="col-span-2 flex items-center justify-center rounded-2xl border-2 border-(--input-bg-color) bg-white px-4 py-3"
+		>
+			<h1 class="word text-center font-bold" style:color>{word}</h1>
+		</div>
 		{#each stroopColors as choice (choice.color)}
 			<button
 				type="button"
-				class="aspect-square w-[clamp(3rem,12dvh,6.5rem)] cursor-pointer rounded-2xl shadow-md hover:shadow-lg disabled:cursor-default"
+				class="aspect-square w-full cursor-pointer rounded-2xl shadow-md hover:shadow-lg disabled:cursor-default"
 				style:background-color={choice.color}
 				aria-label={choice.name}
 				disabled={stimulusNumber === null}
@@ -57,6 +57,12 @@
 </section>
 
 <style>
+	.choices-grid {
+		display: grid;
+		grid-template-columns: repeat(2, min(6.5rem, max(3rem, 12dvh), calc((100vw - 3rem) / 2)));
+		gap: 0.75rem;
+	}
+
 	.word {
 		font-size: clamp(1.25rem, 4vh, 2rem);
 		text-shadow:
