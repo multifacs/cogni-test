@@ -140,10 +140,23 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 		expect(btn).toBeTruthy();
 	});
 
-	it('рендерится при наличии завершённых сессий', async () => {
+	it('открывает результаты завершённой сессии при наличии активной', async () => {
 		const { container } = await render(Page, {
 			props: {
 				data: makeData({
+					activeSessions: [
+						{
+							gtoSessionId: 'sess-active',
+							name: 'Активная сессия',
+							status: 'active',
+							hasCompletedTests: false,
+							hasSubmittedWords: false,
+							currentTestIndex: 0,
+							wordSetId: null,
+							wordSetSelectedAt: null,
+							isMemorizingWords: false
+						}
+					],
 					completedSessions: [
 						{
 							gtoSessionId: 'sess-1',
@@ -161,6 +174,11 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 			}
 		});
 
+		expect(container.textContent).toContain('Активная сессия');
+		const resultsButton = findButtonByText(container, 'Просмотр результатов');
+		expect(resultsButton).toBeTruthy();
+		clickButton(resultsButton!);
+		expect(navMocks.goto).toHaveBeenCalledWith('/gto/session/sess-1/results');
 		expect(container.textContent).toContain('Завершённая сессия');
 		expect(findButtonByText(container, 'Заполнить анкету')).toBeTruthy();
 	});

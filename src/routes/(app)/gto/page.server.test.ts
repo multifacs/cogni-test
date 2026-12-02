@@ -46,7 +46,7 @@ vi.mock('@sveltejs/kit', async () => {
 
 // ─── Tests ─────────────────────────────────────────────────────────────
 
-it('shows the selected set while memorizing and loads history only without current sessions', async () => {
+it('shows the selected set while memorizing and loads history alongside current sessions', async () => {
 	const { load } = await import('./+page.server');
 	const event = { cookies: makeCookies('user-1') } as Parameters<PageServerLoad>[0];
 	vi.mocked(getWordSetOptions).mockResolvedValue([{ id: 'set-1', number: 1 }]);
@@ -65,11 +65,25 @@ it('shows the selected set while memorizing and loads history only without curre
 		}
 	]);
 
+	const completedSessions = [
+		{
+			gtoSessionId: 'previous',
+			name: 'Прошлая сессия',
+			status: 'completed',
+			createdAt: '2026-09-01 10:00:00',
+			hasCompletedTests: true,
+			hasSubmittedWords: true,
+			currentTestIndex: 7,
+			wordScore: 4
+		}
+	];
+	vi.mocked(getCompletedGtoSessionsForUser).mockResolvedValue(completedSessions);
+
 	await expect(load(event)).resolves.toMatchObject({
 		memorization: { sessionId: 'current', words: ['слово'] },
-		completedSessions: []
+		completedSessions
 	});
-	expect(getCompletedGtoSessionsForUser).not.toHaveBeenCalled();
+	expect(getCompletedGtoSessionsForUser).toHaveBeenCalledWith('user-1');
 	// display-слова выбираются по локали запроса (ru в дефолтном окружении теста)
 	expect(getWordSetWords).toHaveBeenCalledWith('set-1', 'ru');
 

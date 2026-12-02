@@ -45,8 +45,10 @@
 		].filter(({ value }) => value !== null && value !== '')
 	);
 
-	function seconds(value: number | null): string {
-		return value === null ? '—' : `${decimal.format(value)} ${msg.chart_unit_sec()}`;
+	function formatSeconds(milliseconds: number | null): string {
+		return milliseconds === null
+			? '—'
+			: `${decimal.format(milliseconds / 1000)} ${msg.chart_unit_sec()}`;
 	}
 
 	const readiness = $derived(certificateReadiness(m.editableMetrics));
@@ -102,8 +104,8 @@
 
 {#snippet timings(result: TimingMetrics)}
 	<dl class="metrics">
-		{@render metric(msg.res_avg_time(), seconds(result.meanTime))}
-		{@render metric(msg.gres_std_time(), seconds(result.stdDevTime))}
+		{@render metric(msg.res_avg_time(), formatSeconds(result.meanTime))}
+		{@render metric(msg.gres_std_time(), formatSeconds(result.stdDevTime))}
 	</dl>
 {/snippet}
 
@@ -243,7 +245,7 @@
 								)}
 								{@render metric(
 									msg.res_avg_time(),
-									seconds(m.raven.averageResponseTimeMs / 1000)
+									formatSeconds(m.raven.averageResponseTimeMs)
 								)}
 							</dl>
 							<details class="stage">

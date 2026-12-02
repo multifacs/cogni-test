@@ -17,17 +17,15 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 	const userId = cookies.get('user_id');
 	if (!userId) redirect(303, loginUrl(url));
 
-	const [activeSessions, wordSets] = await Promise.all([
+	const [activeSessions, completedSessions, wordSets] = await Promise.all([
 		getActiveGtoSessionsForUser(userId),
+		getCompletedGtoSessionsForUser(userId),
 		getWordSetOptions()
 	]);
 	const pending = activeSessions.find((entry) => entry.isMemorizingWords && entry.wordSetId);
-	const [completedSessions, words] = await Promise.all([
-		activeSessions.length ? [] : getCompletedGtoSessionsForUser(userId),
-		pending?.wordSetId
-			? getWordSetWords(pending.wordSetId, getLocale() === 'en' ? 'en' : 'ru')
-			: []
-	]);
+	const words = pending?.wordSetId
+		? await getWordSetWords(pending.wordSetId, getLocale() === 'en' ? 'en' : 'ru')
+		: [];
 	const memorization = pending ? { sessionId: pending.gtoSessionId, words } : null;
 	return { activeSessions, completedSessions, wordSets, memorization, userId };
 };

@@ -45,19 +45,19 @@ function makeMetrics(): PageProps['data']['metrics'] {
 		age: 20,
 		missingSurveyFields: [] as string[],
 		stroop: {
-			stage1: { meanTime: 1.5, stdDevTime: 0.2, accuracy: 0.9 },
-			stage2: { meanTime: 1.7, stdDevTime: 0.3, accuracy: 0.8 },
-			stage3: { meanTime: 2.0, stdDevTime: 0.4, accuracy: 0.7 }
+			stage1: { meanTime: 1500, stdDevTime: 200, accuracy: 0.9 },
+			stage2: { meanTime: 1700, stdDevTime: 300, accuracy: 0.8 },
+			stage3: { meanTime: 2000, stdDevTime: 400, accuracy: 0.7 }
 		},
-		math: { meanTime: 3.1, stdDevTime: 0.5, accuracy: 0.85 },
-		munsterberg: { meanTime: 2.0, stdDevTime: 0.5, fractionGuessed: 0.6, totalWordsHidden: 20 },
+		math: { meanTime: 3100, stdDevTime: 500, accuracy: 0.85 },
+		munsterberg: { meanTime: 2000, stdDevTime: 500, fractionGuessed: 0.6, totalWordsHidden: 20 },
 		campimetry: {
-			stage1: { meanTime: 0.8, stdDevTime: 0.1, meanDelta: 0.05 },
-			stage2: { meanTime: 0.9, stdDevTime: 0.1, meanDelta: 0.07 },
+			stage1: { meanTime: 800, stdDevTime: 100, meanDelta: 0.05 },
+			stage2: { meanTime: 900, stdDevTime: 100, meanDelta: 0.07 },
 			stage2Breakdown: { underPress: 1, exact: 2, overPress: 3 }
 		},
-		memory: { meanTime: 4.2, stdDevTime: 0.6, accuracy: 0.75 },
-		swallow: { meanTime: 30, stdDevTime: 1, accuracy: 0.9, totalTime: 60 },
+		memory: { meanTime: 4200, stdDevTime: 600, accuracy: 0.75 },
+		swallow: { meanTime: 30000, stdDevTime: 1000, accuracy: 0.9, totalTime: 60000 },
 		raven: {
 			totalQuestions: 12,
 			correctCount: 8,
@@ -144,6 +144,13 @@ describe('/gto/session/[id]/results — вкладки', () => {
 		expect(tabs[0].getAttribute('aria-selected')).toBe('true');
 		expect(tabs[1].getAttribute('aria-selected')).toBe('false');
 		expect(container.textContent).toContain('Последовательность слов');
+		const arithmetic = [...container.querySelectorAll('article')].find((card) =>
+			card.textContent?.includes('Арифметика')
+		);
+		expect([...arithmetic!.querySelectorAll('dd')].map((value) => value.textContent)).toEqual([
+			'3,1 с',
+			'0,5 с'
+		]);
 		expect(container.textContent).toContain('Струп');
 	});
 
