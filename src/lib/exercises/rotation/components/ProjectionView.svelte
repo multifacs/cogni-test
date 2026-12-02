@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { orthographicProjections } from '../logic/projection';
 	import type { RotationStructure } from '../types';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		structure,
@@ -23,7 +24,7 @@
 	viewBox={`0 0 ${width} ${height}`}
 	class="h-auto w-full"
 	role="img"
-	aria-label={view === 'front' ? 'Вид спереди' : 'Вид справа'}
+	aria-label={view === 'front' ? m.rot_view_front() : m.rot_view_right()}
 >
 	{#each rows as row, r (r)}
 		{#each row as shape, c (c)}

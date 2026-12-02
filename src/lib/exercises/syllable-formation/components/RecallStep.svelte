@@ -2,6 +2,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import { stimulusFeedback } from '$lib/cognitive/interaction-feedback';
 	import StepTimer from './StepTimer.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		index,
@@ -30,7 +31,7 @@
 	<StepTimer {deadline} {now} {limitMs} />
 
 	<h2 class="text-center text-sm font-medium text-slate-600">
-		Восстановление · {index} из {total}
+		{m.sf_recall_title()} · {m.x_of_y({ x: index, y: total })}
 	</h2>
 
 	<p
@@ -38,7 +39,7 @@
 		use:stimulusFeedback={index}
 		class="flex min-h-24 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-center text-2xl font-semibold wrap-anywhere text-slate-900 sm:text-3xl"
 	>
-		{association.trim() || 'Ассоциация не записана'}
+		{association.trim() || m.sf_no_association()}
 	</p>
 
 	<form
@@ -52,7 +53,7 @@
 			class="text-center text-sm font-medium text-slate-700 sm:text-base"
 			for="recall-input"
 		>
-			Восстановите исходное сочетание
+			{m.sf_recall_label()}
 		</label>
 		<!-- Ввод фокусируется при смене шага упражнения с ограниченным временем. -->
 		<!-- svelte-ignore a11y_autofocus -->
@@ -62,13 +63,13 @@
 			type="text"
 			autocomplete="off"
 			autofocus
-			placeholder="Введите сочетание"
+			placeholder={m.sf_recall_placeholder()}
 			{value}
 			oninput={(e) => onInput(e.currentTarget.value)}
 		/>
 		<p class="text-xs text-[var(--main-text-color)] opacity-70 sm:text-sm">
-			Регистр, пробелы и дефисы не влияют на сравнение.
+			{m.sf_comparison_hint()}
 		</p>
-		<Button color="green" type="submit">Ответить</Button>
+		<Button color="green" type="submit">{m.action_answer()}</Button>
 	</form>
 </div>

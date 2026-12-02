@@ -8,7 +8,8 @@
 
 	import { onDestroy, onMount } from 'svelte';
 	import { getCSSVar } from '$lib/utils';
-	import { formatMs, summary, kindLabel, type PicturesTrialRow } from './results-adapter';
+	import * as m from '$lib/paraglide/messages.js';
+	import { formatMs, summary, type PicturesTrialRow } from './results-adapter';
 
 	type PicturesResult = {
 		x: number;
@@ -21,6 +22,15 @@
 	};
 
 	let { questions }: { questions: PicturesTrialRow[] } = $props();
+
+	const kindText = (kind: string) =>
+		kind === 'binary'
+			? m.pic_kind_binary()
+			: kind === 'choice'
+				? m.pic_kind_choice()
+				: kind === 'observe'
+					? m.pic_kind_observe()
+					: kind;
 
 	const pointColor = (ctx: ScriptableContext<'line'>) => {
 		const result = ctx.raw as PicturesResult | undefined;
@@ -60,7 +70,7 @@
 				labels: parsed.map((r) => r.x),
 				datasets: [
 					{
-						label: 'Время реакции',
+						label: m.pic_chart_reaction_time(),
 						data: parsed,
 						borderWidth: 1,
 						pointBackgroundColor: pointColor,
@@ -82,23 +92,28 @@
 						callbacks: {
 							title(context) {
 								const value = context[0].raw as PicturesResult;
-								return `Вопрос ${value.x} (${kindLabel(value.questionKind)})`;
+								return m.pic_chart_question_kind({
+									n: String(value.x),
+									kind: kindText(value.questionKind)
+								});
 							},
 							afterTitle(context) {
 								const value = context[0].raw as PicturesResult;
 								return value.scored
 									? value.isCorrect
-										? 'Верно'
-										: 'Ошибка'
-									: 'Не оценивается';
+										? m.rc_correct()
+										: m.status_error()
+									: m.pic_not_scored();
 							},
 							beforeBody(context) {
 								const value = context[0].raw as PicturesResult;
-								return [`Ответ: ${value.answer ?? '(нет)'}`];
+								return [
+									m.pic_chart_answer({ value: value.answer ?? m.pic_no_answer() })
+								];
 							},
 							label(context) {
 								const value = context.raw as PicturesResult;
-								return `Реакция: ${formatMs(value.y)}`;
+								return m.pic_chart_reaction({ value: formatMs(value.y) });
 							}
 						}
 					},
@@ -112,7 +127,7 @@
 								const strokeStyle = original[0]?.['strokeStyle'] ?? 'white';
 								return [
 									{
-										text: 'Среднее время реакции',
+										text: m.rc_avg_reaction(),
 										fontColor,
 										fillStyle: 'rgba(255,99,132,0.4)',
 										strokeStyle: 'rgba(255,99,132,1)',
@@ -122,7 +137,7 @@
 										index: -1
 									},
 									{
-										text: 'Верно',
+										text: m.rc_correct(),
 										fontColor,
 										fillStyle: getCSSVar('--color-green-500'),
 										strokeStyle,
@@ -131,7 +146,7 @@
 										index: -2
 									},
 									{
-										text: 'Ошибка',
+										text: m.status_error(),
 										fontColor,
 										fillStyle: getCSSVar('--color-red-400'),
 										strokeStyle,
@@ -140,7 +155,7 @@
 										index: -3
 									},
 									{
-										text: 'Не оценивается',
+										text: m.pic_not_scored(),
 										fontColor,
 										fillStyle: getCSSVar('--color-gray-400'),
 										strokeStyle,
@@ -169,7 +184,7 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Вопрос'
+							text: m.pic_chart_question()
 						},
 						ticks: {
 							color: (ctx) => {
@@ -187,7 +202,7 @@
 					y: {
 						title: {
 							display: true,
-							text: 'Время реакции (мс)'
+							text: m.chart_reaction_axis()
 						}
 					}
 				}
@@ -200,6 +215,6 @@
 	});
 </script>
 
-<div class="grid gap-2 w-full sm:w-4/5">
+<div class="grid w-full gap-2 sm:w-4/5">
 	<canvas bind:this={canvas}></canvas>
 </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Button from '$lib/components/ui/Button.svelte';
 	import { onDestroy, onMount } from 'svelte';
+	import * as m from '$lib/paraglide/messages.js';
 	import type { LettersTrialRow, RoundEntry } from './types';
 	import { SvelteMap } from 'svelte/reactivity';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
@@ -204,14 +205,14 @@
 
 {#if started && showing}
 	<div class="flex flex-col items-center justify-center gap-4">
-		<p class="text-center text-xl">Запомните буквы!</p>
+		<p class="text-center text-xl">{m.lt_memorize_hint()}</p>
 
 		<div class="grid max-w-4xl grid-cols-[repeat(3,auto)] justify-center gap-4">
 			<p class="text-center text-base">
-				Показ: {showTime > 0 ? showTime : 0} сек
+				{m.lt_show_left({ time: String(showTime > 0 ? showTime : 0) })}
 			</p>
 			<p class="text-center text-base font-semibold text-[#4caf50]">
-				Букв: {lettersToShow.length}
+				{m.lt_letters_count({ count: String(lettersToShow.length) })}
 			</p>
 		</div>
 
@@ -240,10 +241,13 @@
 	<div class="flex flex-col items-center justify-center gap-4">
 		<div class="grid max-w-4xl grid-cols-[repeat(3,auto)] justify-center gap-4">
 			<p class="text-center text-base">
-				Время: {elapsed} сек
+				{m.lt_time_left({ time: String(elapsed) })}
 			</p>
 			<p class="text-center text-base font-semibold text-[#4caf50]">
-				Выбрано: {userAnswer.length} / {lettersToShow.length}
+				{m.lt_selected({
+					x: String(userAnswer.length),
+					y: String(lettersToShow.length)
+				})}
 			</p>
 			<p class="text-center text-base">
 				{userAnswer.length ? userAnswer.join('') : '—'}
@@ -269,16 +273,16 @@
 		</div>
 
 		<div class="flex flex-row flex-wrap items-center justify-center gap-3">
-			<Button color="green" onclick={checkAnswer}>Далее</Button>
-			<Button color="red" onclick={() => (userAnswer = [])}>Отменить</Button>
+			<Button color="green" onclick={checkAnswer}>{m.lt_next()}</Button>
+			<Button color="red" onclick={() => (userAnswer = [])}>{m.lt_cancel()}</Button>
 		</div>
 	</div>
 {:else if finished}
 	<div class="flex flex-col items-center justify-center gap-3">
 		<p class="text-lg font-semibold">
-			{timeoutTriggered ? 'Время вышло' : 'Тест завершён'}
+			{timeoutTriggered ? m.res_timeout() : m.lt_test_finished()}
 		</p>
 	</div>
 {:else}
-	<Button color="green" onclick={startGame}>Старт</Button>
+	<Button color="green" onclick={startGame}>{m.lt_start()}</Button>
 {/if}

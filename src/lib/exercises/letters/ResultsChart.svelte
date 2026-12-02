@@ -8,6 +8,7 @@
 
 	import { onDestroy, onMount } from 'svelte';
 	import { getCSSVar } from '$lib/utils';
+	import * as m from '$lib/paraglide/messages.js';
 	import { formatMs, summary, type LettersTrialRow } from './results-adapter';
 
 	type LettersResult = {
@@ -63,7 +64,7 @@
 				labels: parsed.map((r) => r.x),
 				datasets: [
 					{
-						label: 'Время реакции',
+						label: m.lt_chart_reaction_time(),
 						data: parsed,
 						borderWidth: 1,
 						pointBackgroundColor: pointColor,
@@ -85,20 +86,25 @@
 						callbacks: {
 							title(context) {
 								const value = context[0].raw as LettersResult;
-								return `Раунд ${value.x}`;
+								return m.lt_chart_round_n({ n: String(value.x) });
 							},
 							afterTitle(context) {
 								const value = context[0].raw as LettersResult;
-								return `Букв: ${value.letterCount} — ${value.isCorrect ? 'Верно' : 'Ошибка'}`;
+								return `${m.lt_letters_count({ count: String(value.letterCount) })} — ${value.isCorrect ? m.rc_correct() : m.status_error()}`;
 							},
 							beforeBody(context) {
 								const value = context[0].raw as LettersResult;
-								return [`Цель: ${value.target} → Ответ: ${value.submitted}`];
+								return [
+									m.lt_chart_target_answer({
+										target: value.target,
+										answer: value.submitted
+									})
+								];
 							},
 							label(context) {
 								const value = context.raw as LettersResult;
-								const status = value.isCorrect ? 'Верно' : 'Ошибка';
-								return `Реакция: ${formatMs(value.y)} (${status})`;
+								const status = value.isCorrect ? m.rc_correct() : m.status_error();
+								return m.rc_reaction({ value: formatMs(value.y), status });
 							}
 						}
 					},
@@ -112,7 +118,7 @@
 								const strokeStyle = original[0]?.['strokeStyle'] ?? 'white';
 								return [
 									{
-										text: 'Среднее время реакции',
+										text: m.rc_avg_reaction(),
 										fontColor,
 										fillStyle: 'rgba(255,99,132,0.4)',
 										strokeStyle: 'rgba(255,99,132,1)',
@@ -122,7 +128,7 @@
 										index: -1
 									},
 									{
-										text: 'Верно',
+										text: m.rc_correct(),
 										fontColor,
 										fillStyle: getCSSVar('--color-green-500'),
 										strokeStyle,
@@ -131,7 +137,7 @@
 										index: -2
 									},
 									{
-										text: 'Ошибка',
+										text: m.status_error(),
 										fontColor,
 										fillStyle: getCSSVar('--color-red-400'),
 										strokeStyle,
@@ -160,7 +166,7 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Проба'
+							text: m.lt_chart_trial()
 						},
 						ticks: {
 							callback: (index) => {
@@ -181,7 +187,7 @@
 					y: {
 						title: {
 							display: true,
-							text: 'Время реакции (мс)'
+							text: m.chart_reaction_axis()
 						}
 					}
 				}

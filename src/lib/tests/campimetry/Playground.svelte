@@ -9,6 +9,7 @@
 	import { shuffle } from '$lib/utils';
 
 	import Button from '$lib/components/ui/Button.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 	import type { CampimetryResult } from './types';
 
 	let {
@@ -51,8 +52,7 @@
 		const timer = setInterval(() => {
 			now = performance.now();
 			if (isGameRunning && !retryMessage && trialDeadline && now >= trialDeadline)
-				retryMessage =
-					'Вы не успели ответить. Укажите, при каких настройках вы действительно различаете силуэт или перестаёте его видеть';
+				retryMessage = m.cmp_no_answer();
 		}, 25);
 		return () => clearInterval(timer);
 	});
@@ -150,8 +150,7 @@
 	function handleAnswer() {
 		if (!isGameRunning || retryMessage) return;
 		if (revised && performance.now() >= trialDeadline) {
-			retryMessage =
-				'Вы не успели ответить. Укажите, при каких настройках вы действительно различаете силуэт или перестаёте его видеть';
+			retryMessage = m.cmp_no_answer();
 			return;
 		}
 		console.log('ui stage:', currentStage);
@@ -229,10 +228,10 @@
 {#if isGameRunning}
 	{#if retryMessage}
 		<Modal showModal={true} dismissible={false}>
-			{#snippet header()}<h2 class="text-center">Повтор пробы</h2>{/snippet}
+			{#snippet header()}<h2 class="text-center">{m.cmp_retry_title()}</h2>{/snippet}
 			<p class="text-center">{retryMessage}</p>
 			<div class="mt-4 flex justify-center">
-				<Button color="blue" onclick={retry}>Повторить пробу</Button>
+				<Button color="blue" onclick={retry}>{m.cmp_retry_button()}</Button>
 			</div>
 		</Modal>
 	{/if}
@@ -271,12 +270,12 @@
 	</div>
 	{#if currentStage == 1}
 		<div class="flex justify-center">
-			<Button color="green" onclick={changeColor}>Проявить фигуру</Button>
+			<Button color="green" onclick={changeColor}>{m.cmp_reveal()}</Button>
 		</div>
 	{:else}
 		<div class="flex justify-center gap-2">
-			<Button color="green" onclick={changeColor}>Скрыть фигуру</Button>
-			<Button color="blue" onclick={handleAnswer}>Больше не видно</Button>
+			<Button color="green" onclick={changeColor}>{m.cmp_hide()}</Button>
+			<Button color="blue" onclick={handleAnswer}>{m.cmp_not_visible()}</Button>
 		</div>
 	{/if}
 	<div
@@ -299,8 +298,7 @@
 					if (s == currentSilhouette) {
 						handleAnswer();
 					} else if (revised) {
-						retryMessage =
-							'Силуэт распознан неверно. Добавляйте оттенок и выбирайте силуэт, когда будете уверены в его очертаниях';
+						retryMessage = m.cmp_wrong_silhouette();
 					} else {
 						rejectedChoices++;
 					}
@@ -314,15 +312,14 @@
 			role="status"
 			use:stimulusFeedback={rejectedChoices}
 		>
-			{rejectedChoices ? 'Выбор не засчитан' : ''}
+			{rejectedChoices ? m.cmp_choice_rejected() : ''}
 		</p>
 	{/if}
 	<p class="text-center">
 		{#if currentStage == 1}
-			Изменяйте оттенок, пока силуэт не станет различимым, а затем выберите правильный силуэт.
+			{m.cmp_hint_reveal()}
 		{:else}
-			Изменяйте оттенок, пока силуэт не перестанет быть виден. Затем нажмите "Больше не
-			видно".
+			{m.cmp_hint_hide()}
 		{/if}
 	</p>
 {:else}
@@ -340,8 +337,8 @@
 				d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
 			/>
 		</svg>
-		<h1 class="text-center text-2xl font-bold">Тест окончен</h1>
-		<p class="text-gray-500">Результаты отправлены</p>
+		<h1 class="text-center text-2xl font-bold">{m.test_finished()}</h1>
+		<p class="text-gray-500">{m.results_sent()}</p>
 	</div>
 {/if}
 

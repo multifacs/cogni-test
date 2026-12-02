@@ -1,11 +1,12 @@
 <script lang="ts">
 	import type { GeneratedRavenTask } from '../types';
 	import RavenCell from './RavenCell.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let { task }: { task: GeneratedRavenTask } = $props();
 </script>
 
-<div class="board-frame" aria-label="Матрица задания">
+<div class="board-frame" aria-label={m.rvn_matrix_aria()}>
 	<div class="board">
 		{#each task.cells as cell, index (cell.id)}
 			<div class="board-cell" class:missing={index === task.missingIndex}>

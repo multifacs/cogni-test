@@ -2,6 +2,7 @@
 	import TrialChart from '$lib/components/charts/TrialChart.svelte';
 	import { averageTime } from '$lib/components/charts/result-metrics';
 	import type { NBackTrialRow } from './types';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let { trials }: { trials: NBackTrialRow[] } = $props();
 
@@ -13,13 +14,13 @@
 			x: i + 1,
 			y: row.rtMs,
 			correct: row.isCorrect,
-			description: row.answer === 'yes' ? 'Ответ: да' : 'Ответ: нет'
+			description: row.answer === 'yes' ? m.rc_answer_yes() : m.rc_answer_no()
 		}))
 	);
 </script>
 
 <TrialChart
 	{points}
-	label="Время реакции"
-	reference={mean === null ? undefined : { value: mean, label: 'Среднее время реакции' }}
+	label={m.nbs_reaction_time()}
+	reference={mean === null ? undefined : { value: mean, label: m.rc_avg_reaction() }}
 />

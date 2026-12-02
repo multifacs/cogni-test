@@ -8,7 +8,8 @@
 
 	import { onDestroy, onMount } from 'svelte';
 	import { getCSSVar } from '$lib/utils';
-	import { formatMs, summary, choiceLabel, type EmojiTrialRow } from './results-adapter';
+	import * as m from '$lib/paraglide/messages.js';
+	import { formatMs, summary, type EmojiTrialRow } from './results-adapter';
 
 	type EmojiResult = {
 		x: number;
@@ -59,7 +60,7 @@
 				labels: parsed.map((r) => r.x),
 				datasets: [
 					{
-						label: 'Время реакции',
+						label: m.emj_chart_reaction_time(),
 						data: parsed,
 						borderWidth: 1,
 						pointBackgroundColor: pointColor,
@@ -81,7 +82,7 @@
 						callbacks: {
 							title(context) {
 								const value = context[0].raw as EmojiResult;
-								return `Проба ${value.x}`;
+								return m.native_trial({ n: String(value.x) });
 							},
 							afterTitle(context) {
 								const value = context[0].raw as EmojiResult;
@@ -89,12 +90,18 @@
 							},
 							beforeBody(context) {
 								const value = context[0].raw as EmojiResult;
-								return [`Выбор: ${choiceLabel(value.userSaidChanged)}`];
+								return [
+									m.emj_chart_choice({
+										choice: value.userSaidChanged
+											? m.emj_changed()
+											: m.emj_not_changed()
+									})
+								];
 							},
 							label(context) {
 								const value = context.raw as EmojiResult;
-								const status = value.isCorrect ? 'Верно' : 'Ошибка';
-								return `Реакция: ${formatMs(value.y)} (${status})`;
+								const status = value.isCorrect ? m.rc_correct() : m.status_error();
+								return m.rc_reaction({ value: formatMs(value.y), status });
 							}
 						}
 					},
@@ -108,7 +115,7 @@
 								const strokeStyle = original[0]?.['strokeStyle'] ?? 'white';
 								return [
 									{
-										text: 'Среднее время реакции',
+										text: m.rc_avg_reaction(),
 										fontColor,
 										fillStyle: 'rgba(255,99,132,0.4)',
 										strokeStyle: 'rgba(255,99,132,1)',
@@ -118,7 +125,7 @@
 										index: -1
 									},
 									{
-										text: 'Верно',
+										text: m.rc_correct(),
 										fontColor,
 										fillStyle: getCSSVar('--color-green-500'),
 										strokeStyle,
@@ -127,7 +134,7 @@
 										index: -2
 									},
 									{
-										text: 'Ошибка',
+										text: m.status_error(),
 										fontColor,
 										fillStyle: getCSSVar('--color-red-400'),
 										strokeStyle,
@@ -156,7 +163,7 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Проба'
+							text: m.emj_chart_trial()
 						},
 						ticks: {
 							callback: (index) => {
@@ -177,7 +184,7 @@
 					y: {
 						title: {
 							display: true,
-							text: 'Время реакции (мс)'
+							text: m.chart_reaction_axis()
 						}
 					}
 				}

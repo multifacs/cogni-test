@@ -8,17 +8,18 @@
 
 	import { onDestroy, onMount } from 'svelte';
 	import { getCSSVar } from '$lib/utils';
+	import * as m from '$lib/paraglide/messages.js';
 	import type { DotPositionResult } from './types';
 
 	let { results }: { results: DotPositionResult[] } = $props();
 
 	// Подписи этапов дублируют STAGES из Result.svelte: выносить в общий хелпер
 	// нельзя без файла вне write set, а цикл Result ↔ ResultsChart недопустим.
-	const STAGE_LABELS: Record<DotPositionResult['stage'], string> = {
-		1: 'Этап 1 (сетка 5×5)',
-		2: 'Этап 2 (сетка 3×3)',
-		3: 'Этап 3 (без сетки)'
-	};
+	function stageLabel(stage: DotPositionResult['stage']): string {
+		if (stage === 1) return m.dp_stage_1();
+		if (stage === 2) return m.dp_stage_2();
+		return m.dp_stage_3();
+	}
 
 	type ChartPoint = {
 		x: number;
@@ -60,7 +61,7 @@
 			data: {
 				labels: points.map((p) => p.x),
 				datasets: ([1, 2, 3] as const).map((stage) => ({
-					label: STAGE_LABELS[stage],
+					label: stageLabel(stage),
 					data: points.filter((p) => p.stage === stage),
 					borderWidth: 1,
 					pointBackgroundColor: pointColor,
@@ -81,22 +82,27 @@
 						callbacks: {
 							title(context) {
 								const value = context[0].raw as ChartPoint;
-								return `Раунд ${value.x}`;
+								return m.dp_round_n({ n: String(value.x) });
 							},
 							afterTitle(context) {
 								const value = context[0].raw as ChartPoint;
-								return STAGE_LABELS[value.stage];
+								return stageLabel(value.stage);
 							},
 							label(context) {
 								const value = context.raw as ChartPoint;
-								const status = value.raw.correct ? 'Верно' : 'Ошибка';
-								return `Реакция: ${value.y.toFixed(2)} мс (${status})`;
+								const status = value.raw.correct
+									? m.rc_correct()
+									: m.status_error();
+								return m.rc_reaction({
+									value: `${value.y.toFixed(2)} ${m.chart_unit_ms()}`,
+									status
+								});
 							},
 							afterLabel(context) {
 								const value = context.raw as ChartPoint;
 								return value.raw.distance !== null
-									? `Отклонение: ${value.raw.distance.toFixed(2)}`
-									: 'Нет ответа';
+									? m.dp_deviation({ value: value.raw.distance.toFixed(2) })
+									: m.dp_no_answer();
 							}
 						}
 					},
@@ -113,7 +119,7 @@
 								const strokeStyle = original[0]?.['strokeStyle'] ?? 'white';
 								original.push(
 									{
-										text: 'Средняя (по ответам)',
+										text: m.dp_avg_answers(),
 										fontColor,
 										fillStyle: 'rgba(255,99,132,0.4)',
 										strokeStyle: 'rgba(255,99,132,1)',
@@ -123,7 +129,7 @@
 										index: -1
 									},
 									{
-										text: 'Верно',
+										text: m.rc_correct(),
 										fontColor,
 										fillStyle: getCSSVar('--color-green-500'),
 										strokeStyle,
@@ -132,7 +138,7 @@
 										index: -2
 									},
 									{
-										text: 'Ошибка',
+										text: m.status_error(),
 										fontColor,
 										fillStyle: getCSSVar('--color-red-400'),
 										strokeStyle,
@@ -165,13 +171,13 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Раунд'
+							text: m.dp_round_axis()
 						}
 					},
 					y: {
 						title: {
 							display: true,
-							text: 'Время реакции (мс)'
+							text: m.chart_reaction_axis()
 						}
 					}
 				}

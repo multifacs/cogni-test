@@ -6,6 +6,7 @@
 	import type { OrigamiAttemptRow, OrigamiDifficulty, OrigamiTask } from './types';
 	import OrigamiOptions from './components/OrigamiOptions.svelte';
 	import OrigamiStage from './components/OrigamiStage.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		gameEnd,
@@ -120,14 +121,14 @@
 		>
 			<div>
 				<p class="m-0 text-xs font-extrabold tracking-wider text-slate-500 uppercase">
-					Задание {currentIndex + 1} из {tasks.length}
+					{m.or_task_progress({ current: currentIndex + 1, total: tasks.length })}
 				</p>
-				<h2 class="text-lg leading-snug text-gray-900">Согните лист и проколите его</h2>
+				<h2 class="text-lg leading-snug text-gray-900">{m.or_fold_title()}</h2>
 			</div>
 			<div class="flex flex-wrap gap-1.5 md:justify-end">
 				<span
 					class="rounded-full bg-white/70 px-3 py-1.5 text-sm text-slate-700 ring-1 ring-slate-300/20"
-					>Сложность: {currentLabel}</span
+					>{m.nr_difficulty({ difficulty: currentLabel })}</span
 				>
 			</div>
 		</header>
@@ -143,18 +144,18 @@
 		<div class="grid w-full grid-cols-1 gap-3 md:grid-cols-2">
 			<div
 				class="flex items-center justify-center rounded-xl border border-slate-300/25 bg-linear-to-br from-blue-50 to-purple-50 p-2 shadow-md"
-				aria-label="Схема сложения"
+				aria-label={m.or_folding_scheme_aria()}
 			>
 				<OrigamiStage steps={currentTask.steps} onfinished={handleStageFinished} />
 			</div>
 			<div
 				class="flex items-center justify-center rounded-xl border border-slate-300/25 bg-linear-to-br from-orange-50 to-slate-50 p-3 shadow-md"
-				aria-label="Варианты ответа"
+				aria-label={m.or_answer_options_aria()}
 			>
 				{#if isStageFinished}
 					<div class="flex w-full flex-col items-center gap-3">
 						<p class="m-0 text-center text-sm text-slate-600">
-							Как будет выглядеть развёрнутый лист с дырками?
+							{m.or_question()}
 						</p>
 						<OrigamiOptions
 							options={currentTask.options}
@@ -165,7 +166,7 @@
 						/>
 					</div>
 				{:else}
-					<p class="m-0 text-center text-sm text-slate-500">Следите за сгибами…</p>
+					<p class="m-0 text-center text-sm text-slate-500">{m.or_watching_folds()}</p>
 				{/if}
 			</div>
 		</div>

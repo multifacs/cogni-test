@@ -9,6 +9,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { getCSSVar } from '$lib/utils';
 	import { formatMs, summary, taskClassLabel, type RavenAttemptRow } from './results-adapter';
+	import * as m from '$lib/paraglide/messages.js';
 
 	import '@fontsource/fira-code';
 
@@ -62,7 +63,7 @@
 				labels: parsed.map((r) => r.x),
 				datasets: [
 					{
-						label: 'Время реакции',
+						label: m.rvn_reaction_time(),
 						data: parsed,
 						borderWidth: 1,
 						pointBackgroundColor: pointColor,
@@ -84,11 +85,15 @@
 						callbacks: {
 							title(context) {
 								const value = context[0].raw as RavenResult;
-								return `Задание ${value.x}`;
+								return `${m.task_word()} ${value.x}`;
 							},
 							afterTitle(context) {
 								const value = context[0].raw as RavenResult;
-								return `${value.taskClassLabel} · Уровень ${value.difficultyLevel} (score ${value.difficultyScore.toFixed(2)})`;
+								return m.rvn_tooltip_class_level({
+									label: value.taskClassLabel,
+									level: value.difficultyLevel,
+									score: value.difficultyScore.toFixed(2)
+								});
 							},
 							beforeBody(context) {
 								const r = context[0].raw as RavenResult;
@@ -98,14 +103,14 @@
 								const correct = `#${raw.correctIndex + 1}`;
 								const family = raw.selectedFamily ?? '—';
 								return [
-									`Ответ: ${selected} (верный: ${correct})`,
-									`Тип ошибки: ${family}`
+									m.rvn_tooltip_answer({ selected, correct }),
+									m.rvn_tooltip_error_type({ family })
 								];
 							},
 							label(context) {
 								const value = context.raw as RavenResult;
-								const status = value.isCorrect ? 'Верно' : 'Ошибка';
-								return `Реакция: ${formatMs(value.y)} (${status})`;
+								const status = value.isCorrect ? m.rc_correct() : m.status_error();
+								return m.rc_reaction({ value: formatMs(value.y), status });
 							},
 							afterBody(context) {
 								const r = context[0].raw as RavenResult;
@@ -125,8 +130,10 @@
 									}
 								})();
 								const lines: string[] = [];
-								if (rules.length) lines.push(`Правила: ${rules.join(', ')}`);
-								if (tags.length) lines.push(`Навыки: ${tags.join(', ')}`);
+								if (rules.length)
+									lines.push(m.rvn_tooltip_rules({ rules: rules.join(', ') }));
+								if (tags.length)
+									lines.push(m.rvn_tooltip_skills({ tags: tags.join(', ') }));
 								return lines;
 							}
 						},
@@ -142,7 +149,7 @@
 								const strokeStyle = original[0]?.['strokeStyle'] ?? 'white';
 								return [
 									{
-										text: 'Среднее время реакции',
+										text: m.rc_avg_reaction(),
 										fontColor,
 										fillStyle: 'rgba(255,99,132,0.4)',
 										strokeStyle: 'rgba(255,99,132,1)',
@@ -152,7 +159,7 @@
 										index: -1
 									},
 									{
-										text: 'Верно',
+										text: m.rc_correct(),
 										fontColor,
 										fillStyle: getCSSVar('--color-green-500'),
 										strokeStyle,
@@ -161,7 +168,7 @@
 										index: -2
 									},
 									{
-										text: 'Ошибка',
+										text: m.status_error(),
 										fontColor,
 										fillStyle: getCSSVar('--color-red-400'),
 										strokeStyle,
@@ -190,7 +197,7 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Задание'
+							text: m.task_word()
 						},
 						ticks: {
 							color: (ctx) => {
@@ -208,7 +215,7 @@
 					y: {
 						title: {
 							display: true,
-							text: 'Время реакции (мс)'
+							text: m.chart_reaction_axis()
 						}
 					}
 				}
@@ -221,6 +228,6 @@
 	});
 </script>
 
-<div class="grid gap-2 w-full sm:w-4/5">
+<div class="grid w-full gap-2 sm:w-4/5">
 	<canvas bind:this={canvas}></canvas>
 </div>

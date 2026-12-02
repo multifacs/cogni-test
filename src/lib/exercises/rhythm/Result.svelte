@@ -7,11 +7,12 @@
 	import { getCSSVar } from '$lib/utils';
 
 	import type { RhythmResult } from './types';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		results,
 		meta,
-		title = 'Последний результат'
+		title = m.rhy_last_result()
 	}: { results: RhythmResult[]; meta?: Record<string, string>; title: string } = $props();
 
 	let canvas: HTMLCanvasElement;
@@ -27,8 +28,8 @@
 		if (raw == null) return '';
 		const val = Number(raw);
 		if (Number.isNaN(val) || val === 0) return '';
-		if (val > 0) return `Пережатия: ${val}`;
-		return `Недожатия: ${Math.abs(val)}`;
+		if (val > 0) return m.rhy_overpress_count({ n: String(val) });
+		return m.rhy_underpress_count({ n: String(Math.abs(val)) });
 	});
 
 	// нормализация значения в [0,1]
@@ -121,7 +122,7 @@
 							label: (ctx) => {
 								const v = ctx.raw as { y: number };
 								if (!v) return '';
-								return `Отклонение: ${v.y} мс`;
+								return m.rhy_chart_deviation_ms({ n: String(v.y) });
 							}
 						}
 					},
@@ -135,7 +136,7 @@
 						type: 'linear',
 						title: {
 							display: true,
-							text: 'Нажатие'
+							text: m.rhy_chart_axis_tap()
 						},
 						ticks: {
 							stepSize: 1
@@ -144,7 +145,7 @@
 					y: {
 						title: {
 							display: true,
-							text: 'Отклонение (мс)'
+							text: m.rhy_chart_axis_deviation_ms()
 						}
 					}
 				}

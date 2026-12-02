@@ -17,6 +17,7 @@
 		TOTAL_ROUNDS
 	} from './logic/engine';
 	import type { CorsiBlockResult } from './types';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		gameEnd,
@@ -84,13 +85,13 @@
 	const phaseLabel = $derived.by(() => {
 		switch (game.phase) {
 			case 'intro':
-				return 'Приготовься';
+				return m.cb_phase_prepare();
 			case 'presentation':
-				return 'Запоминай';
+				return m.cb_phase_memorize();
 			case 'recall':
-				return 'Повтори';
+				return m.cb_phase_recall();
 			case 'feedback':
-				return lastIsCorrect ? 'Верно' : 'Ошибка';
+				return lastIsCorrect ? m.rc_correct() : m.status_error();
 			default:
 				return '';
 		}
@@ -248,7 +249,7 @@
 	<div
 		class="relative flex aspect-square w-full touch-none flex-wrap gap-2 rounded-2xl bg-slate-100 p-2 select-none"
 		data-phase={game.phase}
-		aria-label="Игровое поле: запомните порядок подсветки квадратов и повторите его кликами"
+		aria-label={m.cb_field_aria()}
 	>
 		{#each game.board as square, index (index)}
 			<button
@@ -265,7 +266,7 @@
 				data-square-index={index}
 				data-lit={litIndex === index || undefined}
 				data-clicked={(showClicked && clickedSquares.has(index)) || undefined}
-				aria-label="Квадрат {index + 1}"
+				aria-label={m.cb_square_aria({ n: index + 1 })}
 				onclick={() => handleSquareClick(index)}
 			></button>
 		{/each}

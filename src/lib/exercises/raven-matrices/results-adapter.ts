@@ -1,7 +1,13 @@
 import type { TaskClass, RavenAttemptRow } from './types';
+import * as m from '$lib/paraglide/messages.js';
 
-export type { RavenAttemptRow } from './types';
+export type { RavenAttemptRow, TaskClass } from './types';
 
+/**
+ * RU-подписи классов задач — WIRE-значение: серверный контроллер ГТО
+ * (gto.ts) вшивает их в метрики, разъезжающиеся на клиент (label в
+ * byTaskClass). НЕ локализовать.
+ */
 export const TASK_CLASS_LABELS: Record<TaskClass, string> = {
 	attribute_reasoning: 'Признаки',
 	row_column_factorization: 'Строки/столбцы',
@@ -14,14 +20,37 @@ export const TASK_CLASS_LABELS: Record<TaskClass, string> = {
 	vector_primitive_reasoning: 'Дуги/линии'
 };
 
-export function taskClassLabel(taskClass: TaskClass): string {
-	return TASK_CLASS_LABELS[taskClass] ?? taskClass;
+// Локализованные подписи классов задач (display-only) — для рендера
+// по текущей локали; серверные метрики используют TASK_CLASS_LABELS.
+export function taskClassLabel(taskClass: string): string {
+	switch (taskClass) {
+		case 'attribute_reasoning':
+			return m.rvn_class_attributes();
+		case 'row_column_factorization':
+			return m.rvn_class_row_column();
+		case 'quantity_reasoning':
+			return m.rvn_class_quantity();
+		case 'spatial_movement':
+			return m.rvn_class_spatial();
+		case 'grid_bitmask':
+			return m.rvn_class_grid();
+		case 'logical_set_reasoning':
+			return m.rvn_class_logical();
+		case 'structural_composition':
+			return m.rvn_class_composition();
+		case 'regional_texture_reasoning':
+			return m.rvn_class_regions();
+		case 'vector_primitive_reasoning':
+			return m.rvn_class_vectors();
+		default:
+			return taskClass;
+	}
 }
 
 export function formatMs(ms: number): string {
 	if (!Number.isFinite(ms)) return '—';
-	if (ms < 1000) return `${Math.round(ms)} мс`;
-	return `${(ms / 1000).toFixed(1)} с`;
+	if (ms < 1000) return `${Math.round(ms)} ${m.chart_unit_ms()}`;
+	return `${(ms / 1000).toFixed(1)} ${m.chart_unit_sec()}`;
 }
 
 export function summary(attempts: RavenAttemptRow[]) {

@@ -1,11 +1,12 @@
 import type { NBackTrialRow } from './types';
+import * as m from '$lib/paraglide/messages.js';
 
 export type { NBackTrialRow } from './types';
 
 export function formatMs(ms: number): string {
 	if (!Number.isFinite(ms)) return '—';
-	if (ms < 1000) return `${Math.round(ms)} мс`;
-	return `${(ms / 1000).toFixed(1)} с`;
+	if (ms < 1000) return `${Math.round(ms)} ${m.chart_unit_ms()}`;
+	return `${(ms / 1000).toFixed(1)} ${m.chart_unit_sec()}`;
 }
 
 export function summary(trials: NBackTrialRow[]) {
@@ -38,17 +39,21 @@ export function summary(trials: NBackTrialRow[]) {
 }
 
 export function domainLabel(domain: string): string {
-	return domain === 'figures' ? 'Фигуры' : domain === 'emoji' ? 'Эмодзи' : 'Числа';
+	return domain === 'figures'
+		? m.mat_figures()
+		: domain === 'emoji'
+			? m.mat_emoji()
+			: m.mat_numbers();
 }
 
 export function targetLabel(target: string): string {
 	switch (target) {
 		case 'shape':
-			return 'Форма';
+			return m.nbs_target_shape();
 		case 'color':
-			return 'Цвет';
+			return m.nbs_target_color();
 		case 'number':
-			return 'Число';
+			return m.nbs_target_number();
 		default:
 			return target;
 	}

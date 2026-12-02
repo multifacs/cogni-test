@@ -18,6 +18,7 @@
 	import TimeSelect from './components/TimeSelect.svelte';
 	import Initial from './components/Initial.svelte';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	// Добавляем выбор категории
 	let category: 'words' | 'shapes' = $state('words');
@@ -29,10 +30,10 @@
 	};
 
 	const timeOptions: TimeOption[] = [
-		{ name: 'Быстрый (30 сек)', seconds: 30 },
-		{ name: 'Средний (10 мин)', seconds: 600 },
-		{ name: 'Долгий (1 час)', seconds: 3600 },
-		{ name: 'Пользовательский', seconds: 0 } // Особый случай
+		{ name: m.wm_time_fast(), seconds: 30 },
+		{ name: m.wm_time_medium(), seconds: 600 },
+		{ name: m.wm_time_long(), seconds: 3600 },
+		{ name: m.wm_time_custom(), seconds: 0 } // Особый случай
 	];
 
 	let subscribed = $state(false);
@@ -198,8 +199,8 @@
 
 			// Показываем уведомление, если разрешено
 			if (Notification.permission === 'granted') {
-				new Notification('Время вышло!', {
-					body: 'Пора вспомнить сочетания.',
+				new Notification(m.wm_time_up_title(), {
+					body: m.wm_time_up_body(),
 					icon: '/icon.png',
 					tag: `word-morphing-timer-${uuid()}` // Тег для замены предыдущих уведомлений
 				});
@@ -230,7 +231,7 @@
 
 	async function selectTime(timeOption: TimeOption) {
 		selectedTimeOption = timeOption;
-		if (timeOption.name !== 'Пользовательский') {
+		if (timeOption.seconds !== 0) {
 			prepareData();
 			phase = 'initial';
 		}
@@ -275,9 +276,7 @@
 		}
 	}
 	const waitDuration = $derived(
-		selectedTimeOption.name === 'Пользовательский'
-			? customTimeInSeconds
-			: selectedTimeOption.seconds
+		selectedTimeOption.seconds === 0 ? customTimeInSeconds : selectedTimeOption.seconds
 	);
 	async function nextPhase() {
 		if (phase === 'initial') phase = 'replace-adj';
@@ -325,8 +324,8 @@
 								endpoint: subscription.endpoint,
 								payload: {
 									id: `word-morphing-${uuid()}`,
-									title: 'Время вышло!',
-									body: 'Пора вспомнить сочетания.'
+									title: m.wm_time_up_title(),
+									body: m.wm_time_up_body()
 								},
 								scheduledFor: timerEndsAt
 							})
@@ -507,28 +506,26 @@
 	<Modal bind:showModal>
 		{#snippet header()}
 			<h2 class="text-[var(--main-text-color) text-center text-2xl">
-				Подпишитесь на пуш-уведомления
+				{m.wm_push_modal_title()}
 			</h2>
 		{/snippet}
 		<div class="flex flex-col gap-4">
 			<p>
-				Для корректной работы некоторых функций требуется подписка на уведомления. Например,
-				мы сможем отправлять вам напоминания о прохождении тестов.
+				{m.push_modal_body_1()}
 			</p>
-			<p>Для подписки достаточно нажать зелёную кнопочку.</p>
+			<p>{m.push_modal_body_2()}</p>
 			<p>
-				Вы сможете подписаться или отписаться от push-уведомлений в любое время на странице
-				профиля.
+				{m.push_modal_body_3()}
 			</p>
-			<Button color="green" onclick={subscribe}>Подписаться</Button>
-			<Button color="red" onclick={() => (showModal = false)}>Нет, спасибо</Button>
+			<Button color="green" onclick={subscribe}>{m.action_subscribe()}</Button>
+			<Button color="red" onclick={() => (showModal = false)}>{m.action_no_thanks()}</Button>
 		</div>
 	</Modal>
 {/if}
 
 <div class="flex w-3/4 flex-col items-center gap-6">
 	{#if phase === 'category-select'}
-		<h1 class="text-center text-xl font-semibold">Сочетания</h1>
+		<h1 class="text-center text-xl font-semibold">{m.exercise_title_word_morphing()}</h1>
 		<CategorySelect {selectCategory} />
 	{:else if phase === 'time-select'}
 		<TimeSelect
@@ -564,14 +561,14 @@
 			)}
 		/>
 		{#if waitingPersisted && allowLeaveDuringWait}
-			<p class="text-center text-sm">Отсчёт продолжится, если вы уйдёте с этой страницы.</p>
-			<Button color="secondary" goto="/exercises">Вернуться в тренажёр</Button>
+			<p class="text-center text-sm">{m.wm_countdown_continues()}</p>
+			<Button color="secondary" goto="/exercises">{m.wm_back_to_trainer()}</Button>
 		{/if}
 	{:else if phase === 'recall'}
 		<p>
-			Задержка: {selectedDelaySeconds} с · Фактическая задержка: {Math.round(
-				(recallOpenedAt - createdAtMs) / 1000
-			)} с
+			{m.wm_delay_seconds({ n: selectedDelaySeconds })} · {m.wm_actual_delay_seconds({
+				n: Math.round((recallOpenedAt - createdAtMs) / 1000)
+			})}
 		</p>
 		<ProgressBar
 			min={0}

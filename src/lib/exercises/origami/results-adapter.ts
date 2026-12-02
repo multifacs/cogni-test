@@ -1,21 +1,27 @@
 import type { FoldSpec, OrigamiAttemptRow, OrigamiDifficulty } from './types';
+import * as m from '$lib/paraglide/messages.js';
 
 export type { OrigamiAttemptRow } from './types';
 
-export const DIFFICULTY_LABELS: Record<OrigamiDifficulty, string> = {
-	simple: 'Простая',
-	medium: 'Средняя',
-	hard: 'Сложная'
-};
-
+// Локализованные подписи сложности (display-only): функция, а не константа,
+// чтобы лейбл брался по текущей локали на момент рендера.
 export function difficultyLabel(difficulty: OrigamiDifficulty): string {
-	return DIFFICULTY_LABELS[difficulty] ?? difficulty;
+	switch (difficulty) {
+		case 'simple':
+			return m.or_difficulty_simple();
+		case 'medium':
+			return m.or_difficulty_medium();
+		case 'hard':
+			return m.or_difficulty_hard();
+		default:
+			return difficulty;
+	}
 }
 
 export function formatMs(ms: number): string {
 	if (!Number.isFinite(ms)) return '—';
-	if (ms < 1000) return `${Math.round(ms)} мс`;
-	return `${(ms / 1000).toFixed(1)} с`;
+	if (ms < 1000) return `${Math.round(ms)} ${m.chart_unit_ms()}`;
+	return `${(ms / 1000).toFixed(1)} ${m.chart_unit_sec()}`;
 }
 
 /** folds хранится в БД как JSON-строка; некорректное значение → пустой список. */

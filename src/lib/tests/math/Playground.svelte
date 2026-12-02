@@ -6,6 +6,7 @@
 	import '@fontsource/fira-code';
 	import type { MathResult } from './types';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		gameEnd,
@@ -67,13 +68,15 @@
 						class="text-center text-2xl font-bold"
 						style="color: var(--main-text-color);"
 					>
-						Тест сейчас начнётся
+						{m.test_starting()}
 					</h2>
-					<p class="text-center text-base" style="opacity: 0.7;">Приготовьтесь...</p>
+					<p class="text-center text-base" style="opacity: 0.7;">{m.test_get_ready()}</p>
 				</div>
 			{:else}
 				<!-- Игровое поле с цифрами -->
-				<p class="text-sm tabular-nums">Стимул {gameState.getState().stimulusNumber}</p>
+				<p class="text-sm tabular-nums">
+					{m.stimulus_n({ n: String(gameState.getState().stimulusNumber) })}
+				</p>
 				<div class="flex flex-1 items-center justify-center">
 					<div
 						use:stimulusFeedback={gameState.getState().stimulusNumber}
@@ -107,7 +110,7 @@
 						color="green"
 						onclick={() => handleAnswer(true)}
 					>
-						Верно
+						{m.rc_correct()}
 					</Button>
 					<Button
 						class="font-bold"
@@ -115,7 +118,7 @@
 						color="red"
 						onclick={() => handleAnswer(false)}
 					>
-						Неверно
+						{m.rc_incorrect()}
 					</Button>
 				</div>
 			{/if}
@@ -139,8 +142,8 @@
 					d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
 				/>
 			</svg>
-			<h1 class="text-center text-2xl font-bold">Тест окончен</h1>
-			<p class="text-center text-base" style="opacity: 0.6;">Результаты отправлены</p>
+			<h1 class="text-center text-2xl font-bold">{m.test_finished()}</h1>
+			<p class="text-center text-base" style="opacity: 0.6;">{m.results_sent()}</p>
 		</div>
 	</div>
 {/if}

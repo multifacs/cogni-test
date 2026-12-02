@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { IMAGE_URLS, OVERLAY_URL } from './images';
 	import type { MemoryMatchSummaryRow } from './types';
+	import * as m from '$lib/paraglide/messages.js';
 
 	// ---- Types ----
 	export interface StageConfig {
@@ -281,12 +282,12 @@
 <div class="flex flex-col items-center justify-center gap-4">
 	{#if !currentCards.length}
 		<div class="flex flex-col items-center justify-center gap-4">
-			<h1 class="text-center text-xl font-semibold">Найди пару</h1>
-			<button class="btn btn-primary" onclick={startGame}>Готов</button>
+			<h1 class="text-center text-xl font-semibold">{m.exercise_title_memory_match()}</h1>
+			<button class="btn btn-primary" onclick={startGame}>{m.action_ready()}</button>
 		</div>
 	{:else}
 		<h2 class="text-center text-2xl font-bold text-slate-900 sm:text-3xl">
-			Этап {stages[currentStageIndex].stage}
+			{m.stage_n({ n: stages[currentStageIndex].stage })}
 		</h2>
 
 		<div class="board" style={`grid-template-columns:${grid};`}>

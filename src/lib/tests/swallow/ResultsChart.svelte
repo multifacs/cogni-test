@@ -11,6 +11,7 @@
 	import { translate } from '../../utils/common';
 	import { onDestroy, onMount } from 'svelte';
 	import { getCSSVar } from '$lib/utils';
+	import * as m from '$lib/paraglide/messages.js';
 	import type { Result } from '$lib/components/charts/types';
 	import type { SwallowResult } from './types';
 
@@ -90,13 +91,16 @@
 						callbacks: {
 							title: (context) => {
 								const value = context[0].raw as Result;
-								return `Попытка ${value.x}`;
+								return m.chart_attempt_n({ n: String(value.x) });
 							},
 							label: function (context) {
 								const value = context.raw as Result;
 								const isCorrect = value.isCorrect;
-								const status = isCorrect ? 'Верно' : 'Неверно';
-								return `Реакция: ${value.y} мс (${status})`;
+								const status = isCorrect ? m.rc_correct() : m.rc_incorrect();
+								return m.rc_reaction({
+									value: value.y + ' ' + m.chart_unit_ms(),
+									status
+								});
 							}
 						}
 					},
@@ -116,7 +120,7 @@
 								// Добавляем вручную легенду для средней линии
 								newLabels.push(
 									{
-										text: `Среднее время реакции`,
+										text: m.rc_avg_reaction(),
 										fontColor,
 										fillStyle: 'rgba(255,99,132,0.4)',
 										strokeStyle: 'rgba(255,99,132,1)',
@@ -126,7 +130,7 @@
 										index: -1
 									},
 									{
-										text: 'Верно',
+										text: m.rc_correct(),
 										fontColor,
 										fillStyle: getCSSVar('--color-green-500'),
 										strokeStyle,
@@ -135,7 +139,7 @@
 										index: -1
 									},
 									{
-										text: 'Неверно',
+										text: m.rc_incorrect(),
 										fontColor,
 										fillStyle: getCSSVar('--color-red-400'),
 										strokeStyle,
@@ -167,7 +171,7 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Попытки'
+							text: m.chart_attempts()
 						},
 						ticks: {
 							maxRotation: 0,
@@ -197,7 +201,7 @@
 					y: {
 						title: {
 							display: true,
-							text: 'Время реакции (мс)'
+							text: m.chart_reaction_axis()
 						}
 					}
 				}

@@ -8,6 +8,7 @@
 
 	import { onDestroy, onMount } from 'svelte';
 	import { getCSSVar } from '$lib/utils';
+	import * as m from '$lib/paraglide/messages.js';
 	import { formatMs, summary, type FlankerTrialRow } from './results-adapter';
 
 	type FlankerResult = {
@@ -59,7 +60,7 @@
 				labels: parsed.map((r) => r.x),
 				datasets: [
 					{
-						label: 'Время реакции',
+						label: m.flk_reaction(),
 						data: parsed,
 						borderWidth: 1,
 						pointBackgroundColor: pointColor,
@@ -81,7 +82,7 @@
 						callbacks: {
 							title(context) {
 								const value = context[0].raw as FlankerResult;
-								return `Проба ${value.x}`;
+								return m.native_trial({ n: String(value.x) });
 							},
 							afterTitle(context) {
 								const value = context[0].raw as FlankerResult;
@@ -90,13 +91,13 @@
 							beforeBody(context) {
 								const value = context[0].raw as FlankerResult;
 								return [
-									`${value.congruent ? 'Сонаправленный' : 'Несонаправленный'}`
+									`${value.congruent ? m.flk_congruent() : m.flk_incongruent()}`
 								];
 							},
 							label(context) {
 								const value = context.raw as FlankerResult;
-								const status = value.isCorrect ? 'Верно' : 'Ошибка';
-								return `Реакция: ${formatMs(value.y)} (${status})`;
+								const status = value.isCorrect ? m.rc_correct() : m.status_error();
+								return m.rc_reaction({ value: formatMs(value.y), status });
 							}
 						}
 					},
@@ -110,7 +111,7 @@
 								const strokeStyle = original[0]?.['strokeStyle'] ?? 'white';
 								return [
 									{
-										text: 'Среднее время реакции',
+										text: m.rc_avg_reaction(),
 										fontColor,
 										fillStyle: 'rgba(255,99,132,0.4)',
 										strokeStyle: 'rgba(255,99,132,1)',
@@ -120,7 +121,7 @@
 										index: -1
 									},
 									{
-										text: 'Верно',
+										text: m.rc_correct(),
 										fontColor,
 										fillStyle: getCSSVar('--color-green-500'),
 										strokeStyle,
@@ -129,7 +130,7 @@
 										index: -2
 									},
 									{
-										text: 'Ошибка',
+										text: m.status_error(),
 										fontColor,
 										fillStyle: getCSSVar('--color-red-400'),
 										strokeStyle,
@@ -158,7 +159,7 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Проба'
+							text: m.flk_trial_axis()
 						},
 						ticks: {
 							callback: (index) => {
@@ -185,7 +186,7 @@
 					y: {
 						title: {
 							display: true,
-							text: 'Время реакции (мс)'
+							text: m.chart_reaction_axis()
 						}
 					}
 				}

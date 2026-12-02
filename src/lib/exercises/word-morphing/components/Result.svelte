@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Color, Shape } from '../types';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		recalledCombos,
@@ -30,7 +31,7 @@
 </script>
 
 <div class="flex flex-col gap-2">
-	<h2 class="text-center">Ваши ответы:</h2>
+	<h2 class="text-center">{m.wm_your_answers()}</h2>
 	<ol>
 		{#each recalledCombos as recalled, i (i)}
 			<li
@@ -39,14 +40,14 @@
 					? 'var(--color-green-500)'
 					: 'var(--color-red-400)'}"
 			>
-				{recalled || '(не введено)'}
+				{recalled || m.wm_not_entered()}
 			</li>
 		{/each}
 	</ol>
 </div>
 
 <div class="flex flex-col gap-2">
-	<h2 class="text-center">Ожидаемые ответы:</h2>
+	<h2 class="text-center">{m.wm_expected_answers()}</h2>
 	{#if category === 'words'}
 		<ul>
 			{#each expectedCombos as expected (expected)}
@@ -55,19 +56,19 @@
 		</ul>
 	{:else}
 		<div class="flex items-center gap-4">
-			<div class="flex flex-col items-center mb-2">
+			<div class="mb-2 flex flex-col items-center">
 				<svg class="shape-svg" viewBox="0 0 100 100" width="80" height="80">
 					{@html originalShape.render(originalColor.value)}
 				</svg>
 				<span>{originalShape.name} {originalColor.name}</span>
 			</div>
-			<div class="flex flex-col items-center mb-2">
+			<div class="mb-2 flex flex-col items-center">
 				<svg class="shape-svg" viewBox="0 0 100 100" width="80" height="80">
 					{@html currentShape.render(originalColor.value)}
 				</svg>
 				<span>{currentShape.name} {originalColor.name}</span>
 			</div>
-			<div class="flex flex-col items-center mb-2">
+			<div class="mb-2 flex flex-col items-center">
 				<svg class="shape-svg" viewBox="0 0 100 100" width="80" height="80">
 					{@html currentShape.render(currentColor.value)}
 				</svg>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { flashInteraction } from '$lib/cognitive/interaction-feedback';
 	import { onMount, onDestroy, tick } from 'svelte';
+	import * as m from '$lib/paraglide/messages.js';
 	import type { MetaResult } from '$lib/exercises/types';
 	import type { RhythmResult } from './types';
 	import { buildRhythmMeta } from './score';
@@ -621,7 +622,7 @@
 				// interval == sampleRepeats - 1 — это конец демонстрации
 				// значит следующий интервал (interval+1) — первый с вводом
 				if (interval === sampleRepeats - 1) {
-					const text = 'Начинайте кликать после флажка';
+					const text = m.rhy_start_after_flag();
 					ctx.font = '600 14px system-ui';
 					ctx.fillStyle = 'rgba(255,255,255,0.95)';
 					ctx.textAlign = 'center';
@@ -631,7 +632,7 @@
 				}
 
 				if (interval === sampleRepeats + 1) {
-					const text = 'Теперь без помощи';
+					const text = m.rhy_no_help_now();
 					ctx.font = '600 14px system-ui';
 					ctx.fillStyle = 'rgba(255,255,255,0.95)';
 					ctx.textAlign = 'center';
@@ -743,14 +744,22 @@
 
 	function difficultyText(difficulty: 'easy' | 'medium' | 'hard' | null) {
 		if (difficulty === null) return '---';
-		return difficulty === 'easy' ? 'Лёгкий' : difficulty === 'medium' ? 'Средний' : 'Сложный';
+		if (difficulty === 'easy') return m.exr_difficulty_easy();
+		if (difficulty === 'medium') return m.exr_difficulty_medium();
+		return m.exr_difficulty_hard();
+	}
+
+	function attemptsLabel(n: number): string {
+		if (n === 1) return m.rhy_attempts_one({ n: String(n) });
+		if ([2, 3, 4].includes(n)) return m.rhy_attempts_few({ n: String(n) });
+		return m.rhy_attempts_many({ n: String(n) });
 	}
 </script>
 
 <div class="relative box-border flex w-full flex-col items-center justify-center gap-4 p-6">
 	<div class="rhythm-header">
 		<p class="m-0 text-sm text-indigo-950">
-			Сложность ритма: {difficultyText(difficulty)}
+			{m.rhy_rhythm_difficulty({ value: String(difficultyText(difficulty)) })}
 		</p>
 	</div>
 
@@ -769,36 +778,36 @@
 	{#if difficulty === null}
 		<div class="flex gap-2">
 			<Button color="green" onclick={() => chooseDifficulty('easy')} class="difficulty-btn">
-				Легкий
-				<span class="difficulty-count">{difficultyCounts.easy} попыток</span>
+				{m.exr_difficulty_easy()}
+				<span class="difficulty-count">{attemptsLabel(difficultyCounts.easy)}</span>
 			</Button>
 			<Button
 				color="yellow"
 				onclick={() => chooseDifficulty('medium')}
 				class="difficulty-btn"
 			>
-				Средний
-				<span class="difficulty-count">{difficultyCounts.medium} попыток</span>
+				{m.exr_difficulty_medium()}
+				<span class="difficulty-count">{attemptsLabel(difficultyCounts.medium)}</span>
 			</Button>
 			<Button color="red" onclick={() => chooseDifficulty('hard')} class="difficulty-btn">
-				Сложный
-				<span class="difficulty-count">{difficultyCounts.hard} попыток</span>
+				{m.exr_difficulty_hard()}
+				<span class="difficulty-count">{attemptsLabel(difficultyCounts.hard)}</span>
 			</Button>
 		</div>
 	{:else}
 		<button class="tap-button hover:brightness-110" onclick={handleTapButton}
-			>{!gameInitialized ? 'Готов' : 'Нажимайте в ритм'}</button
+			>{!gameInitialized ? m.action_ready() : m.rhy_tap_in_rhythm()}</button
 		>
 	{/if}
 
 	<div class="legend">
 		<div class="legend-item">
 			<span class="legend-dot ghost"></span>
-			<span>Подсказки</span>
+			<span>{m.rhy_legend_hints()}</span>
 		</div>
 		<div class="legend-item">
 			<span class="legend-dot user"></span>
-			<span>Ваши нажатия</span>
+			<span>{m.rhy_legend_your_taps()}</span>
 		</div>
 	</div>
 </div>

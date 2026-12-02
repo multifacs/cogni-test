@@ -2,6 +2,7 @@
 	import { formatUserLocalDate } from '$lib/utils/common.js';
 	import { computeRhythmScore, meanDeviation } from './score';
 	import type { RhythmResult } from './types';
+	import * as m from '$lib/paraglide/messages.js';
 
 	const {
 		results
@@ -14,11 +15,13 @@
 		}[];
 	} = $props();
 
-	const DIFFICULTIES = [
-		{ key: 'easy', label: 'Легкий' },
-		{ key: 'medium', label: 'Средний' },
-		{ key: 'hard', label: 'Сложный' }
-	] as const;
+	const DIFFICULTIES = [{ key: 'easy' }, { key: 'medium' }, { key: 'hard' }] as const;
+
+	function difficultyLabel(key: 'easy' | 'medium' | 'hard'): string {
+		if (key === 'easy') return m.exr_difficulty_easy();
+		if (key === 'medium') return m.exr_difficulty_medium();
+		return m.exr_difficulty_hard();
+	}
 
 	type Best = { date: string; meanDeviation: number; overpress: number } | null;
 
@@ -77,8 +80,8 @@
 	});
 
 	function overpressLabel(op: number): string {
-		if (op > 0) return `Пережатия: ${op}`;
-		if (op < 0) return `Недожатия: ${Math.abs(op)}`;
+		if (op > 0) return m.rhy_overpress_count({ n: String(op) });
+		if (op < 0) return m.rhy_underpress_count({ n: String(Math.abs(op)) });
 		return '0';
 	}
 </script>
@@ -90,35 +93,41 @@
 				<th
 					colspan="4"
 					class="border-b border-gray-200 px-4 py-3 text-base font-semibold text-gray-800"
-					>Лучшие попытки</th
+					>{m.rhy_best_attempts()}</th
 				>
 			</tr>
 			<tr class="border-b border-gray-200 text-gray-600">
-				<th scope="col" class="px-4 py-2 font-medium">Уровень</th>
-				{#each DIFFICULTIES as { label } (label)}
-					<th scope="col" class="px-4 py-2 font-semibold text-gray-800">{label}</th>
+				<th scope="col" class="px-4 py-2 font-medium">{m.rhy_level()}</th>
+				{#each DIFFICULTIES as { key } (key)}
+					<th scope="col" class="px-4 py-2 font-semibold text-gray-800"
+						>{difficultyLabel(key)}</th
+					>
 				{/each}
 			</tr>
 		</thead>
 		<tbody>
 			<tr class="border-b border-gray-100">
-				<th scope="row" class="px-4 py-2 font-medium text-gray-600">Дата и время</th>
+				<th scope="row" class="px-4 py-2 font-medium text-gray-600">{m.rhy_datetime()}</th>
 				{#each DIFFICULTIES as { key } (key)}
 					{@const best = bestByDifficulty[key]}
 					<td class="px-4 py-2 text-gray-800">{best ? best.date : '—'}</td>
 				{/each}
 			</tr>
 			<tr class="border-b border-gray-100">
-				<th scope="row" class="px-4 py-2 font-medium text-gray-600">Среднее отклонение</th>
+				<th scope="row" class="px-4 py-2 font-medium text-gray-600"
+					>{m.nr_avg_deviation()}</th
+				>
 				{#each DIFFICULTIES as { key } (key)}
 					{@const best = bestByDifficulty[key]}
 					<td class="px-4 py-2 text-gray-800"
-						>{best ? `${Math.round(best.meanDeviation)} мс` : '—'}</td
+						>{best ? `${Math.round(best.meanDeviation)} ${m.chart_unit_ms()}` : '—'}</td
 					>
 				{/each}
 			</tr>
 			<tr>
-				<th scope="row" class="px-4 py-2 font-medium text-gray-600">Пережатия</th>
+				<th scope="row" class="px-4 py-2 font-medium text-gray-600"
+					>{m.rhy_overpresses()}</th
+				>
 				{#each DIFFICULTIES as { key } (key)}
 					{@const best = bestByDifficulty[key]}
 					<td class="px-4 py-2 text-gray-800"
