@@ -94,7 +94,10 @@ describe('root +page.server save action', () => {
 		);
 		expect(autoAddToLatestActiveSession).toHaveBeenCalledWith('user-1');
 		expect(autoAddToLatestActiveSession).toHaveBeenCalledTimes(1);
-	});
+	}, // Первый тест файла оплачивает холодный transform SSR-графа +page.server
+	// (paraglide-модули); в solo-прогоне это ~15-20s, file-level testTimeout
+	// его режет. Остальные тесты файла переиспользуют импортированный модуль.
+	60000);
 
 	it('does NOT call autoAddToLatestActiveSession when gtoId was already set', async () => {
 		vi.mocked(getProfileSurvey).mockResolvedValue({
@@ -250,7 +253,7 @@ describe('root +page.server login action ai flow', () => {
 		const event = makeLoginEvent('?ai');
 		const redirect = await catchRedirect(async () => (actions as Actions).login(event));
 
-		expect(redirect.status).toBe(307);
+		expect(redirect.status).toBe(303);
 		expect(redirect.location).toBe('/ai');
 		const cookies = event.cookies as unknown as { set: ReturnType<typeof vi.fn> };
 		expect(cookies.set).toHaveBeenCalledWith('user_id', 'new-user-1', {
@@ -271,7 +274,7 @@ describe('root +page.server login action ai flow', () => {
 		const event = makeLoginEvent('', { ai: '1' });
 		const redirect = await catchRedirect(async () => (actions as Actions).login(event));
 
-		expect(redirect.status).toBe(307);
+		expect(redirect.status).toBe(303);
 		expect(redirect.location).toBe('/ai');
 		const cookies = event.cookies as unknown as { set: ReturnType<typeof vi.fn> };
 		expect(cookies.set).toHaveBeenCalledWith('ai_flow', '1', {
@@ -287,7 +290,7 @@ describe('root +page.server login action ai flow', () => {
 		const event = makeLoginEvent();
 		const redirect = await catchRedirect(async () => (actions as Actions).login(event));
 
-		expect(redirect.status).toBe(307);
+		expect(redirect.status).toBe(303);
 		expect(redirect.location).toBe('/home');
 		const cookies = event.cookies as unknown as { set: ReturnType<typeof vi.fn> };
 		const setCookieNames = cookies.set.mock.calls.map((call) => call[0]);

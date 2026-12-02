@@ -27,9 +27,20 @@
 			throw new Error('Service workers not supported');
 		}
 
-		navigator.serviceWorker.register('/service-worker.js', {
-			type: dev ? 'module' : 'classic'
-		});
+		if (dev) {
+			// DEV: service worker ломает HMR — его кэш (cache-<version>) подсунул
+			// устаревшие модули поверх свежих, симптомы: «мёртвые» onclick-и,
+			// нативный POST форм вместо use:enhance (гидратация старым JS).
+			// Лечим браузер сразу: снимаем регистрации и сносим кэши SW.
+			const stale = await navigator.serviceWorker.getRegistrations();
+			await Promise.all(stale.map((r) => r.unregister()));
+			if (window.caches) {
+				const keys = await caches.keys();
+				await Promise.all(keys.map((k) => caches.delete(k)));
+			}
+		} else {
+			navigator.serviceWorker.register('/service-worker.js', { type: 'classic' });
+		}
 
 		// Run this on page load
 		checkPushSupport();

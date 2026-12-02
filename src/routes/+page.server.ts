@@ -20,7 +20,12 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 	const userId = cookies.get('user_id');
 	if (userId) {
 		const user: User | null = await getUserById(userId);
-		if (user) redirect(307, gtoDestination(url.searchParams.get('returnTo')) ?? (url.searchParams.has('ai') ? '/ai' : '/home'));
+		if (user)
+			redirect(
+				307,
+				gtoDestination(url.searchParams.get('returnTo')) ??
+					(url.searchParams.has('ai') ? '/ai' : '/home')
+			);
 		// Кука есть, но пользователя нет — чистим и показываем логин,
 		// вместо редиректа на /home (иначе петля: /home → / → /home).
 		cookies.delete('user_id', { path: '/' });
@@ -77,8 +82,10 @@ export const actions = {
 				});
 			}
 			const destination = gtoDestination(data.get('returnTo'));
+			// 303 See Other: браузер обязан сбросить метод на GET. При 307 Пост
+			// сохранялся и повторялся на /home → 405 (у /(app)/home нет actions).
 			if (destination) redirect(303, destination);
-			redirect(307, aiFlow ? '/ai' : '/home');
+			redirect(303, aiFlow ? '/ai' : '/home');
 		}
 
 		return fail(500, { message: 'Не удалось создать пользователя. Попробуйте ещё раз' });
@@ -86,7 +93,8 @@ export const actions = {
 
 	logout: async ({ cookies }) => {
 		cookies.delete('user_id', { path: '/', secure: true });
-		redirect(307, '/');
+		// 303: как и в login — 307 сохранял бы POST на следующую страницу.
+		redirect(303, '/');
 	},
 
 	save: async ({ cookies, request }) => {
