@@ -163,6 +163,29 @@ describe('exercises playground — devAction «Автопрохождение»'
 		expect(navMocks.goto).toHaveBeenCalledWith('/exercises/raven-matrices/results');
 	});
 
+	it('registers GTO autoplay and saves the generated result through the session', async () => {
+		navMocks.url.searchParams = new URLSearchParams('gtoSessionId=gto-1');
+		fetchMock.mockImplementation(async (_input, init) => {
+			const body = JSON.parse(String(init?.body));
+			return jsonResponse(body.action === 'generate-autoplay'
+				? { results: SAMPLE_RESULTS }
+				: { nextTestUrl: '/next-test' });
+		});
+		const { ctx } = await mountPage({ slug: 'raven-matrices', isDevMode: true });
+
+		expect(ctx.devAction?.label).toBe('Автопрохождение');
+		await ctx.devAction!.onclick();
+
+		expect(postCall(0)).toEqual({
+			url: '/gto/session/gto-1/play',
+			body: { action: 'generate-autoplay', testType: 'ravenMatrices' }
+		});
+		expect(postCall(1).body).toMatchObject({
+			action: 'save-result', testType: 'ravenMatrices', results: SAMPLE_RESULTS
+		});
+		expect(navMocks.goto).toHaveBeenCalledWith('/next-test');
+	});
+
 	it('без isDevMode ничего не регистрирует и не падает', async () => {
 		const { ctx } = await mountPage({ slug: 'raven-matrices' });
 

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { env } from '$env/dynamic/private';
+import { GTO_TEST_ORDER } from '$lib/tests';
 import {
 	user,
 	profileSurvey,
@@ -150,6 +152,46 @@ describe('versioned storage and daily training', () => {
 		await db.insert(profileSurvey).values({ userId: u.id, email: 'participant@example.org' });
 		expect((await getGtoSessionMetrics('gto-v2'))[0].email).toBe('participant@example.org');
 	});
+	it('autoplays and saves all seven GTO tests in order in DEV', async () => {
+		const previousMode = env.MODE;
+		env.MODE = 'DEV';
+		try {
+			const u = await newUser();
+			await db.insert(gtoSession).values({ id: 'gto-autoplay', name: 'Autoplay' });
+			await db.insert(gtoSessionParticipant).values({ gtoSessionId: 'gto-autoplay', userId: u.id });
+			const { POST } = await import('../../../routes/(app)/gto/session/[id]/play/+server');
+			const post = (body: object) => POST({
+				params: { id: 'gto-autoplay' },
+				cookies: { get: () => u.id },
+				request: new Request('http://localhost/gto/session/gto-autoplay/play', {
+					method: 'POST', body: JSON.stringify(body)
+				})
+			} as unknown as Parameters<typeof POST>[0]);
+
+			for (const [index, entry] of GTO_TEST_ORDER.entries()) {
+				const generated = await post({ action: 'generate-autoplay', testType: entry.type });
+				expect(generated.status).toBe(200);
+				const { results } = await generated.json();
+				const saved = await post({ action: 'save-result', testType: entry.type, results, sessionId: `attempt-${index}` });
+				expect(saved.status).toBe(200);
+				const body = await saved.json();
+				expect(body.nextTestIndex).toBe(index + 1);
+				expect(body.nextTestUrl).toBe(index + 1 < GTO_TEST_ORDER.length
+					? `${GTO_TEST_ORDER[index + 1].route}/about?gtoSessionId=gto-autoplay`
+					: null);
+			}
+			const participant = await db.query.gtoSessionParticipant.findFirst({
+				where: (fields, { eq }) => eq(fields.gtoSessionId, 'gto-autoplay')
+			});
+			expect(participant?.hasCompletedTests).toBe(true);
+			expect(await db.select().from(session).where(eq(session.gtoSessionId, 'gto-autoplay'))).toHaveLength(7);
+			env.MODE = 'PROD';
+			expect((await post({ action: 'generate-autoplay', testType: 'stroop' })).status).toBe(403);
+		} finally {
+			env.MODE = previousMode;
+		}
+	});
+
 	it('preserves signed color deltas and actual timing in the 2.0 campimetry table', async () => {
 		const u = await newUser();
 		const payload = nativePayload('campimetry-test', [

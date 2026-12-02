@@ -123,12 +123,13 @@
 	// the same save path as a real game run. onSendResults owns the navigation;
 	// onGameEnd only switches to the local end-screen.
 	async function runAutoplay() {
-		const response = await fetch(`/exercises/${slug}/playground`, {
+		const testType = EXERCISE_SLUG_TO_TEST_TYPE[slug] ?? slug;
+		const response = await fetch(gtoSessionId ? `/gto/session/${gtoSessionId}/play` : `/exercises/${slug}/playground`, {
 			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json'
 			},
-			body: JSON.stringify({ action: 'generate-random' })
+			body: JSON.stringify(gtoSessionId || ageTest ? { action: 'generate-autoplay', testType } : { action: 'generate-random' })
 		});
 
 		if (!response.ok) {
@@ -144,12 +145,15 @@
 		}
 	}
 
+	const supportsAutoplay = $derived(
+		gtoSessionId
+			? GTO_TEST_ORDER.some(({ type }) => type === (EXERCISE_SLUG_TO_TEST_TYPE[slug] ?? slug))
+			: !!ageTest || slug === 'raven-matrices'
+	);
+
 	$effect(() => {
-		// Register the "Автопрохождение" banner button only for raven-matrices
-		// (the 7th GTO test) in DEV mode. The cleanup resets it on unmount/slug
-		// change so the button never leaks to other pages. Offline tolerance:
-		// isDevMode undefined → no registration, no errors.
-		if (data.isDevMode && !gtoSessionId && !ageTest && slug === 'raven-matrices') {
+		// Clear the action when leaving the test or changing its mode.
+		if (data.isDevMode && supportsAutoplay) {
 			if (headerContext) {
 				headerContext.devAction = { label: 'Автопрохождение', onclick: runAutoplay };
 			}

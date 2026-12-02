@@ -1,3 +1,5 @@
+import { env } from '$env/dynamic/private';
+import { generateGtoAutoplay } from '$lib/server/db/seed/gto-autoplay';
 import { isVersionedResult } from '$lib/cognitive/versions';
 import { ProtocolValidationError } from '$lib/exercises/protocol/validation';
 import { json } from '@sveltejs/kit';
@@ -21,6 +23,15 @@ export const POST: RequestHandler = async ({ request, params, cookies }) => {
 
 	const body = await request.json();
 	const action = body.action;
+
+	if (action === 'generate-autoplay') {
+		if (env.MODE !== 'DEV') return json({ error: 'Forbidden' }, { status: 403 });
+		const current = GTO_TEST_ORDER[participant.currentTestIndex];
+		if (sessionDetail.status !== 'active' || participant.hasCompletedTests || current?.type !== body.testType) {
+			return json({ error: 'Test is not the current GTO step' }, { status: 409 });
+		}
+		return json({ results: generateGtoAutoplay(current.type) });
+	}
 
 	// Action: save individual test result and link to GTO session
 	if (action === 'save-result') {
