@@ -1,10 +1,11 @@
 import { exercises, EXERCISE_SLUG_TO_TEST_TYPE } from '$lib/exercises';
 import { isStandaloneOnlyExercise, trainerTestType } from '$lib/cognitive/versions';
 import { translate } from '$lib/utils/common';
-import { exerciseTitle, exerciseLabel, trainerTitle, testLabel } from '$lib/i18n/task-titles';
+import { exerciseTitle, exerciseLabel, testTitle, testLabel } from '$lib/i18n/task-titles';
 import { getFeaturesFromDB } from '$lib/server/age/getFeaturesFromDB';
 import { runAgeModel } from '$lib/server/age/runAgeModel';
 import { getTestSessionCounts } from '$lib/server/db/controllers/test';
+import { m } from '$lib/paraglide/messages.js';
 import { getLocale } from '$lib/paraglide/runtime';
 import type { PageServerLoad } from './$types';
 
@@ -17,10 +18,17 @@ function localizedCatalog() {
 	return standalone
 		.map((exercise) => {
 			const testType = trainerTestType(exercise.name);
+			const canonicalTitle = testType ? testLabel(testType).trim() : '';
 			return {
 				...exercise,
-				title: testType ? trainerTitle(testType) : exerciseTitle(exercise.name),
-				label: testType ? testLabel(testType) : exerciseLabel(exercise.name)
+				title: testType
+					? m.trainer_title_2_0({ title: canonicalTitle || testTitle(testType) })
+					: exerciseTitle(exercise.name),
+				label: testType
+					? canonicalTitle
+						? testTitle(testType)
+						: testLabel(testType)
+					: exerciseLabel(exercise.name)
 			};
 		})
 		.sort((a, b) => {
@@ -30,7 +38,8 @@ function localizedCatalog() {
 			const skillA = translate(a.primarySkill ?? a.user_metrics?.[0] ?? '');
 			const skillB = translate(b.primarySkill ?? b.user_metrics?.[0] ?? '');
 			return (
-				skillA.localeCompare(skillB, getLocale()) || a.title.localeCompare(b.title, getLocale())
+				skillA.localeCompare(skillB, getLocale()) ||
+				a.title.localeCompare(b.title, getLocale())
 			);
 		});
 }
