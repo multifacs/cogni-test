@@ -27,7 +27,7 @@
 			streak?: number;
 			cognitiveSkills?: import('$lib/cognitive/daily').SkillState[];
 		};
-		form?: { error?: string; gtoIdSaved?: boolean } | null;
+		form?: { error?: string } | null;
 	} = $props();
 	const user = $derived($userStore);
 	const headerContext = getContext<{ value: string }>('headerText');
@@ -169,7 +169,6 @@
 								savedIds={data.profileSurvey?.gtoIds}
 								error={form?.error}
 							/>
-							{#if form?.gtoIdSaved}<p role="status">{m.gto_id_saved()}</p>{/if}
 						</div>
 					</div>
 

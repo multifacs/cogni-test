@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { onDestroy } from 'svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import Button from './Button.svelte';
 
@@ -23,16 +24,29 @@
 	const options = $derived([
 		...new Set([...(savedIds ?? []), ...(currentId ? [currentId] : [])])
 	]);
+
+	let saved = $state(false);
+	let feedbackTimer: ReturnType<typeof setTimeout>;
+	onDestroy(() => clearTimeout(feedbackTimer));
 </script>
 
 <form
 	method="POST"
 	action="?/saveGtoId"
-	use:enhance={() =>
-		async ({ result, update }) => {
+	use:enhance={() => {
+		clearTimeout(feedbackTimer);
+		saved = false;
+
+		return async ({ result, update }) => {
 			await update({ reset: false });
-			if (result.type === 'success') onSaved?.();
-		}}
+			if (result.type !== 'success') return;
+
+			saved = true;
+			clearTimeout(feedbackTimer);
+			feedbackTimer = setTimeout(() => (saved = false), 3000);
+			onSaved?.();
+		};
+	}}
 	class="flex flex-col gap-3"
 >
 	<label for={inputId} class={hideLabel ? 'sr-only' : 'text-sm font-medium'}
@@ -68,5 +82,7 @@
 	{#if error}
 		<p role="alert" class="text-sm text-(--error-color)">{error}</p>
 	{/if}
-	<Button color="green" type="submit" class="w-full">{m.action_save()}</Button>
+	<Button color="green" type="submit" class="w-full">
+		<span aria-live="polite">{saved ? m.gto_id_saved() : m.action_save()}</span>
+	</Button>
 </form>
