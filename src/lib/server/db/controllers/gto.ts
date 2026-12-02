@@ -710,6 +710,7 @@ export type ParticipantMetrics = {
 	userId: string;
 	firstname: string;
 	lastname: string;
+	email: string | null;
 	sex: string;
 	age: number;
 	missingSurveyFields: string[];
@@ -769,7 +770,7 @@ export async function getGtoSessionMetrics(gtoSessionId: string): Promise<Partic
 	const surveyRows = userIds.length
 		? await db.select().from(profileSurvey).where(inArray(profileSurvey.userId, userIds))
 		: [];
-	const surveyMap = new Map(surveyRows.map((s) => [s.userId, s as Record<string, unknown>]));
+	const surveyMap = new Map(surveyRows.map((s) => [s.userId, s]));
 
 	// Batch load all test sessions for this GTO session
 	const allTestSessions = await db
@@ -921,9 +922,8 @@ export async function getGtoSessionMetrics(gtoSessionId: string): Promise<Partic
 	for (const participant of sessionDetail.participants) {
 		const age = calculateAge(participant.birthday);
 
-		const missingSurveyFields = computeMissingSurveyFields(
-			(surveyMap.get(participant.userId) as Record<string, unknown>) ?? null
-		);
+		const survey = surveyMap.get(participant.userId);
+		const missingSurveyFields = computeMissingSurveyFields(survey ?? null);
 
 		const testSessions = testSessionsByUser.get(participant.userId) ?? [];
 		const latestByType = latestTestSessionByType(testSessions);
@@ -1189,6 +1189,7 @@ export async function getGtoSessionMetrics(gtoSessionId: string): Promise<Partic
 			userId: participant.userId,
 			firstname: participant.firstname,
 			lastname: participant.lastname,
+			email: survey?.email ?? null,
 			sex: participant.sex,
 			age,
 			missingSurveyFields,

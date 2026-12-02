@@ -638,6 +638,7 @@
 	"xlsx_gto_id": "ГТО-М ID",
 	"xlsx_name": "Имя",
 	"xlsx_age": "Возраст",
+	"xlsx_email": "Email",
 	"xlsx_stroop2_speed": "Средняя скорость Струпа Часть 2",
 	"xlsx_stroop2_acc": "Корректность Струпа Часть 2",
 	"xlsx_motor_right_speed": "Средняя скорость моторной реакции правая рука",

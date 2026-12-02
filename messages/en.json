@@ -638,6 +638,7 @@
 	"xlsx_gto_id": "GTO-M ID",
 	"xlsx_name": "Name",
 	"xlsx_age": "Age",
+	"xlsx_email": "Email",
 	"xlsx_stroop2_speed": "Stroop part 2 mean speed",
 	"xlsx_stroop2_acc": "Stroop part 2 accuracy",
 	"xlsx_motor_right_speed": "Motor reaction mean speed, right hand",

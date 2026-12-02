@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
 	user,
+	profileSurvey,
 	session,
 	cognitiveTrialNew,
 	mathAttempt,
@@ -142,10 +143,12 @@ describe('versioned storage and daily training', () => {
 		expect(row?.gtoSessionId).toBe('gto-v2');
 		expect(await getResults('math', u.id, 'age')).toEqual([]);
 		expect(await getResults('math', u.id, 'trainer')).toHaveLength(1);
-		expect((await getGtoSessionMetrics('gto-v2'))[0].math).toMatchObject({
-			accuracy: 1,
-			meanTime: 700
+		expect((await getGtoSessionMetrics('gto-v2'))[0]).toMatchObject({
+			email: null,
+			math: { accuracy: 1, meanTime: 700 }
 		});
+		await db.insert(profileSurvey).values({ userId: u.id, email: 'participant@example.org' });
+		expect((await getGtoSessionMetrics('gto-v2'))[0].email).toBe('participant@example.org');
 	});
 	it('preserves signed color deltas and actual timing in the 2.0 campimetry table', async () => {
 		const u = await newUser();
