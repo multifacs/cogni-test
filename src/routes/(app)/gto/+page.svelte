@@ -218,7 +218,7 @@
 					</div>
 				{/if}
 			</div>
-			<label class="mx-auto flex w-full max-w-3xl cursor-pointer items-center gap-2 text-sm">
+			<label class="mx-auto flex w-full max-w-3xl cursor-pointer items-center gap-2 px-4 text-sm sm:px-6">
 				<input type="checkbox" bind:checked={filterCurrentId} class="h-4 w-4 accent-(--main-accent-color)" />
 				{m.gto_filter_current_id()}
 			</label>
