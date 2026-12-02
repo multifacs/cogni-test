@@ -101,7 +101,7 @@ npm run build                      # зелёный; grep -rn "require('cookie')
 - В коде использовать `import { m } from '$lib/paraglide/messages.js'` и `m.some_key()`. Опечатка в ключе = ошибка компиляции; типы параметров проверяются.
 - Интеграционные точки: `paraglideVitePlugin` в `vite.config.ts`; `paraglideMiddleware` в `src/hooks.server.ts` (подставляет `%lang%`/`%dir%` в `app.html`); `reroute` с `deLocalizeUrl` в `src/hooks.ts` (канонические роуты не локализуются). Переключатель — `src/lib/components/ui/LocaleSwitcher.svelte` в Header.
 - Проверка переводов: `npm run check:i18n` (inlang check: отсутствующие/неиспользуемые ключи).
-- Плюрализация/форматирование — ICU MessageFormat (плагин message-format в `project.inlang/settings.json`).
+- Плюрализация — ICU-plural-синтаксис (`{n, plural, one {…} …}`) НЕ поддерживается `@inlang/plugin-message-format@4.5.0`: плагин парсит селектор как литеральный placeholder (`'count, plural, one {# файл'`), типы инпутов ломаются. Правильный паттерн — ключи-варианты `*_one/*_few/*_many` + тернарник/хелпер по месту (см. `gtw_minute_*`, `adbf_files_*`, `missingFieldsLabel` в ParticipantsTable).
 - Фаза 2 (механический перенос ~182 svelte-файлов с кириллицей на `m.*`-ключи) и Фаза 3 (DB-enum verdict `ЗОЛОТО|...`, словные банки игр, анкета ИИ — согласование формулировок) — НЕ выполнены; контент-план в истории сессии анализа.
 
 ### Банки слов EN (i18n, Фаза 3.1/3.2, 2026-12)
