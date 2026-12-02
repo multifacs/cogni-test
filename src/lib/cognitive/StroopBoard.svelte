@@ -2,7 +2,6 @@
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import { stimulusFeedback } from './interaction-feedback';
 	import { stroopColors } from './stroop-colors';
-	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		word,
@@ -29,11 +28,6 @@
 	<ProgressBar min={0} max={duration} {progress} {remainingSeconds} />
 	<p class="text-center text-sm opacity-75 sm:text-base">{instruction}</p>
 
-	{#if stimulusNumber !== null}
-		<div class="flex w-full justify-between gap-3 text-sm tabular-nums">
-			<p>{m.stimulus_n({ n: stimulusNumber })}</p>
-		</div>
-	{/if}
 
 
 	<div class="choices-grid" data-stroop-colors>
