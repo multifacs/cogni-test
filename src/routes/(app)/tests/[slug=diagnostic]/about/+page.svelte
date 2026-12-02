@@ -1,5 +1,5 @@
 <script lang="ts">
-	import ExercisePage from '../../../../exercises/[slug]/about/+page.svelte';
+	import ExercisePage from '../../../exercises/[slug]/about/+page.svelte';
 	let { data } = $props();
 </script>
 

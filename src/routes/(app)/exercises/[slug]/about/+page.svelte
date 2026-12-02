@@ -31,7 +31,7 @@
 	const gtoSessionId = $derived(page.url.searchParams.get('gtoSessionId'));
 	const daily = $derived(page.url.searchParams.get('daily'));
 	const ageTest = $derived(
-		(page.url.pathname.startsWith('/tests/v2/') || page.url.searchParams.get('age') === '1') && !gtoSessionId && !daily
+		(page.route?.id?.includes('[slug=diagnostic]') || page.url.searchParams.get('age') === '1') && !gtoSessionId && !daily
 			? GTO_TEST_ORDER.find(({ route }) => route === `/exercises/${slug}`)?.type
 			: undefined
 	);
@@ -49,7 +49,7 @@
 	import Card from '$lib/components/ui/Card.svelte';
 
 	const playgroundUrl = $derived(
-		withFromAi((ageTest && page.url.pathname.startsWith('/tests/v2/') ? `/tests/v2/${ageTest}/playground` : `/exercises/${slug}/playground${launchQuery}`) satisfies PathnameWithSearchOrHash, page.url)
+		withFromAi((ageTest && page.route?.id?.includes('[slug=diagnostic]') ? `/tests/${ageTest}2/playground` : `/exercises/${slug}/playground${launchQuery}`) satisfies PathnameWithSearchOrHash, page.url)
 	);
 </script>
 

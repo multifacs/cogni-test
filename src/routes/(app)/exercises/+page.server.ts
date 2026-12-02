@@ -9,7 +9,7 @@ import { m } from '$lib/paraglide/messages.js';
 import { getLocale } from '$lib/paraglide/runtime';
 import type { PageServerLoad } from './$types';
 
-const standalone = exercises.filter((exercise) => exercise.name !== 'emoji');
+const standalone = exercises.filter((exercise) => exercise.name !== 'emoji' && exercise.name !== 'raven-matrices' && !trainerTestType(exercise.name));
 
 // i18n: сортировка и title/label материализуются ВНУТРИ load (request-контекст):
 // раньше каталог сортировался на module init по русским строкам и замораживал

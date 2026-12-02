@@ -149,7 +149,7 @@ export const ageTests: TestData[] = GTO_TEST_ORDER.map(({ type }) => {
 	return {
 		...test,
 		name: type,
-		path: `/tests/v2/${type}/about`,
+		path: `/tests/${type}2/about`,
 		img: test?.img ?? '/exercises/raven-matrices.svg'
 	};
 });
