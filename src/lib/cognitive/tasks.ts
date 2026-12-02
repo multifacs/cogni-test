@@ -1,3 +1,4 @@
+import * as m from '$lib/paraglide/messages.js';
 import { evaluateNative, isNativeType } from './native';
 import { evaluateStream, isStreamType, type StreamTrial } from './stream';
 import { evaluateAdaptive, isAdaptiveType } from './adaptive';
@@ -32,7 +33,7 @@ export function catalogInvalidReason(
 	meta: Record<string, string>
 ): string | null {
 	const completed = meta.completed === 'true';
-	if (!completed) return 'Попытка не завершена.';
+	if (!completed) return m.attempt_incomplete();
 	if (isStreamType(type))
 		return evaluateStream(type, trials, completed, Number(meta.n)).invalidReason;
 	if (isSearchType(type)) return evaluateSearch(type, trials, completed).invalidReason;

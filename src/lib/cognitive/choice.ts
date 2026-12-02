@@ -1,3 +1,4 @@
+import * as m from '$lib/paraglide/messages.js';
 import { generateRavenTask } from '$lib/exercises/raven-matrices/logic/generator';
 import { generateRotationTask } from '$lib/exercises/rotation/logic/generator';
 import { generateOrigamiTask } from '$lib/exercises/origami/logic/engine';
@@ -107,7 +108,7 @@ export class ChoiceEngine {
 			trial: this.index + 1,
 			part: 1,
 			stimulus: {
-				text: `Уровень ${task.level}`,
+				text: m.trial_level({ level: String(task.level) }),
 				rule: this.type,
 				level: task.level,
 				task: structuredClone(task),
@@ -147,9 +148,9 @@ export class ChoiceEngine {
 export function evaluateChoice(trials: StreamTrial[], completed: boolean) {
 	const invalidReason =
 		!completed || trials.length !== 10
-			? 'Пройдены не все десять задач.'
+			? m.choice_tasks_incomplete()
 			: !trials.some((t) => t.correct && t.stimulus.level === 1)
-				? 'Нет правильных ответов на первом уровне.'
+				? m.choice_no_first_level()
 				: timingInvalidReason(trials.flatMap((t) => (t.rt === null ? [] : [t.rt])));
 	const valid = invalidReason === null;
 	const total = trials.reduce((n, t) => n + Number(t.stimulus.level), 0);
