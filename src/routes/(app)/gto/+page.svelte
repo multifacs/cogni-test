@@ -40,6 +40,7 @@
 		try {
 			const response = await fetch('?/shortenTimers', {
 				method: 'POST',
+				body: new URLSearchParams(),
 				headers: { 'x-sveltekit-action': 'true' }
 			});
 			if (!response.ok) throw new Error('Failed to shorten timers');

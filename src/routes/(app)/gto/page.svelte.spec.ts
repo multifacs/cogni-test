@@ -319,7 +319,12 @@ it('offers the DEV timer action while a words timer is running', async () => {
 		await flushUpdate();
 		expect(header.devAction?.label).toBe('Таймеры на 5 секунд');
 		await header.devAction!.onclick();
-		expect(fetchMock).toHaveBeenCalledWith('?/shortenTimers', expect.objectContaining({ method: 'POST' }));
+		expect(fetchMock).toHaveBeenCalledWith(
+			'?/shortenTimers',
+			expect.objectContaining({ method: 'POST', body: expect.any(URLSearchParams) })
+		);
+		const request = new Request('http://localhost/gto?/shortenTimers', fetchMock.mock.calls[0][1]);
+		expect(request.headers.get('content-type')).toContain('application/x-www-form-urlencoded');
 		expect(navMocks.invalidateAll).toHaveBeenCalled();
 		cleanup();
 		expect(header.devAction).toBeNull();
