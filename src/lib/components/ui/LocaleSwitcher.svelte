@@ -7,8 +7,8 @@
 	type Locale = (typeof locales)[number];
 
 	const labels: Record<string, string> = {
-		ru: 'RU',
-		en: 'EN'
+		ru: '🇷🇺',
+		en: '🇬🇧'
 	};
 
 	function switchTo(locale: Locale) {
