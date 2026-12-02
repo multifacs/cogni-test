@@ -1,4 +1,5 @@
 import * as m from '$lib/paraglide/messages.js';
+import { getLocale } from '$lib/paraglide/runtime';
 
 /**
  * i18n (Фаза 2.3): канонические названия страниц тестов/упражнений.
@@ -69,7 +70,12 @@ const EXERCISE_TITLES: Record<string, () => string> = {
 };
 
 const EXERCISE_LABELS: Record<string, () => string> = {
-	campimetry: m.exercise_label_campimetry
+	campimetry: m.exercise_label_campimetry,
+	// Эти два упражнения — стимулы пока только RU (dictionary.json /
+	// lexical-approved.json, банк не локализован). В EN-локали карточка
+	// помечается как неполная; в RU — без лейбла (как раньше).
+	verbal_classification: () => (getLocale() === 'en' ? m.exercise_label_incomplete_en() : NBSP),
+	lexical_decision: () => (getLocale() === 'en' ? m.exercise_label_incomplete_en() : NBSP)
 };
 
 /** Локализованный заголовок теста по его типу (tests[index].name, catalog task id). */
