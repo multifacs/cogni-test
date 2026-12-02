@@ -1,4 +1,5 @@
 <script lang="ts">
+	import * as m from '$lib/paraglide/messages.js';
 	import { formatTime } from '$lib/components/charts/result-metrics';
 	type PerStage = {
 		stage: number;
@@ -110,7 +111,7 @@
 							<td class="px-2 py-2">{row.pairs}</td>
 							<td class="px-2 py-2">{row.mistakes}</td>
 							<td class="px-2 py-2 whitespace-nowrap"
-								>{formatTime(row.durationSec, 'с')}</td
+								>{formatTime(row.durationSec, m.chart_unit_sec())}</td
 							>
 						</tr>
 					{/each}

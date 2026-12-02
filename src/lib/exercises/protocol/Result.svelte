@@ -1,4 +1,5 @@
 <script lang="ts">
+	import * as m from '$lib/paraglide/messages.js';
 	import { median } from '$lib/cognitive/quality';
 	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
 	import {
@@ -86,7 +87,7 @@
 										? 'Найдено'
 										: 'Не найдено'}
 							</td>
-							<td>{formatTime(trial.response_elapsed_ms / 1000, 'с')}</td>
+							<td>{formatTime(trial.response_elapsed_ms / 1000, m.chart_unit_sec())}</td>
 						</tr>
 					{/each}
 				</tbody>
