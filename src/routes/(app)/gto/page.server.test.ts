@@ -1,10 +1,12 @@
+import { env } from '$env/dynamic/private';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import {
 	getActiveGtoSessionsForUser,
 	getCompletedGtoSessionsForUser,
 	getWordSetOptions,
 	getWordSetWords,
-	setGtoIdAndAutoAdd
+	setGtoIdAndAutoAdd,
+	shortenGtoWordTimers
 } from '$lib/server/db/controllers/gto';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -28,6 +30,7 @@ const makeActionEvent = (formData: Record<string, string>, userId = 'user-1'): A
 
 vi.mock('$lib/server/db/controllers/gto', () => ({
 	setGtoIdAndAutoAdd: vi.fn(),
+	shortenGtoWordTimers: vi.fn(),
 	getActiveGtoSessionsForUser: vi.fn(),
 	getCompletedGtoSessionsForUser: vi.fn(),
 	getWordSetOptions: vi.fn(),
@@ -155,4 +158,19 @@ describe('(app) gto +page.server saveGtoId action', () => {
 			})
 		);
 	});
+});
+
+it('shortens timers only for an authenticated user in DEV mode', async () => {
+	const old = env.MODE;
+	const { actions } = await import('./+page.server');
+	try {
+		env.MODE = 'PROD';
+		await expect((actions as Actions).shortenTimers(makeActionEvent({}))).resolves.toMatchObject({ status: 403 });
+		expect(shortenGtoWordTimers).not.toHaveBeenCalled();
+		env.MODE = 'DEV';
+		await expect((actions as Actions).shortenTimers(makeActionEvent({}))).resolves.toEqual({ shortened: true });
+		expect(shortenGtoWordTimers).toHaveBeenCalledWith('user-1');
+	} finally {
+		env.MODE = old;
+	}
 });

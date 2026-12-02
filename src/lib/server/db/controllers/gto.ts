@@ -21,7 +21,7 @@ import { TASK_CLASS_LABELS } from '$lib/exercises/raven-matrices/results-adapter
 import type { TaskClass } from '$lib/exercises/raven-matrices/types';
 import { generate } from 'short-uuid';
 import { eq, and, asc, desc, sql, inArray, isNull } from 'drizzle-orm';
-import { computeRemainingMs } from '$lib/gto/words-cooldown';
+import { computeRemainingMs, GTO_WORDS_COOLDOWN_MS } from '$lib/gto/words-cooldown';
 import { missingFieldLabels } from '$lib/survey-field-labels';
 import type { GtoVerdict } from '$lib/gto/norms';
 
@@ -1349,6 +1349,24 @@ export async function finishMemorizingGtoWords(sessionId: string, userId: string
 			)
 		);
 	return result.rowsAffected > 0;
+}
+
+export async function shortenGtoWordTimers(userId: string): Promise<void> {
+	const now = Date.now();
+	const shortenedStart = new Date(now - GTO_WORDS_COOLDOWN_MS + 5000).toISOString();
+	await db.update(gtoSessionParticipant)
+		.set({ wordSetSelectedAt: shortenedStart })
+		.where(and(
+			eq(gtoSessionParticipant.userId, userId),
+			eq(gtoSessionParticipant.hasSubmittedWords, false),
+			sql`${gtoSessionParticipant.wordSetId} is not null`,
+			sql`julianday(${gtoSessionParticipant.wordSetSelectedAt}) > julianday(${shortenedStart})`,
+			sql`julianday(${gtoSessionParticipant.wordSetSelectedAt}) <= julianday(${new Date(now).toISOString()})`,
+			inArray(gtoSessionParticipant.gtoSessionId,
+				db.select({ id: gtoSession.id }).from(gtoSession)
+					.where(inArray(gtoSession.status, ['active', 'paused']))
+			)
+		));
 }
 
 export function canEnterGtoWords(

@@ -3,6 +3,7 @@
  * Uses an in-memory LibSQL database with live Drizzle ORM.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { user, session } from '$lib/server/db/schema';
 import { gtoSession, gtoSessionParticipant, gtoWordSet } from '$lib/server/db/models/gto';
 
@@ -29,7 +30,8 @@ import {
 	finishMemorizingGtoWords,
 	getParticipantLastResultAt,
 	getWordSetOptions,
-	selectParticipantWordSet
+	selectParticipantWordSet,
+	shortenGtoWordTimers
 } from './gto';
 
 async function seedUser(id: string) {
@@ -105,6 +107,38 @@ it('starts the words timer only after memorization, independently of tests', asy
 			wordSetSelectedAt: new Date(Date.now() - 5 * 60 * 1000).toISOString()
 		})
 	).toBe(true);
+});
+
+it('shortens only this user’s running timers and never extends a shorter timer', async () => {
+	await seedUser('u1');
+	await seedUser('u2');
+	for (const id of ['one', 'two', 'expired', 'short', 'submitted', 'other', 'completed']) {
+		await seedGtoSession(id);
+	}
+	await db.update(gtoSession).set({ status: 'completed' }).where(eq(gtoSession.id, 'completed'));
+	await db.insert(gtoWordSet).values({
+		id: 'set-1', setNumber: 1, word1: 'one', word2: 'two', word3: 'three', word4: 'four', word5: 'five'
+	});
+	const now = Date.now();
+	const start = new Date(now - 10000).toISOString();
+	const expired = new Date(now - 310000).toISOString();
+	const short = new Date(now - 298000).toISOString();
+	await db.insert(gtoSessionParticipant).values([
+		...['one', 'two'].map((id) => ({ gtoSessionId: id, userId: 'u1', wordSetId: 'set-1', wordSetSelectedAt: start })),
+		{ gtoSessionId: 'expired', userId: 'u1', wordSetId: 'set-1', wordSetSelectedAt: expired },
+		{ gtoSessionId: 'short', userId: 'u1', wordSetId: 'set-1', wordSetSelectedAt: short },
+		{ gtoSessionId: 'submitted', userId: 'u1', wordSetId: 'set-1', wordSetSelectedAt: start, hasSubmittedWords: true },
+		{ gtoSessionId: 'other', userId: 'u2', wordSetId: 'set-1', wordSetSelectedAt: start },
+		{ gtoSessionId: 'completed', userId: 'u1', wordSetId: 'set-1', wordSetSelectedAt: start }
+	]);
+	await shortenGtoWordTimers('u1');
+	const rows = await db.select().from(gtoSessionParticipant);
+	const timestamps = Object.fromEntries(rows.map((row) => [row.gtoSessionId, row.wordSetSelectedAt]));
+	for (const id of ['one', 'two']) {
+		expect(Date.parse(timestamps[id]!) - now).toBeGreaterThanOrEqual(-295000);
+		expect(Date.parse(timestamps[id]!) - now).toBeLessThan(-294000);
+	}
+	expect(timestamps).toMatchObject({ expired, short, submitted: start, other: start, completed: start });
 });
 
 describe('getParticipantLastResultAt', () => {

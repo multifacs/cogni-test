@@ -287,3 +287,43 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 		expect(navMocks.goto).toHaveBeenCalledWith('/questionary?gto=false');
 	});
 });
+
+it('offers the DEV timer action while a words timer is running', async () => {
+	const header = { value: '', devAction: null as null | { label: string; onclick: () => Promise<void> } };
+	const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+	vi.stubGlobal('fetch', fetchMock);
+	try {
+		await render(Page, {
+			props: {
+				data: {
+					...makeData({
+						activeSessions: [{
+							gtoSessionId: 'running',
+							gtoId: 'GTO-123',
+							name: 'Сессия',
+							status: 'active',
+							hasCompletedTests: true,
+							hasSubmittedWords: false,
+							currentTestIndex: 2,
+							wordSetId: 'set-1',
+							wordSetSelectedAt: new Date().toISOString(),
+							isMemorizingWords: false
+						}]
+					}),
+					isDevMode: true
+				},
+				form: null
+			},
+			context: new Map([['headerText', header]])
+		});
+		await flushUpdate();
+		expect(header.devAction?.label).toBe('Таймеры на 5 секунд');
+		await header.devAction!.onclick();
+		expect(fetchMock).toHaveBeenCalledWith('?/shortenTimers', expect.objectContaining({ method: 'POST' }));
+		expect(navMocks.invalidateAll).toHaveBeenCalled();
+		cleanup();
+		expect(header.devAction).toBeNull();
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});

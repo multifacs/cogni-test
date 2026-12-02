@@ -7,8 +7,10 @@ import {
 	getWordSetOptions,
 	getWordSetWords,
 	finishMemorizingGtoWords,
-	selectParticipantWordSet
+	selectParticipantWordSet,
+	shortenGtoWordTimers
 } from '$lib/server/db/controllers/gto';
+import { env } from '$env/dynamic/private';
 import { redirect, fail } from '@sveltejs/kit';
 import { saveGtoId } from '$lib/server/gto/save-id';
 import { getLocale } from '$lib/paraglide/runtime';
@@ -57,6 +59,13 @@ export const actions = {
 			return fail(400, { wordSetError: m.gto_wordset_save_failed(), sessionId });
 		}
 		redirect(303, '/gto');
+	},
+	shortenTimers: async ({ cookies }) => {
+		const userId = cookies.get('user_id');
+		if (!userId) return fail(401);
+		if (env.MODE !== 'DEV') return fail(403);
+		await shortenGtoWordTimers(userId);
+		return { shortened: true };
 	},
 	saveGtoId
 } satisfies Actions;

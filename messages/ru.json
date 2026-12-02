@@ -497,6 +497,8 @@
 	"gto_status_completed": "Завершена",
 	"gto_id_hint": "ГТО-М ID выдаёт организатор исследования.",
 	"gto_id_placeholder": "Ваш ГТО-М ID",
+	"gto_timer_dev_action": "Таймеры на 5 секунд",
+	"gto_timer_dev_failed": "Не удалось ускорить таймеры",
 	"gto_id_change": "Ввести другой ID",
 	"gto_id_label": "ГТО-М ID",
 	"gto_id_saved": "Данные сохранены",

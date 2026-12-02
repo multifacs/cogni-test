@@ -12,6 +12,7 @@
 	import { getContext, onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { formatUserLocalDate } from '$lib/utils/common';
+	import type { DevAction } from '$lib/types/header-action';
 	import { computeRemainingMs } from '$lib/gto/words-cooldown';
 	import { fullFlow } from '../questionary/flows';
 	import { flowProgress } from '../questionary/progress';
@@ -25,7 +26,36 @@
 	let printScreenTimeout: ReturnType<typeof setTimeout> | undefined;
 	const surveyCompleted = $derived(flowProgress(fullFlow, data.profileSurvey ?? null).done);
 
-	const headerContext = getContext<{ value: string }>('headerText');
+	const headerContext = getContext<{ value: string; devAction: DevAction }>('headerText');
+	let timerError = $state(false);
+	const hasRunningTimers = $derived(
+		data.activeSessions.some((session: { wordSetSelectedAt: string | null; hasSubmittedWords: boolean }) =>
+			!session.hasSubmittedWords && !!session.wordSetSelectedAt &&
+			computeRemainingMs(session.wordSetSelectedAt, nowMs) > 0
+		)
+	);
+
+	async function shortenTimers() {
+		timerError = false;
+		try {
+			const response = await fetch('?/shortenTimers', {
+				method: 'POST',
+				headers: { 'x-sveltekit-action': 'true' }
+			});
+			if (!response.ok) throw new Error('Failed to shorten timers');
+			await invalidateAll();
+			nowMs = Date.now();
+		} catch {
+			timerError = true;
+		}
+	}
+
+	const timerActionLabel = $derived(m.gto_timer_dev_action());
+	$effect(() => {
+		if (!headerContext || !data.isDevMode || !hasRunningTimers) return;
+		headerContext.devAction = { label: timerActionLabel, onclick: shortenTimers };
+		return () => { headerContext.devAction = null; };
+	});
 	onMount(() => {
 		invalidateAll();
 		windowFocused = document.hasFocus();
@@ -139,6 +169,7 @@
 	class:justify-center-safe={!data.profileSurvey?.gtoId}
 >
 	<div class="mx-auto flex w-full max-w-6xl flex-col gap-4 lg:shrink-0">
+		{#if timerError}<p role="alert" class="text-center text-(--error-color)">{m.gto_timer_dev_failed()}</p>{/if}
 		{#if !data.profileSurvey?.gtoId}
 			<div
 				class="glass-card mx-auto flex w-full max-w-md flex-col gap-4 border border-(--main-accent-color)/15 p-4 sm:p-6"

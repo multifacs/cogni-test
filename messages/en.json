@@ -497,6 +497,8 @@
 	"gto_status_completed": "Completed",
 	"gto_id_hint": "Your GTO-M ID is issued by the study organizer.",
 	"gto_id_placeholder": "Your GTO-M ID",
+	"gto_timer_dev_action": "Set timers to 5 seconds",
+	"gto_timer_dev_failed": "Could not shorten timers",
 	"gto_id_change": "Enter another ID",
 	"gto_id_label": "GTO-M ID",
 	"gto_id_saved": "Details saved",
