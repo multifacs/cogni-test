@@ -3,12 +3,10 @@
 	import InstructionText from '$lib/cognitive/InstructionText.svelte';
 	import { instructions } from '$lib/cognitive/instructions';
 	import AsyncView from '$lib/cognitive/AsyncView.svelte';
-	import catalog from '$lib/cognitive/catalog.json';
 	import { isCatalogType } from '$lib/cognitive/tasks';
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { exerciseRegistry } from '$lib/exercises';
-	import { exerciseTitle, taskTitle, trainerTitle } from '$lib/i18n/task-titles';
 	import { page } from '$app/state';
 	import { withFromAi } from '$lib/ai/flow';
 	import { GTO_TEST_ORDER } from '$lib/tests';
@@ -17,13 +15,6 @@
 	const slug = $derived(data.slug);
 	const exercise = $derived(exerciseRegistry[slug]);
 	const originalType = $derived(trainerTestType(slug));
-	const task = $derived(
-		catalog.tasks.find((entry) =>
-			originalType
-				? entry.section === 'tests' && entry.id === originalType
-				: entry.section === 'exercises' && entry.id === slug
-		)
-	);
 
 	const componentPromise = $derived(exercise?.about());
 
@@ -61,14 +52,7 @@
 				>
 					<Card className="w-full max-w-5xl">
 						{#if originalType || isCatalogType(slug) || slug === 'campimetry'}
-							<InstructionText
-								title={originalType
-									? trainerTitle(originalType)
-									: task
-										? taskTitle(task)
-										: exerciseTitle(slug)}
-								text={instructions[originalType ?? slug]}
-							/>{:else}<Component></Component>{/if}
+								<InstructionText text={instructions[originalType ?? slug]} />{:else}<Component></Component>{/if}
 					</Card>
 				</main>
 

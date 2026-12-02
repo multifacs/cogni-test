@@ -99,6 +99,10 @@ export function exerciseLabel(name: string): string {
 	return EXERCISE_LABELS[name]?.() ?? NBSP;
 }
 
+export function canonicalTestTitle(name: string): string {
+	return testLabel(name).trim() || testTitle(name);
+}
+
 /** Заголовок trainer-версии теста: "{Название} 2.0". */
 export function trainerTitle(testName: string): string {
 	return m.trainer_title_2_0({ title: testTitle(testName) });
