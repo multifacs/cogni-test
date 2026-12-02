@@ -6,6 +6,7 @@ import { profileSurvey } from '$lib/server/db/schema';
 import { inArray } from 'drizzle-orm';
 import {
 	getGtoSessionById,
+	resolveParticipantGtoId,
 	getGtoSessionMetrics,
 	getWordSets,
 	getAuthorizedUsers
@@ -23,11 +24,21 @@ export const load: PageServerLoad = async ({ params }) => {
 	const userIds = sessionDetail.participants.map((p) => p.userId);
 	const surveys = userIds.length
 		? await db
-				.select({ userId: profileSurvey.userId, gtoId: profileSurvey.gtoId })
+				.select({
+					userId: profileSurvey.userId,
+					gtoId: profileSurvey.gtoId,
+					gtoIds: profileSurvey.gtoIds
+				})
 				.from(profileSurvey)
 				.where(inArray(profileSurvey.userId, userIds))
 		: [];
-	const gtoIdMap = new Map(surveys.map((s) => [s.userId, s.gtoId]));
+	const surveysByUser = new Map(surveys.map((s) => [s.userId, s]));
+	const gtoIdMap = new Map(
+		sessionDetail.participants.map((p) => [
+			p.userId,
+			resolveParticipantGtoId(p.gtoId, surveysByUser.get(p.userId))
+		])
+	);
 	const wordSetIdMap = new Map(sessionDetail.participants.map((p) => [p.id, p.wordSetId]));
 
 	return {

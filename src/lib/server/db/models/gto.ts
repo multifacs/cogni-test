@@ -33,6 +33,7 @@ export const gtoSessionParticipant = sqliteTable(
 		userId: text('user_id')
 			.notNull()
 			.references(() => user.id),
+		gtoId: text('gto_id'),
 		hasCompletedTests: integer('has_completed_tests', { mode: 'boolean' })
 			.notNull()
 			.default(false),

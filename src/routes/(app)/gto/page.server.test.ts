@@ -54,6 +54,7 @@ it('shows the selected set while memorizing and loads history alongside current 
 	vi.mocked(getActiveGtoSessionsForUser).mockResolvedValueOnce([
 		{
 			gtoSessionId: 'current',
+			gtoId: 'GTO-123',
 			name: 'Сессия',
 			status: 'active',
 			hasCompletedTests: false,
@@ -68,6 +69,7 @@ it('shows the selected set while memorizing and loads history alongside current 
 	const completedSessions = [
 		{
 			gtoSessionId: 'previous',
+			gtoId: 'GTO-123',
 			name: 'Прошлая сессия',
 			status: 'completed',
 			createdAt: '2026-09-01 10:00:00',
@@ -100,23 +102,12 @@ describe('(app) gto +page.server saveGtoId action', () => {
 	});
 
 	it('saves gtoId successfully without redirecting', async () => {
-		vi.mocked(setGtoIdAndAutoAdd).mockResolvedValue('saved');
+		vi.mocked(setGtoIdAndAutoAdd).mockResolvedValue(undefined);
 
 		const { actions } = await import('./+page.server');
 		await expect(
 			(actions as Actions).saveGtoId(makeActionEvent({ gtoId: 'ABC123' }))
-		).resolves.toBeUndefined();
-
-		expect(setGtoIdAndAutoAdd).toHaveBeenCalledWith('user-1', 'ABC123');
-	});
-
-	it('does not redirect when gtoId is already set (idempotency)', async () => {
-		vi.mocked(setGtoIdAndAutoAdd).mockResolvedValue('already-set');
-
-		const { actions } = await import('./+page.server');
-		await expect(
-			(actions as Actions).saveGtoId(makeActionEvent({ gtoId: 'ABC123' }))
-		).resolves.toBeUndefined();
+		).resolves.toEqual({ gtoIdSaved: true });
 
 		expect(setGtoIdAndAutoAdd).toHaveBeenCalledWith('user-1', 'ABC123');
 	});

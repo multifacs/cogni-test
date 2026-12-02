@@ -11,7 +11,7 @@ export type QuestionType =
 	| { kind: 'custom-choice'; options?: ChoiceOption[] };
 
 export type Question = {
-	key: keyof InsertProfileSurvey;
+	key: Exclude<keyof InsertProfileSurvey, 'gtoIds'>;
 	label: string;
 	type: QuestionType;
 };

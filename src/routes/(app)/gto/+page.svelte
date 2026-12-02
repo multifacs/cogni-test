@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Button from '$lib/components/ui/Button.svelte';
+	import GtoIdForm from '$lib/components/ui/GtoIdForm.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import { GTO_TEST_ORDER, testRegistry } from '$lib/tests';
 	import { exerciseRegistry } from '$lib/exercises';
@@ -16,6 +17,7 @@
 	import { flowProgress } from '../questionary/progress';
 
 	let { data, form } = $props();
+	let editingId = $state(false);
 	let nowMs = $state(Date.now());
 	let windowFocused = $state(true);
 	let documentVisible = $state(true);
@@ -147,32 +149,28 @@
 				<p class="text-center text-sm text-(--main-text-color)/80">
 					{m.gto_id_hint()}
 				</p>
-				<form method="POST" action="?/saveGtoId" use:enhance class="flex flex-col gap-3">
-					<input
-						name="gtoId"
-						type="text"
-						placeholder={m.gto_id_placeholder()}
-						class="rounded-lg border border-(--main-accent-color)/20 px-3 py-2 text-sm text-(--main-accent-color) placeholder-gray-400 focus:border-(--main-accent-color) focus:ring-1 focus:ring-(--main-accent-color) focus:outline-hidden"
-					/>
-					{#if form?.error}
-						<p class="text-sm text-(--error-color)">{form.error}</p>
-					{/if}
-					<Button color="green" type="submit" class="w-full">{m.action_continue()}</Button>
-				</form>
+				<GtoIdForm error={form?.error} />
 			</div>
 		{:else}
-			<div class="mx-auto mb-3 w-full max-w-3xl sm:mb-5">
-				{#if surveyCompleted}
-					<p
-						class="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-(--button-green) px-4 py-3 text-center text-sm font-medium text-(--button-green-text)"
-					>
-						<span aria-hidden="true">✓</span>
-						{m.gto_survey_done()}
-					</p>
-				{:else}
-					<Button color="green" class="w-full" goto={questionaryUrl}
-						>{m.gto_fill_survey()}</Button
-					>
+			<div class="mx-auto mb-3 flex w-full max-w-3xl flex-col gap-3 sm:mb-5">
+				<div class="flex flex-wrap gap-3">
+					<Button color="blue" class="flex-1" onclick={() => (editingId = !editingId)}>
+						{m.gto_id_change()}
+					</Button>
+					<Button color="green" class="flex-1" goto={questionaryUrl}>
+						{surveyCompleted ? m.gto_survey_done() : m.gto_fill_survey()}
+					</Button>
+				</div>
+				{#if editingId}
+					<div class="glass-card flex flex-col gap-3 p-4">
+						<p class="text-sm">{m.gto_id_session_hint()}</p>
+						<GtoIdForm
+							currentId={data.profileSurvey.gtoId}
+							savedIds={data.profileSurvey.gtoIds}
+							error={form?.error}
+							onSaved={() => (editingId = false)}
+						/>
+					</div>
 				{/if}
 			</div>
 			{#if data.activeSessions.length === 0 && data.completedSessions.length === 0}
@@ -211,6 +209,9 @@
 									>
 										{session.name}
 									</h2>
+									{#if session.gtoId}
+										<p class="text-sm break-all">{m.gto_id_label()} {session.gtoId}</p>
+									{/if}
 									<span
 										class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs {ss.bg} {ss.text}"
 									>
@@ -258,6 +259,9 @@
 									>
 										{session.name}
 									</h2>
+									{#if session.gtoId}
+										<p class="text-sm break-all">{m.gto_id_label()} {session.gtoId}</p>
+									{/if}
 									<span
 										class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs {ss.bg} {ss.text}"
 									>

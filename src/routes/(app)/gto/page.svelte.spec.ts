@@ -147,6 +147,7 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 					activeSessions: [
 						{
 							gtoSessionId: 'sess-active',
+							gtoId: 'GTO-123',
 							name: 'Активная сессия',
 							status: 'active',
 							hasCompletedTests: false,
@@ -160,6 +161,7 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 					completedSessions: [
 						{
 							gtoSessionId: 'sess-1',
+							gtoId: 'GTO-123',
 							name: 'Завершённая сессия',
 							status: 'completed',
 							createdAt: '2026-09-01 10:00:00',
@@ -183,6 +185,29 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 		expect(findButtonByText(container, 'Заполнить анкету')).toBeTruthy();
 	});
 
+	it('opens the ID editor with the current ID and saved options', async () => {
+		const { container } = await render(Page, {
+			props: {
+				data: makeData({
+					profileSurvey: {
+						userId: 'user-1',
+						gtoId: 'CURRENT',
+						gtoIds: ['PREVIOUS', 'CURRENT']
+					}
+				}),
+				form: null
+			}
+		});
+		const button = findButtonByText(container, 'Ввести другой ID');
+		expect(button).toBeTruthy();
+		clickButton(button!);
+		await flushUpdate();
+
+		const input = container.querySelector<HTMLInputElement>('input[name="gtoId"]')!;
+		expect(input.value).toBe('CURRENT');
+		expect([...input.list!.options].map(({ value }) => value)).toEqual(['PREVIOUS', 'CURRENT']);
+	});
+
 	it('рендерит createdAt завершённой сессии локально (zone-less как UTC)', async () => {
 		const { container } = await render(Page, {
 			props: {
@@ -190,6 +215,7 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 					completedSessions: [
 						{
 							gtoSessionId: 'sess-date',
+							gtoId: 'GTO-123',
 							name: 'Сессия с датой',
 							status: 'completed',
 							createdAt: '2026-09-01 10:00:00',
@@ -216,6 +242,7 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 					activeSessions: [
 						{
 							gtoSessionId: 'sess-2',
+							gtoId: 'GTO-123',
 							name: 'Активная сессия',
 							status: 'active',
 							hasCompletedTests: false,

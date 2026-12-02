@@ -7,10 +7,10 @@ import {
 	getWordSetOptions,
 	getWordSetWords,
 	finishMemorizingGtoWords,
-	selectParticipantWordSet,
-	setGtoIdAndAutoAdd
+	selectParticipantWordSet
 } from '$lib/server/db/controllers/gto';
 import { redirect, fail } from '@sveltejs/kit';
+import { saveGtoId } from '$lib/server/gto/save-id';
 import { getLocale } from '$lib/paraglide/runtime';
 
 export const load: PageServerLoad = async ({ cookies, url }) => {
@@ -58,17 +58,5 @@ export const actions = {
 		}
 		redirect(303, '/gto');
 	},
-	saveGtoId: async ({ cookies, request, url }) => {
-		const userId = cookies.get('user_id');
-		if (!userId) redirect(303, loginUrl(url));
-
-		const formData = await request.formData();
-		const gtoId = (formData.get('gtoId') as string | null)?.trim() ?? '';
-
-		if (!gtoId) {
-			return fail(400, { error: m.gto_id_required() });
-		}
-
-		await setGtoIdAndAutoAdd(userId, gtoId);
-	}
+	saveGtoId
 } satisfies Actions;

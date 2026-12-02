@@ -1,7 +1,11 @@
 import * as m from '$lib/paraglide/messages.js';
 import { loginUrl } from '$lib/gto/login-return';
 import type { PageServerLoad } from './$types';
-import { getGtoSessionById, getGtoSessionMetrics } from '$lib/server/db/controllers/gto';
+import {
+	getGtoSessionById,
+	getGtoSessionMetrics,
+	resolveParticipantGtoId
+} from '$lib/server/db/controllers/gto';
 import { getProfileSurvey } from '$lib/server/db/controllers/survey';
 import { error, redirect } from '@sveltejs/kit';
 
@@ -22,9 +26,9 @@ export const load: PageServerLoad = async ({ params, cookies, url }) => {
 	const profile = await getProfileSurvey(userId);
 
 	return {
-		session: sessionDetail,
+		session: { ...sessionDetail, participants: [participant] },
 		metrics: userMetrics,
 		/** ГТО-М ID для номера сертификата. */
-		gtoId: profile?.gtoId ?? null
+		gtoId: resolveParticipantGtoId(participant.gtoId, profile)
 	};
 };

@@ -1,0 +1,56 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { m } from '$lib/paraglide/messages.js';
+	import Button from './Button.svelte';
+
+	let {
+		currentId = null,
+		savedIds = [],
+		error = undefined,
+		onSaved = undefined
+	}: {
+		currentId?: string | null;
+		savedIds?: string[] | null;
+		error?: string;
+		onSaved?: () => void;
+	} = $props();
+
+	const inputId = $props.id();
+	const options = $derived([
+		...new Set([...(savedIds ?? []), ...(currentId ? [currentId] : [])])
+	]);
+</script>
+
+<form
+	method="POST"
+	action="?/saveGtoId"
+	use:enhance={() =>
+		async ({ result, update }) => {
+			await update({ reset: false });
+			if (result.type === 'success') onSaved?.();
+		}}
+	class="flex flex-col gap-3"
+>
+	<label for={inputId} class="text-sm font-medium">{m.gto_id_label()}</label>
+	<input
+		id={inputId}
+		name="gtoId"
+		type="text"
+		list={options.length ? `${inputId}-options` : undefined}
+		value={currentId ?? ''}
+		placeholder={m.gto_id_placeholder()}
+		required
+		class="rounded-lg border border-(--main-accent-color)/20 px-3 py-2 text-sm text-(--main-accent-color) placeholder-gray-400 focus:border-(--main-accent-color) focus:ring-1 focus:ring-(--main-accent-color) focus:outline-hidden"
+	/>
+	{#if options.length}
+		<datalist id={`${inputId}-options`}>
+			{#each options as id (id)}
+				<option value={id}></option>
+			{/each}
+		</datalist>
+	{/if}
+	{#if error}
+		<p role="alert" class="text-sm text-(--error-color)">{error}</p>
+	{/if}
+	<Button color="green" type="submit" class="w-full">{m.action_save()}</Button>
+</form>

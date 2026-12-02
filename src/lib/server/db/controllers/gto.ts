@@ -23,7 +23,6 @@ import { generate } from 'short-uuid';
 import { eq, and, asc, desc, sql, inArray, isNull } from 'drizzle-orm';
 import { computeRemainingMs } from '$lib/gto/words-cooldown';
 import { missingFieldLabels } from '$lib/survey-field-labels';
-import { getProfileSurvey, updateProfileSurvey } from './survey';
 import type { GtoVerdict } from '$lib/gto/norms';
 
 export { missingFieldLabels as computeMissingSurveyFieldLabels };
@@ -119,10 +118,16 @@ export async function createGtoSession(
 		});
 
 		if (participantIds.length > 0) {
+			const surveys = await tx
+				.select({ userId: profileSurvey.userId, gtoId: profileSurvey.gtoId })
+				.from(profileSurvey)
+				.where(inArray(profileSurvey.userId, participantIds));
+			const ids = new Map(surveys.map((survey) => [survey.userId, survey.gtoId]));
 			const participantRows = participantIds.map((userId) => ({
 				id: generate(),
 				gtoSessionId,
 				userId,
+				gtoId: ids.get(userId) ?? null,
 				hasCompletedTests: false,
 				hasSubmittedWords: false
 			}));
@@ -188,6 +193,7 @@ export type GtoSessionDetail = {
 export type GtoSessionParticipantDetail = {
 	id: string;
 	userId: string;
+	gtoId: string | null;
 	firstname: string;
 	lastname: string;
 	birthday: Date;
@@ -229,6 +235,7 @@ export async function getGtoSessionById(id: string): Promise<GtoSessionDetail> {
 		.select({
 			participantId: gtoSessionParticipant.id,
 			userId: gtoSessionParticipant.userId,
+			gtoId: gtoSessionParticipant.gtoId,
 			hasCompletedTests: gtoSessionParticipant.hasCompletedTests,
 			hasSubmittedWords: gtoSessionParticipant.hasSubmittedWords,
 			currentTestIndex: gtoSessionParticipant.currentTestIndex,
@@ -261,6 +268,7 @@ export async function getGtoSessionById(id: string): Promise<GtoSessionDetail> {
 	const participants: GtoSessionParticipantDetail[] = participantRows.map((row) => ({
 		id: row.participantId,
 		userId: row.userId,
+		gtoId: row.gtoId,
 		firstname: row.firstname,
 		lastname: row.lastname,
 		birthday: row.birthday,
@@ -351,6 +359,7 @@ export type ActiveGtoSessionForUser = {
 	wordSetId: string | null;
 	wordSetSelectedAt: string | null;
 	gtoSessionId: string;
+	gtoId: string | null;
 	name: string;
 	status: string;
 	hasCompletedTests: boolean;
@@ -364,6 +373,7 @@ export async function getActiveGtoSessionsForUser(
 	const rows = await db
 		.select({
 			gtoSessionId: gtoSessionParticipant.gtoSessionId,
+			gtoId: gtoSessionParticipant.gtoId,
 			name: gtoSession.name,
 			status: gtoSession.status,
 			hasCompletedTests: gtoSessionParticipant.hasCompletedTests,
@@ -389,6 +399,7 @@ export async function getActiveGtoSessionsForUser(
 
 export type CompletedGtoSessionForUser = {
 	gtoSessionId: string;
+	gtoId: string | null;
 	name: string;
 	status: string;
 	createdAt: string;
@@ -404,6 +415,7 @@ export async function getCompletedGtoSessionsForUser(
 	const rows = await db
 		.select({
 			gtoSessionId: gtoSessionParticipant.gtoSessionId,
+			gtoId: gtoSessionParticipant.gtoId,
 			name: gtoSession.name,
 			status: gtoSession.status,
 			createdAt: gtoSession.createdAt,
@@ -1507,22 +1519,32 @@ export async function assignWordSet(participantId: string, wordSetId: string): P
 		.where(eq(gtoSessionParticipant.id, participantId));
 }
 
-export async function addParticipant(sessionId: string, userId: string): Promise<string> {
+type GtoTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function insertParticipant(
+	tx: GtoTransaction,
+	sessionId: string,
+	userId: string,
+	gtoId: string | null
+): Promise<string> {
 	const participantId = generate();
-	await db.transaction(async (tx) => {
-		await tx.insert(gtoSessionParticipant).values({
-			id: participantId,
-			gtoSessionId: sessionId,
-			userId,
-			hasCompletedTests: false,
-			hasSubmittedWords: false
-		});
-		await tx.insert(gtoEditableMetric).values({
-			id: generate(),
-			participantId
-		});
+	await tx.insert(gtoSessionParticipant).values({
+		id: participantId,
+		gtoSessionId: sessionId,
+		userId,
+		gtoId
 	});
+	await tx.insert(gtoEditableMetric).values({ participantId });
 	return participantId;
+}
+
+export async function addParticipant(sessionId: string, userId: string): Promise<string> {
+	return db.transaction(async (tx) => {
+		const survey = await tx.query.profileSurvey.findFirst({
+			where: (fields, { eq }) => eq(fields.userId, userId)
+		});
+		return insertParticipant(tx, sessionId, userId, survey?.gtoId ?? null);
+	});
 }
 
 export async function removeParticipant(participantId: string): Promise<void> {
@@ -1583,19 +1605,6 @@ export async function deleteGtoSession(id: string): Promise<void> {
 	});
 }
 
-// ─── getLatestActiveGtoSession ──────────────────────────────────────
-
-export async function getLatestActiveGtoSession(): Promise<{ id: string; name: string } | null> {
-	const [row] = await db
-		.select({ id: gtoSession.id, name: gtoSession.name })
-		.from(gtoSession)
-		.where(eq(gtoSession.status, 'active'))
-		.orderBy(desc(gtoSession.createdAt))
-		.limit(1);
-
-	return row ?? null;
-}
-
 export async function getWordSetVariants(
 	wordSetId: string
 ): Promise<{ words: string[]; wordsEn: (string | null)[] }> {
@@ -1621,46 +1630,72 @@ export async function getWordSetWords(
 	return words.map((ru, i) => wordsEn[i] ?? ru);
 }
 
-// ─── autoAddToLatestActiveSession ─────────────────────────────────────
-
-export async function autoAddToLatestActiveSession(userId: string): Promise<void> {
-	const session = await getLatestActiveGtoSession();
-	if (!session) {
-		return;
-	}
-
-	const existing = await db
-		.select({ id: gtoSessionParticipant.id })
-		.from(gtoSessionParticipant)
-		.where(
-			and(
-				eq(gtoSessionParticipant.gtoSessionId, session.id),
-				eq(gtoSessionParticipant.userId, userId)
-			)
-		)
-		.limit(1);
-
-	if (existing.length > 0) {
-		return;
-	}
-
-	await addParticipant(session.id, userId);
+export function resolveParticipantGtoId(
+	gtoId: string | null,
+	survey?: { gtoId: string | null; gtoIds: string[] | null } | null
+): string | null {
+	return gtoId ?? (survey?.gtoIds === null ? survey.gtoId : null);
 }
 
-// ─── setGtoIdAndAutoAdd ───────────────────────────────────────────────
+export async function setGtoIdAndAutoAdd(userId: string, gtoId: string): Promise<void> {
+	await db.transaction(async (tx) => {
+		const previous = await tx.query.profileSurvey.findFirst({
+			where: (fields, { eq }) => eq(fields.userId, userId)
+		});
+		const gtoIds = [
+			...new Set([
+				...(previous?.gtoIds ?? []),
+				...(previous?.gtoId ? [previous.gtoId] : []),
+				gtoId
+			])
+		];
 
-export async function setGtoIdAndAutoAdd(
-	userId: string,
-	gtoId: string
-): Promise<'saved' | 'already-set'> {
-	const existing = await getProfileSurvey(userId);
-	if (existing?.gtoId) {
-		return 'already-set';
-	}
+		// Older participations used the previous profile ID. Preserve it before changing the profile.
+		if (previous?.gtoId && previous.gtoIds === null) {
+			await tx
+				.update(gtoSessionParticipant)
+				.set({ gtoId: previous.gtoId })
+				.where(
+					and(
+						eq(gtoSessionParticipant.userId, userId),
+						isNull(gtoSessionParticipant.gtoId)
+					)
+				);
+		}
 
-	await updateProfileSurvey(userId, { gtoId });
-	await autoAddToLatestActiveSession(userId);
-	return 'saved';
+		const now = new Date().toISOString();
+		if (previous) {
+			await tx
+				.update(profileSurvey)
+				.set({ gtoId, gtoIds, updatedAt: now })
+				.where(eq(profileSurvey.id, previous.id));
+		} else {
+			await tx
+				.insert(profileSurvey)
+				.values({ userId, gtoId, gtoIds, createdAt: now, updatedAt: now });
+		}
+
+		const [active] = await tx
+			.select({ id: gtoSession.id })
+			.from(gtoSession)
+			.where(eq(gtoSession.status, 'active'))
+			.orderBy(desc(gtoSession.createdAt), desc(sql`rowid`))
+			.limit(1);
+		if (!active) return;
+
+		const existing = await tx.query.gtoSessionParticipant.findFirst({
+			where: (fields, { and, eq }) =>
+				and(eq(fields.userId, userId), eq(fields.gtoSessionId, active.id))
+		});
+		if (!existing) {
+			await insertParticipant(tx, active.id, userId, gtoId);
+		} else if (!existing.gtoId) {
+			await tx
+				.update(gtoSessionParticipant)
+				.set({ gtoId })
+				.where(eq(gtoSessionParticipant.id, existing.id));
+		}
+	});
 }
 
 // ─── Words cooldown ───────────────────────────────────────────────────

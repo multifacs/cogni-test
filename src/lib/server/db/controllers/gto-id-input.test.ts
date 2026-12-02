@@ -3,7 +3,6 @@
  * Uses an in-memory LibSQL database with live Drizzle ORM.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { sql } from 'drizzle-orm';
 import { user, profileSurvey } from '$lib/server/db/schema';
 import { gtoSession, gtoSessionParticipant, gtoEditableMetric } from '$lib/server/db/models/gto';
 
@@ -25,8 +24,8 @@ vi.mock('$lib/server/db', async () => {
 });
 
 import { db } from '$lib/server/db';
-import { autoAddToLatestActiveSession, setGtoIdAndAutoAdd, addParticipant } from './gto';
-import { getProfileSurvey, updateProfileSurvey } from './survey';
+import { setGtoIdAndAutoAdd, addParticipant, resolveParticipantGtoId } from './gto';
+import { getProfileSurvey } from './survey';
 
 async function seedUser(id: string) {
 	await db.insert(user).values({
@@ -70,117 +69,78 @@ beforeEach(async () => {
 	await db.delete(profileSurvey);
 	await db.delete(user);
 });
-describe('autoAddToLatestActiveSession', () => {
-	it('silently returns when no active session exists', async () => {
-		await seedUser('u1');
-		await expect(autoAddToLatestActiveSession('u1')).resolves.toBeUndefined();
-	});
-
-	it('adds participant when active session exists and user is not yet a participant', async () => {
-		await seedUser('u2');
-		const sessionId = await seedActiveSession('Session A');
-
-		await autoAddToLatestActiveSession('u2');
-
-		const participants = await db
-			.select()
-			.from(gtoSessionParticipant)
-			.where(sql`${gtoSessionParticipant.userId} = 'u2'`);
-		expect(participants).toHaveLength(1);
-		expect(participants[0].gtoSessionId).toBe(sessionId);
-	});
-
-	it('does NOT add participant if user is already in the session', async () => {
-		await seedUser('u3');
-		const sessionId = await seedActiveSession('Session B');
-		await addParticipant(sessionId, 'u3');
-
-		await autoAddToLatestActiveSession('u3');
-
-		const participants = await db
-			.select()
-			.from(gtoSessionParticipant)
-			.where(sql`${gtoSessionParticipant.userId} = 'u3'`);
-		expect(participants).toHaveLength(1);
-	});
-
-	it('adds to the latest active session when multiple exist', async () => {
-		await seedUser('u4');
-		const olderId = await seedActiveSession('Older');
-		await new Promise((resolve) => setTimeout(resolve, 50));
-		const newerId = await seedActiveSession('Newer');
-
-		await autoAddToLatestActiveSession('u4');
-
-		const participants = await db
-			.select()
-			.from(gtoSessionParticipant)
-			.where(sql`${gtoSessionParticipant.userId} = 'u4'`);
-		expect(participants).toHaveLength(1);
-		expect(participants[0].gtoSessionId).toBe(newerId);
-	});
-});
-
 describe('setGtoIdAndAutoAdd', () => {
-	beforeEach(async () => {
-		await db.delete(gtoEditableMetric);
-		await db.delete(gtoSessionParticipant);
-		await db.delete(gtoSession);
-		await db.delete(profileSurvey);
-		await db.delete(user);
+	it('keeps the previous ID on legacy participation and pins the new ID to the latest active session', async () => {
+		await seedUser('u1');
+		await seedProfileSurvey('u1', { gtoId: 'OLD' });
+		const [completed] = await db
+			.insert(gtoSession)
+			.values({
+				name: 'Completed',
+				status: 'completed'
+			})
+			.returning();
+		await db.insert(gtoSessionParticipant).values({ gtoSessionId: completed.id, userId: 'u1' });
+		await seedActiveSession('Older');
+		const latest = await seedActiveSession('Latest');
+
+		expect(resolveParticipantGtoId(null, await getProfileSurvey('u1'))).toBe('OLD');
+		await setGtoIdAndAutoAdd('u1', 'NEW');
+		await setGtoIdAndAutoAdd('u1', 'NEW');
+		await setGtoIdAndAutoAdd('u1', 'OLD');
+
+		expect(await getProfileSurvey('u1')).toMatchObject({
+			gtoId: 'OLD',
+			gtoIds: ['OLD', 'NEW']
+		});
+		const participants = await db.select().from(gtoSessionParticipant);
+		expect(participants.map(({ gtoSessionId, gtoId }) => ({ gtoSessionId, gtoId }))).toEqual([
+			{ gtoSessionId: completed.id, gtoId: 'OLD' },
+			{ gtoSessionId: latest, gtoId: 'NEW' }
+		]);
+		expect(await db.select().from(gtoEditableMetric)).toHaveLength(1);
 	});
 
-	it('returns "already-set" when existing gtoId is present and does NOT call updateProfileSurvey', async () => {
-		await seedUser('u5');
-		await seedProfileSurvey('u5', { gtoId: 'ABC123' });
+	it('stores the ID without joining paused or completed sessions', async () => {
+		await seedUser('u2');
+		await db.insert(gtoSession).values({ name: 'Paused', status: 'paused' });
+		await setGtoIdAndAutoAdd('u2', 'FIRST');
 
-		const updateSpy = vi.fn(updateProfileSurvey);
-
-		const result = await setGtoIdAndAutoAdd('u5', 'NEW');
-		expect(result).toBe('already-set');
-
-		const surveyAfter = await getProfileSurvey('u5');
-		expect(surveyAfter?.gtoId).toBe('ABC123');
+		expect(await getProfileSurvey('u2')).toMatchObject({ gtoId: 'FIRST', gtoIds: ['FIRST'] });
+		expect(await db.select().from(gtoSessionParticipant)).toEqual([]);
 	});
 
-	it('returns "saved" and sets gtoId when it was previously empty', async () => {
-		await seedUser('u6');
-		await seedProfileSurvey('u6');
+	it('keeps old participations without a known ID unassigned after later ID changes', async () => {
+		await seedUser('u4');
+		const [completed] = await db
+			.insert(gtoSession)
+			.values({ name: 'Completed', status: 'completed' })
+			.returning();
+		await addParticipant(completed.id, 'u4');
 
-		const result = await setGtoIdAndAutoAdd('u6', 'XYZ789');
-		expect(result).toBe('saved');
+		await setGtoIdAndAutoAdd('u4', 'FIRST');
+		await setGtoIdAndAutoAdd('u4', 'SECOND');
 
-		const surveyAfter = await getProfileSurvey('u6');
-		expect(surveyAfter?.gtoId).toBe('XYZ789');
+		const [participant] = await db.select().from(gtoSessionParticipant);
+		expect(participant.gtoId).toBeNull();
+		expect(resolveParticipantGtoId(participant.gtoId, await getProfileSurvey('u4'))).toBeNull();
 	});
 
-	it('auto-adds to latest active session when returning "saved"', async () => {
-		await seedUser('u7');
-		await seedProfileSurvey('u7');
-		const sessionId = await seedActiveSession('Active Sess');
+	it('assigns the first ID to an existing active participation without replacing its progress', async () => {
+		await seedUser('u3');
+		const sessionId = await seedActiveSession('Active');
+		const participantId = await addParticipant(sessionId, 'u3');
+		await db.update(gtoSessionParticipant).set({ currentTestIndex: 2 });
 
-		await setGtoIdAndAutoAdd('u7', 'GTO001');
+		await setGtoIdAndAutoAdd('u3', 'FIRST');
+		await setGtoIdAndAutoAdd('u3', 'SECOND');
 
-		const participants = await db
-			.select()
-			.from(gtoSessionParticipant)
-			.where(sql`${gtoSessionParticipant.userId} = 'u7'`);
+		const participants = await db.select().from(gtoSessionParticipant);
 		expect(participants).toHaveLength(1);
-		expect(participants[0].gtoSessionId).toBe(sessionId);
-	});
-
-	it('does NOT call addParticipant a second time if user already participated', async () => {
-		await seedUser('u8');
-		await seedProfileSurvey('u8');
-		const sessionId = await seedActiveSession('Active Sess 2');
-		await addParticipant(sessionId, 'u8');
-
-		await setGtoIdAndAutoAdd('u8', 'GTO002');
-
-		const participants = await db
-			.select()
-			.from(gtoSessionParticipant)
-			.where(sql`${gtoSessionParticipant.userId} = 'u8'`);
-		expect(participants).toHaveLength(1);
+		expect(participants[0]).toMatchObject({
+			id: participantId,
+			gtoId: 'FIRST',
+			currentTestIndex: 2
+		});
 	});
 });

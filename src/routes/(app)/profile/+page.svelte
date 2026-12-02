@@ -4,7 +4,9 @@
 	import * as m from '$lib/paraglide/messages.js';
 	import { userStore } from '$lib/stores/user';
 	import Button from '$lib/components/ui/Button.svelte';
+	import GtoIdForm from '$lib/components/ui/GtoIdForm.svelte';
 	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import { pushService } from '$lib/pushService';
 	import { isSubscribed } from '$lib/utils/push';
@@ -12,10 +14,12 @@
 	import CognitiveSkillsChart from '$lib/components/ui/CognitiveSkillsChart.svelte';
 
 	let {
-		data
+		data,
+		form
 	}: {
 		data: {
 			predictedAge: number | null;
+			profileSurvey?: { gtoId?: string | null; gtoIds?: string[] | null } | null;
 			lastDay?: string;
 			trendEnd?: string;
 			trends?: Record<string, import('$lib/cognitive/daily').SkillPoint[]>;
@@ -23,6 +27,7 @@
 			streak?: number;
 			cognitiveSkills?: import('$lib/cognitive/daily').SkillState[];
 		};
+		form?: { error?: string; gtoIdSaved?: boolean } | null;
 	} = $props();
 	const user = $derived($userStore);
 	const headerContext = getContext<{ value: string }>('headerText');
@@ -155,6 +160,16 @@
 						<Button color="green" goto="/questionary">{m.profile_go_to_survey()}</Button>
 					</div>
 
+					<div class="glass-card flex flex-col gap-3 p-6">
+						<p class="text-sm">{m.gto_id_session_hint()}</p>
+						<GtoIdForm
+							currentId={data.profileSurvey?.gtoId}
+							savedIds={data.profileSurvey?.gtoIds}
+							error={form?.error}
+						/>
+						{#if form?.gtoIdSaved}<p role="status">{m.gto_id_saved()}</p>{/if}
+					</div>
+
 					<CognitiveSkillsChart
 						skills={data.cognitiveSkills ?? []}
 						trends={data.trends}
@@ -173,7 +188,7 @@
 							title={m.profile_metric_date()}
 							value={data.lastDay?.split('-').reverse().join('.')}
 						/>
-						<a href="/profile/series"
+						<a href={resolve('/profile/series')}
 							><MetricTile title={m.profile_metric_streak()} value={data.streak} /></a
 						>
 					</div>
