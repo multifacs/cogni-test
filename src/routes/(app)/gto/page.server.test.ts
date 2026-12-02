@@ -112,6 +112,24 @@ describe('(app) gto +page.server saveGtoId action', () => {
 		expect(setGtoIdAndAutoAdd).toHaveBeenCalledWith('user-1', 'ABC123');
 	});
 
+	it('saves the trimmed email together with the ID', async () => {
+		const { actions } = await import('./+page.server');
+		await expect(
+			(actions as Actions).saveGtoId(
+				makeActionEvent({ gtoId: 'ABC123', email: ' person@example.org ' })
+			)
+		).resolves.toEqual({ gtoIdSaved: true });
+		expect(setGtoIdAndAutoAdd).toHaveBeenCalledWith('user-1', 'ABC123', 'person@example.org');
+	});
+
+	it('rejects invalid email before saving', async () => {
+		const { actions } = await import('./+page.server');
+		await expect(
+			(actions as Actions).saveGtoId(makeActionEvent({ gtoId: 'ABC123', email: 'bad' }))
+		).resolves.toMatchObject({ status: 400 });
+		expect(setGtoIdAndAutoAdd).not.toHaveBeenCalled();
+	});
+
 	it('returns fail(400) when gtoId is empty and does NOT call setGtoIdAndAutoAdd', async () => {
 		const { actions } = await import('./+page.server');
 		const result = await (actions as Actions).saveGtoId(makeActionEvent({ gtoId: '' }));

@@ -5,12 +5,14 @@
 
 	let {
 		currentId = null,
+		currentEmail = null,
 		savedIds = [],
 		hideLabel = false,
 		error = undefined,
 		onSaved = undefined
 	}: {
 		currentId?: string | null;
+		currentEmail?: string | null;
 		savedIds?: string[] | null;
 		hideLabel?: boolean;
 		error?: string;
@@ -53,6 +55,16 @@
 			{/each}
 		</datalist>
 	{/if}
+	<label class="flex flex-col gap-3 text-sm font-medium">
+		{m.gto_email_label()}
+		<input
+			name="email"
+			type="email"
+			autocomplete="email"
+			value={currentEmail ?? ''}
+			class="rounded-lg border border-(--main-accent-color)/20 px-3 py-2 text-sm font-normal text-(--main-accent-color) placeholder-gray-400 focus:border-(--main-accent-color) focus:ring-1 focus:ring-(--main-accent-color) focus:outline-hidden"
+		/>
+	</label>
 	{#if error}
 		<p role="alert" class="text-sm text-(--error-color)">{error}</p>
 	{/if}

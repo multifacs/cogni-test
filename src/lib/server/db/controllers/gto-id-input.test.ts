@@ -110,6 +110,16 @@ describe('setGtoIdAndAutoAdd', () => {
 		expect(await db.select().from(gtoSessionParticipant)).toEqual([]);
 	});
 
+	it('keeps email when omitted and clears it when the submitted field is empty', async () => {
+		await seedUser('contact');
+		await setGtoIdAndAutoAdd('contact', 'FIRST', 'person@example.org');
+		await setGtoIdAndAutoAdd('contact', 'SECOND');
+		expect(await getProfileSurvey('contact')).toMatchObject({ email: 'person@example.org' });
+
+		await setGtoIdAndAutoAdd('contact', 'SECOND', null);
+		expect(await getProfileSurvey('contact')).toMatchObject({ email: null });
+	});
+
 	it('keeps old participations without a known ID unassigned after later ID changes', async () => {
 		await seedUser('u4');
 		const [completed] = await db

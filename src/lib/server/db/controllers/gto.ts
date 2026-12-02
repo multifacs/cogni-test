@@ -1637,7 +1637,7 @@ export function resolveParticipantGtoId(
 	return gtoId ?? (survey?.gtoIds === null ? survey.gtoId : null);
 }
 
-export async function setGtoIdAndAutoAdd(userId: string, gtoId: string): Promise<void> {
+export async function setGtoIdAndAutoAdd(userId: string, gtoId: string, email?: string | null): Promise<void> {
 	await db.transaction(async (tx) => {
 		const previous = await tx.query.profileSurvey.findFirst({
 			where: (fields, { eq }) => eq(fields.userId, userId)
@@ -1667,12 +1667,12 @@ export async function setGtoIdAndAutoAdd(userId: string, gtoId: string): Promise
 		if (previous) {
 			await tx
 				.update(profileSurvey)
-				.set({ gtoId, gtoIds, updatedAt: now })
+				.set({ gtoId, gtoIds, email, updatedAt: now })
 				.where(eq(profileSurvey.id, previous.id));
 		} else {
 			await tx
 				.insert(profileSurvey)
-				.values({ userId, gtoId, gtoIds, createdAt: now, updatedAt: now });
+				.values({ userId, gtoId, gtoIds, email, createdAt: now, updatedAt: now });
 		}
 
 		const [active] = await tx

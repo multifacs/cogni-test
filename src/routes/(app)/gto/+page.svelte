@@ -149,7 +149,7 @@
 				<p class="text-center text-sm text-(--main-text-color)/80">
 					{m.gto_id_hint()}
 				</p>
-				<GtoIdForm hideLabel error={form?.error} />
+				<GtoIdForm hideLabel currentEmail={data.profileSurvey?.email} error={form?.error} />
 			</div>
 		{:else}
 			<div class="mx-auto mb-3 flex w-full max-w-3xl flex-col gap-3 sm:mb-5">
@@ -166,6 +166,7 @@
 						<p class="text-sm">{m.gto_id_session_hint()}</p>
 						<GtoIdForm
 							currentId={data.profileSurvey.gtoId}
+							currentEmail={data.profileSurvey.email}
 							savedIds={data.profileSurvey.gtoIds}
 							error={form?.error}
 							onSaved={() => (editingId = false)}

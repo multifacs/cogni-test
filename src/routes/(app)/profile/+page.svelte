@@ -19,7 +19,7 @@
 	}: {
 		data: {
 			predictedAge: number | null;
-			profileSurvey?: { gtoId?: string | null; gtoIds?: string[] | null } | null;
+			profileSurvey?: { gtoId?: string | null; gtoIds?: string[] | null; email?: string | null } | null;
 			lastDay?: string;
 			trendEnd?: string;
 			trends?: Record<string, import('$lib/cognitive/daily').SkillPoint[]>;
@@ -119,55 +119,58 @@
 		{#if u && u.id}
 			<div class="flex w-full flex-col items-center justify-center">
 				<div class="flex w-full max-w-5xl flex-col gap-4 sm:gap-6">
-					<!-- Identity -->
-					<div class="glass-card flex flex-col gap-4 p-6 sm:gap-6">
-						<div class="flex items-center gap-4 sm:gap-6">
-							<div
-								style={avatarStyle(u.id)}
-								class="flex
-									h-16
-									w-16
-									shrink-0
-									items-center
-									justify-center
-									rounded-[50%]
-									bg-(--avatar-bg-color)
-									text-2xl
-									font-bold
-									text-(--avatar-text-color)
-									uppercase
-									max-sm:h-14
-									max-sm:w-14
-									max-sm:text-xl
-									"
-							>
-								{getInitials(u.firstname, u.lastname)}
+					<div class="profile-panels glass-card contents lg:grid lg:grid-cols-2">
+						<!-- Identity -->
+						<div class="glass-card flex min-w-0 flex-col gap-4 p-6 sm:gap-6">
+							<div class="flex items-center gap-4 sm:gap-6">
+								<div
+									style={avatarStyle(u.id)}
+									class="flex
+										h-16
+										w-16
+										shrink-0
+										items-center
+										justify-center
+										rounded-[50%]
+										bg-(--avatar-bg-color)
+										text-2xl
+										font-bold
+										text-(--avatar-text-color)
+										uppercase
+										max-sm:h-14
+										max-sm:w-14
+										max-sm:text-xl
+										"
+								>
+									{getInitials(u.firstname, u.lastname)}
+								</div>
+								<div class="identity-text">
+									<h2 class="text-3xl font-extrabold max-sm:text-2xl">
+										{displayName(u.firstname)}
+										{displayName(u.lastname)}
+									</h2>
+									<p class="text-base opacity-80">
+										{formatAge(u.birthday)}
+										{pluralAge(formatAge(u.birthday))}
+									</p>
+								</div>
 							</div>
-							<div class="identity-text">
-								<h2 class="text-3xl font-extrabold max-sm:text-2xl">
-									{displayName(u.firstname)}
-									{displayName(u.lastname)}
-								</h2>
-								<p class="text-base opacity-80">
-									{formatAge(u.birthday)}
-									{pluralAge(formatAge(u.birthday))}
-								</p>
-							</div>
+							<p class="text-sm text-gray-500">
+								{m.profile_fill_survey()}
+							</p>
+							<Button color="green" goto="/questionary">{m.profile_go_to_survey()}</Button>
 						</div>
-						<p class="text-sm text-gray-500">
-							{m.profile_fill_survey()}
-						</p>
-						<Button color="green" goto="/questionary">{m.profile_go_to_survey()}</Button>
-					</div>
 
-					<div class="glass-card flex flex-col gap-3 p-6">
-						<p class="text-sm">{m.gto_id_session_hint()}</p>
-						<GtoIdForm
-							currentId={data.profileSurvey?.gtoId}
-							savedIds={data.profileSurvey?.gtoIds}
-							error={form?.error}
-						/>
-						{#if form?.gtoIdSaved}<p role="status">{m.gto_id_saved()}</p>{/if}
+						<div class="glass-card flex min-w-0 flex-col gap-3 p-6 lg:rounded-none lg:border-l lg:border-(--main-accent-color)/15">
+							<p class="text-sm">{m.gto_id_session_hint()}</p>
+							<GtoIdForm
+								currentId={data.profileSurvey?.gtoId}
+								currentEmail={data.profileSurvey?.email}
+								savedIds={data.profileSurvey?.gtoIds}
+								error={form?.error}
+							/>
+							{#if form?.gtoIdSaved}<p role="status">{m.gto_id_saved()}</p>{/if}
+						</div>
 					</div>
 
 					<CognitiveSkillsChart
@@ -233,3 +236,13 @@
 		</div>
 	{/await}
 </main>
+
+<style>
+	@media (width >= 64rem) {
+		.profile-panels > .glass-card {
+			background: transparent;
+			backdrop-filter: none;
+			box-shadow: none;
+		}
+	}
+</style>
