@@ -1,6 +1,7 @@
 <!-- src/routes/profile/+page.svelte -->
 <script lang="ts">
 	import { getContext, onMount } from 'svelte';
+	import * as m from '$lib/paraglide/messages.js';
 	import { userStore } from '$lib/stores/user';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { enhance } from '$app/forms';
@@ -30,7 +31,7 @@
 	let subscribeError = $state('');
 	onMount(async () => {
 		if (headerContext) {
-			headerContext.value = 'Профиль';
+			headerContext.value = m.profile_title();
 		}
 		subscribed = await isSubscribed();
 	});
@@ -55,14 +56,14 @@
 	function pluralAge(n: number): string {
 		const n10 = n % 10;
 		const n100 = n % 100;
-		if (n10 === 1 && n100 !== 11) return 'год';
-		if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return 'года';
-		return 'лет';
+		if (n10 === 1 && n100 !== 11) return m.age_year();
+		if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return m.age_year_few();
+		return m.age_year_many();
 	}
 
 	// Names are stored uppercase in the DB — display as-is, no re-casing
 	function displayName(str: string): string {
-		return str || 'Пользователь';
+		return str || m.home_default_name();
 	}
 
 	function getInitials(firstname?: string, lastname?: string): string {
@@ -88,7 +89,7 @@
 			subscribed = true;
 		} catch (error) {
 			console.error('Failed to subscribe:', error);
-			subscribeError = 'Не удалось подписаться. Попробуйте ещё раз.';
+			subscribeError = m.profile_subscribe_failed();
 		} finally {
 			showSpinner = false;
 		}
@@ -107,7 +108,7 @@
 <main class="main flex flex-col items-center justify-center-safe gap-4 sm:gap-6">
 	{#await user}
 		<div class="flex justify-center p-8">
-			<p>Загрузка...</p>
+			<p>{m.loading()}</p>
 		</div>
 	{:then u}
 		{#if u && u.id}
@@ -149,9 +150,9 @@
 							</div>
 						</div>
 						<p class="text-sm text-gray-500">
-							Заполните анкету, чтобы сделать результаты диагностики точнее
+							{m.profile_fill_survey()}
 						</p>
-						<Button color="green" goto="/questionary">Перейти к анкете</Button>
+						<Button color="green" goto="/questionary">{m.profile_go_to_survey()}</Button>
 					</div>
 
 					<CognitiveSkillsChart
@@ -163,17 +164,17 @@
 					<!-- Metrics -->
 					<div class="grid grid-cols-3 gap-4 max-sm:grid-cols-[repeat(2,1fr)] sm:gap-6">
 						<MetricTile
-							title="Когн. возраст"
+							title={m.profile_metric_age()}
 							value={data.predictedAge !== null && data.predictedAge !== undefined
 								? `${Math.round(data.predictedAge)} ${pluralAge(Math.round(data.predictedAge))}`
 								: undefined}
 						/>
 						<MetricTile
-							title="Дата проверки"
+							title={m.profile_metric_date()}
 							value={data.lastDay?.split('-').reverse().join('.')}
 						/>
 						<a href="/profile/series"
-							><MetricTile title="Серия" value={data.streak} /></a
+							><MetricTile title={m.profile_metric_streak()} value={data.streak} /></a
 						>
 					</div>
 
@@ -182,17 +183,17 @@
 						<div class="flex items-center gap-3 max-sm:w-full">
 							{#if subscribed}
 								<Button color="blue" onclick={unsubscribe} class="max-sm:w-full">
-									Отписаться от уведомлений
+									{m.action_unsubscribe()}
 								</Button>
 							{:else}
 								{#if showSpinner}
 									<div class="flex items-center justify-center gap-2">
 										<Spinner />
-										<p class="text-sm">Подписываемся…</p>
+										<p class="text-sm">{m.profile_subscribing()}</p>
 									</div>
 								{:else}
 									<Button color="green" onclick={subscribe} class="max-sm:w-full"
-										>Подписаться на уведомления</Button
+										>{m.action_subscribe_notifications()}</Button
 									>
 								{/if}
 							{/if}
@@ -201,19 +202,19 @@
 							{/if}
 						</div>
 						<form method="POST" action="/?/logout" use:enhance>
-							<Button color="red" class="max-sm:w-full" type="submit">Выйти</Button>
+							<Button color="red" class="max-sm:w-full" type="submit">{m.action_logout()}</Button>
 						</form>
 					</div>
 				</div>
 			</div>
 		{:else}
 			<div class="flex justify-center p-8">
-				<p class="text-red-500">Пользователь не найден. Возможно, вы не вошли в систему.</p>
+				<p class="text-red-500">{m.profile_user_missing()}</p>
 			</div>
 		{/if}
 	{:catch}
 		<div class="flex justify-center p-8">
-			<p class="text-red-500">Не удалось загрузить профиль. Попробуйте обновить страницу.</p>
+			<p class="text-red-500">{m.profile_load_failed()}</p>
 		</div>
 	{/await}
 </main>

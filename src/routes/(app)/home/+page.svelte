@@ -9,6 +9,8 @@
 	import { userStore } from '$lib/stores/user';
 	import AgeCard from '$lib/components/ui/AgeCard.svelte';
 	import RecommendationCard from '$lib/components/ui/RecommendationCard.svelte';
+	import * as m from '$lib/paraglide/messages.js';
+	import type { LocalizedString } from '$lib/paraglide/runtime';
 	import CognitiveSkillsChart from '$lib/components/ui/CognitiveSkillsChart.svelte';
 	import { resolve } from '$app/paths';
 	import { requestStreamingStart } from '$lib/stores/streaming.svelte';
@@ -20,8 +22,8 @@
 
 	let { data } = $props();
 
-	function capitalize(str: string): string {
-		if (!str) return 'Пользователь';
+	function capitalize(str: LocalizedString | string): string {
+		if (!str) return str;
 		return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
 	}
 
@@ -29,8 +31,8 @@
 	let showInstallButton = $state(true);
 	let showInstallModal = $state(false);
 	let undiagnosed = $state(false);
-	let userName = $state('Пользователь');
-	let greeting = $state('Добрый день');
+	let userName = $state<string>(m.home_default_name());
+	let greeting = $state<string>(m.home_greeting_afternoon());
 	let realAge = $state<number | null>(null);
 
 	const headerContext = getContext<{ value: string }>('headerText');
@@ -38,14 +40,14 @@
 	function updateGreetingAndHeader() {
 		const hour = new Date().getHours();
 		let newGreeting;
-		if (hour < 12) newGreeting = 'Доброе утро';
-		else if (hour < 18) newGreeting = 'Добрый день';
-		else newGreeting = 'Добрый вечер';
+		if (hour < 12) newGreeting = m.home_greeting_morning();
+		else if (hour < 18) newGreeting = m.home_greeting_afternoon();
+		else newGreeting = m.home_greeting_evening();
 
 		greeting = newGreeting;
 
 		if (headerContext) {
-			headerContext.value = `${greeting}, ${userName}!`;
+			headerContext.value = m.home_greeting_header({ greeting, name: userName });
 		}
 	}
 
@@ -75,7 +77,7 @@
 		updateGreetingAndHeader();
 		const unsubscribeUser = userStore.subscribe((user) => {
 			if (user) {
-				const rawName = user.firstname || 'пользователь';
+				const rawName = user.firstname || m.home_default_name();
 				userName = capitalize(rawName);
 
 				const userBirthday = user.birthday || null;
@@ -150,11 +152,11 @@
 				</div>
 				<div class="skills-slot flex min-w-0 flex-col gap-4 sm:gap-6">
 					<RecommendationCard
-						title="Совет дня"
-						text="Статья: как физическая активность влияет на память"
+						title={m.home_tip_title()}
+						text={m.home_tip_text()}
 						icon="/icons/book-open.svg"
 						goto="/materials"
-						button_text="Прочитать"
+						button_text={m.home_read_article()}
 					/>
 					<CognitiveSkillsChart skills={data.cognitiveSkills ?? []} preview />
 				</div>
@@ -163,9 +165,9 @@
 			{#if showInstallButton}
 				<div class="flex w-full max-w-xs flex-col gap-4 text-center">
 					<h3 class="text-center text-lg">
-						Вы также можете установить приложение на своем устройстве
+						{m.home_install_hint()}
 					</h3>
-					<Button color="green" onclick={handleInstall}>Установить приложение</Button>
+					<Button color="green" onclick={handleInstall}>{m.home_install_app()}</Button>
 				</div>
 			{/if}
 			{#if showInstallModal}
@@ -173,48 +175,42 @@
 					{#snippet header()}
 						<div class="flex flex-col gap-4">
 							<h2 class="text-center text-2xl">
-								Установка приложения на не chrome-based браузерах
+								{m.home_install_modal_title()}
 							</h2>
-							<p>Похоже, Вы используете firefox или safari.</p>
+							<p>{m.home_install_ff_safari()}</p>
 							<p>
-								Если Вы используете <b>Safari</b>, то вы можете установить
-								приложение на своем устройстве вручную.
+								{m.home_install_safari_manual_prefix()} <b>Safari</b>,
+								{m.home_install_safari_manual_suffix()}
 							</p>
 							<ol class="list-inside list-decimal">
 								<li>
-									<b>Нажмите «Поделиться»</b>: Найдите иконку "Поделиться"
-									(квадрат со стрелкой, смотрящей вверх) внизу или вверху экрана и
-									нажмите на нее.
+									<b>{m.home_install_share_label()}</b>{m.home_install_share_text()}
 								</li>
 								<li>
-									<b>Выберите «На экран «Домой»»:</b> В появившемся меню прокрутите
-									вниз и выберите этот пункт.
+									<b>{m.home_install_home_label()}</b>{m.home_install_home_text()}
 								</li>
 								<li>
-									<b>Подтвердите установку:</b> Задайте имя для ярлыка и нажмите Добавить
-									в правом верхнем углу.
+									<b>{m.home_install_confirm_label()}</b>{m.home_install_confirm_text()}
 								</li>
 								<li>
-									<b>Готово:</b> Иконка PWA появится на главном экране, и при нажатии
-									он будет запускаться как отдельное приложение.
+									<b>{m.home_install_done_label()}</b>{m.home_install_done_text()}
 								</li>
 							</ol>
 							<p class="">
-								<b>Firefox</b> не поддерживает установку pwa приложений. В этом случае
-								воспользуйтесь другим браузером.
+								<b>Firefox</b> {m.home_install_firefox_text()}
 							</p>
 						</div>
 					{/snippet}
 					<div class="flex flex-col gap-4">
 						<Button color="green" onclick={() => (showInstallModal = false)}
-							>Понятно</Button
+							>{m.home_action_got_it()}</Button
 						>
 						<Button
 							color="red"
 							onclick={() => {
 								localforage.setItem('showInstallButton', false);
 								showInstallModal = false;
-							}}>Больше не показывать</Button
+							}}>{m.home_action_dont_show()}</Button
 						>
 					</div>
 				</Modal>
@@ -223,12 +219,12 @@
 	{:else}
 		<div class="mx-auto flex w-full max-w-xs flex-col gap-4 text-center lg:shrink-0">
 			<h2 class="text-center">
-				Пройдите начальную диагностику, чтобы узнать свой когнитивный возраст.
+				{m.home_diagnosis_title()}
 			</h2>
 			<p class="text-base">
-				После этого Вам откроется тренажёр и много других интересных возможностей.
+				{m.home_diagnosis_text()}
 			</p>
-			<Button color="green" onclick={handleRunAll}>Пройти диагностику</Button>
+			<Button color="green" onclick={handleRunAll}>{m.home_action_run_diagnosis()}</Button>
 		</div>
 	{/if}
 </main>
