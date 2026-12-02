@@ -5,6 +5,7 @@ import { hasCompletedClassification } from '$lib/server/db/controllers/classific
 import { getTestSessionCounts } from '$lib/server/db/controllers/test';
 import { tests } from '$lib/tests';
 import { fullFlow } from '../questionary/flows';
+import * as m from '$lib/paraglide/messages.js';
 import type { PageServerLoad } from './$types';
 
 export type AiStageStatus = 'done' | 'next' | 'locked';
@@ -70,29 +71,29 @@ export const load: PageServerLoad = async ({ cookies, parent }) => {
 	const stages: AiStage[] = [
 		{
 			id: 'survey',
-			title: 'Анкета',
-			description: 'Заполните базовую анкету о себе',
+			title: m.ai_stage_survey_title(),
+			description: m.ai_stage_survey_desc(),
 			href: '/questionary?from=ai',
 			status: 'locked'
 		},
 		{
 			id: 'ai-life',
-			title: 'ИИ в жизни',
-			description: 'Анкета о взаимодействии с ИИ',
+			title: m.ai_stage_ailife_title(),
+			description: m.ai_stage_ailife_desc(),
 			href: '/ai/ai-life',
 			status: 'locked'
 		},
 		{
 			id: 'tests',
-			title: 'Диагностика',
-			description: 'Все 6 когнитивных тестов',
+			title: m.ai_stage_tests_title(),
+			description: m.ai_stage_tests_desc(),
 			href: '/tests?from=ai',
 			status: 'locked'
 		},
 		{
 			id: 'classification',
-			title: 'Классификация',
-			description: 'Тест на классификацию',
+			title: m.ai_stage_classification_title(),
+			description: m.ai_stage_classification_desc(),
 			href: '/ai/classification',
 			status: 'locked'
 		}

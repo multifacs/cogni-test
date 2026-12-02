@@ -1,5 +1,6 @@
 <script lang="ts">
 	import HelpTooltip from '$lib/components/ui/HelpTooltip.svelte';
+	import * as msg from '$lib/paraglide/messages.js';
 	import AttemptScore from '$lib/components/charts/AttemptScore.svelte';
 	import { computeSessionScore, type AttemptLike } from '$lib/shared/session-score';
 	import { evaluateNBackRows } from '$lib/exercises/nback-stream/quality';
@@ -77,8 +78,8 @@
 		meta: Record<string, string> | null
 	) {
 		if (meta?.end_reason === 'technical_error')
-			return 'Попытка завершилась из-за технического сбоя.';
-		if (meta?.end_reason === 'aborted') return 'Попытка была прервана.';
+			return msg.exr_attempt_technical();
+		if (meta?.end_reason === 'aborted') return msg.exr_attempt_aborted();
 		if (isProtocolType(slug))
 			return evaluateProtocol(
 				slug,
@@ -91,9 +92,9 @@
 	}
 
 	function difficultyLabel(key: string): string {
-		if (key === 'easy') return 'Легкий';
-		if (key === 'medium') return 'Средний';
-		if (key === 'hard') return 'Сложный';
+		if (key === 'easy') return msg.exr_difficulty_easy();
+		if (key === 'medium') return msg.exr_difficulty_medium();
+		if (key === 'hard') return msg.exr_difficulty_hard();
 		return key;
 	}
 </script>
@@ -159,54 +160,54 @@
 							{#if playedInDailyTraining}
 								<span
 									class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900"
-									>Тренировка дня</span
+									>{msg.exr_daily_training()}</span>
 								>
 							{/if}
 							{#if result.pending}
 								<span
 									class="inline-block h-2.5 w-2.5 rounded-full bg-red-500"
-									title="Ожидает загрузки"
-									aria-label="Ожидает загрузки"
+									title={msg.exr_awaiting_upload()}
+									aria-label={msg.exr_awaiting_upload()}
 								></span>
 							{:else if !isValid}
 								<span
 									class={`inline-block h-2.5 w-2.5 rounded-full ${protocol ? 'bg-amber-500' : 'bg-red-500'}`}
 									title={protocol
-										? 'Не включается в профиль'
-										: 'Недействительные результаты'}
+										? msg.exr_not_in_profile()
+										: msg.exr_invalid_results()}
 									aria-label={protocol
-										? 'Не включается в профиль'
-										: 'Недействительные результаты'}
+										? msg.exr_not_in_profile()
+										: msg.exr_invalid_results()}
 								></span>
 							{:else}
 								<span
 									class="inline-block h-2.5 w-2.5 rounded-full bg-green-500"
-									title="Загружено"
-									aria-label="Загружено"
+									title={msg.exr_loaded()}
+									aria-label={msg.exr_loaded()}
 								></span>
 							{/if}
 							<span>
 								{openedSessionId === result.sessionId
-									? 'Попытка от ' + formatUserLocalDate(result.createdAt)
+									? msg.exr_attempt_from({ date: formatUserLocalDate(result.createdAt) })
 									: formatUserLocalDate(result.createdAt)}
 								{#if protocol}
 									<span
 										class="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700"
 										>{meta?.end_reason === 'aborted'
-											? 'Прервана'
+											? msg.exr_status_aborted()
 											: meta?.end_reason === 'technical_error'
-												? 'Техническая ошибка'
-												: 'Завершена'}</span
+												? msg.exr_status_technical()
+												: msg.exr_status_completed()}</span
 									>
 									{#if !isValid}<span
 											class="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800"
-											>Не включается в профиль</span
+											>{msg.exr_not_in_profile()}</span
 										>{/if}
 								{:else if !isValid}
 									<span
 										class="inline-flex cursor-help items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-500"
 										title={legacyReason ?? undefined}
-										>Недействительные результаты</span
+										>{msg.exr_invalid_results()}</span
 									>
 								{/if}
 							</span>
@@ -253,8 +254,8 @@
 					</button>
 					{#if playedInDailyTraining}
 						<HelpTooltip
-							label="Что означает золотая отметка"
-							text="Эта попытка была пройдена в ежедневной тренировке. Если она зачтена, её результат учитывается в диаграмме когнитивных навыков."
+							label={msg.exr_gold_mark_label()}
+							text={msg.exr_gold_mark_text()}
 						/>
 					{/if}
 				</div>
@@ -280,20 +281,20 @@
 						<AttemptInvalidReason
 							reason={legacyReason ??
 								invalidReason(result.attempts, meta) ??
-								'Для этой попытки точная причина недоступна.'}
+								msg.exr_reason_unavailable()}
 						/>
 					{/if}
 				{/if}
 			</div>
 		{/each}
 	{:else}
-		<h1 class="text-center">Попыток нет</h1>
+		<h1 class="text-center">{msg.exr_no_attempts()}</h1>
 	{/if}
 </main>
 
 <section class="low-content grid w-full grid-cols-2 gap-4">
-	<Button color="red" goto="/exercises/{slug}">Назад</Button>
+	<Button color="red" goto="/exercises/{slug}">{msg.exr_back()}</Button>
 	<Button color="blue" goto="/exercises/{slug}/playground"
-		>{isProtocolType(slug) ? 'Пройти ещё раз' : 'Пройти снова'}</Button
+		>{isProtocolType(slug) ? msg.exr_retake_protocol() : msg.exr_retake()}</Button
 	>
 </section>

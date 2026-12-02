@@ -3,6 +3,7 @@
 	import { getContext, onMount } from 'svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import type { AiStage } from './+page.server';
+	import * as msg from '$lib/paraglide/messages.js';
 
 	let { data } = $props();
 
@@ -13,7 +14,7 @@
 	let showModal = $state(false);
 
 	onMount(() => {
-		if (headerContext) headerContext.value = 'ИИ-влияние';
+		if (headerContext) headerContext.value = msg.ai_header();
 
 		// localStorage — только в браузере; показываем модалку один раз
 		if (data.allDone && !localStorage.getItem(AI_THANKS_SHOWN_KEY)) {
@@ -34,10 +35,9 @@
 	</div>
 
 	<div class="glass-card stages-card relative z-1 flex w-full max-w-2xl flex-col gap-6 p-6">
-		<h2 class="card-title">Влияние ИИ</h2>
+		<h2 class="card-title">{msg.ai_title()}</h2>
 		<p class="card-subtitle">
-			Пройдите все этапы, чтобы мы могли оценить, как искусственный интеллект влияет на
-			когнитивные способности
+			{msg.ai_subtitle()}
 		</p>
 
 		<ol class="stages-list">
@@ -47,7 +47,7 @@
 						<a
 							href={stage.href}
 							class="stage-link next"
-							aria-label={`Перейти: ${stage.title}`}
+							aria-label={`${msg.ai_go_to()}: ${stage.title}`}
 						>
 							<span class="stage-number">{index + 1}</span>
 							<span class="stage-info">
@@ -63,7 +63,7 @@
 						<a
 							href={stage.href}
 							class="stage-link done"
-							aria-label={`Пройти заново: ${stage.title}`}
+							aria-label={`${msg.ai_retake()}: ${stage.title}`}
 							onclick={() => localStorage.removeItem(AI_THANKS_SHOWN_KEY)}
 						>
 							<span class="stage-number">✓</span>
@@ -72,7 +72,7 @@
 								<span class="stage-description">{stage.description}</span>
 							</span>
 							<span class="stage-actions">
-								<span class="stage-badge">Пройдено</span>
+								<span class="stage-badge">{msg.ai_stage_done()}</span>
 							</span>
 						</a>
 					{:else}
@@ -83,7 +83,7 @@
 								<span class="stage-description">{stage.description}</span>
 							</span>
 							<span class="stage-actions">
-								<span class="stage-badge locked-badge">Заблокировано</span>
+								<span class="stage-badge locked-badge">{msg.ai_stage_locked()}</span>
 							</span>
 						</div>
 					{/if}
@@ -98,13 +98,13 @@
 		class="modal-overlay"
 		role="dialog"
 		aria-modal="true"
-		aria-label="Спасибо за прохождение"
+		aria-label={msg.ai_thanks_aria()}
 		onkeydown={(e) => e.key === 'Escape' && closeModal()}
 	>
 		<div class="glass-card modal-card flex flex-col items-center gap-6 p-8">
-			<h3 class="modal-title">Спасибо за прохождение!</h3>
-			<p class="modal-text">Вы завершили все этапы исследования ИИ-влияния.</p>
-			<Button color="green" onclick={closeModal}>Ок</Button>
+			<h3 class="modal-title">{msg.ai_thanks_title()}</h3>
+			<p class="modal-text">{msg.ai_thanks_text()}</p>
+			<Button color="green" onclick={closeModal}>{msg.ok()}</Button>
 		</div>
 	</div>
 {/if}

@@ -4,12 +4,13 @@
 	import type { PageProps } from './$types';
 	import { getContext, onMount } from 'svelte';
 	import { formatDate } from '../index';
+	import * as msg from '$lib/paraglide/messages.js';
 
 	const headerContext = getContext<{ value: string }>('headerText');
 
 	onMount(() => {
 		if (headerContext) {
-			headerContext.value = 'Сеты слов ГТО-М';
+			headerContext.value = msg.ws_header();
 		}
 	});
 
@@ -53,7 +54,7 @@
 			.map((w) => w.trim().toLowerCase())
 			.filter(Boolean);
 		if (words.length !== 5) {
-			createError = 'Нужно ровно 5 слов (через запятую)';
+			createError = msg.ws_need_5_words_comma();
 			return;
 		}
 		isCreating = true;
@@ -65,7 +66,7 @@
 			newWords = '';
 			await invalidateAll();
 		} catch {
-			createError = 'Ошибка создания сета';
+			createError = msg.ws_create_failed();
 		} finally {
 			isCreating = false;
 		}
@@ -81,7 +82,7 @@
 			await fetch('?/generate', { method: 'POST', body: form });
 			await invalidateAll();
 		} catch {
-			generateError = 'Ошибка генерации';
+			generateError = msg.ws_generate_failed();
 		} finally {
 			isGenerating = false;
 		}
@@ -93,7 +94,7 @@
 			.map((w) => w.trim().toLowerCase())
 			.filter(Boolean);
 		if (words.length !== 5) {
-			editError = 'Нужно ровно 5 слов';
+			editError = msg.ws_need_5_words();
 			return;
 		}
 		isSaving = true;
@@ -107,7 +108,7 @@
 			editWords = '';
 			await invalidateAll();
 		} catch {
-			editError = 'Ошибка сохранения';
+			editError = msg.ws_save_failed();
 		} finally {
 			isSaving = false;
 		}
@@ -122,7 +123,7 @@
 			await fetch('?/delete', { method: 'POST', body: form });
 			await invalidateAll();
 		} catch {
-			deleteError = 'Ошибка удаления';
+			deleteError = msg.ws_delete_failed();
 		} finally {
 			deletingId = null;
 		}
@@ -133,7 +134,7 @@
 	<div class="flex flex-col gap-6">
 		<!-- Generate random sets -->
 		<div class="flex flex-col gap-3 rounded-xl border border-gray-700 bg-white p-4">
-			<h2 class="text-center text-lg font-semibold">Сгенерировать случайные сеты</h2>
+			<h2 class="text-center text-lg font-semibold">{msg.ws_generate_title()}</h2>
 			{#if generateError}
 				<p class="rounded-lg bg-red-900/30 px-3 py-2 text-sm text-red-300">
 					{generateError}
@@ -141,7 +142,7 @@
 			{/if}
 			<div class="flex items-end gap-3">
 				<label class="flex flex-col gap-1">
-					<span class="text-xs">Количество сетов</span>
+					<span class="text-xs">{msg.ws_count_label()}</span>
 					<input
 						type="number"
 						min="1"
@@ -151,29 +152,29 @@
 					/>
 				</label>
 				<Button color="blue" onclick={handleGenerate} disabled={isGenerating}>
-					{isGenerating ? 'Генерация...' : 'Сгенерировать'}
+					{isGenerating ? msg.ws_generating() : msg.ws_generate()}
 				</Button>
 			</div>
 		</div>
 
 		<!-- Create manually -->
 		<div class="flex flex-col gap-3 rounded-xl border border-gray-700 bg-white p-4">
-			<h2 class="text-center text-lg font-semibold">Создать сет вручную</h2>
+			<h2 class="text-center text-lg font-semibold">{msg.ws_create_title()}</h2>
 			{#if createError}
 				<p class="rounded-lg bg-red-900/30 px-3 py-2 text-sm text-red-300">{createError}</p>
 			{/if}
 			<div class="flex flex-col gap-2">
 				<label class="flex flex-col gap-1">
-					<span class="text-xs">5 слов через запятую</span>
+					<span class="text-xs">{msg.ws_words_hint()}</span>
 					<input
 						type="text"
 						bind:value={newWords}
 						class="rounded-lg bg-[#E5E7EB] px-3 py-2 text-sm"
-						placeholder="слово1, слово2, слово3, слово4, слово5"
+						placeholder={msg.ws_words_placeholder()}
 					/>
 				</label>
 				<Button color="green" onclick={handleCreate} disabled={isCreating}>
-					{isCreating ? 'Создание...' : 'Создать'}
+					{isCreating ? msg.ws_creating() : msg.ws_create()}
 				</Button>
 			</div>
 		</div>
@@ -181,7 +182,7 @@
 		<!-- Existing sets -->
 		<div class="flex flex-col gap-3">
 			<div class="flex items-center gap-3">
-				<h2 class="text-center text-lg font-semibold">Существующие сеты</h2>
+				<h2 class="text-center text-lg font-semibold">{msg.ws_existing()}</h2>
 				<span class="text-sm text-gray-400">({data.wordSets.length})</span>
 			</div>
 
@@ -205,7 +206,7 @@
 							d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"
 						/>
 					</svg>
-					<p>Нет созданных сетов слов</p>
+					<p>{msg.ws_none()}</p>
 				</div>
 			{:else}
 				<div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -214,7 +215,7 @@
 							class="flex flex-col gap-3 rounded-xl border border-gray-700 bg-white p-4"
 						>
 							<div class="flex items-center justify-between">
-								<span class="text-sm font-semibold">Сет {ws.setNumber}</span>
+								<span class="text-sm font-semibold">{msg.gto_wordset_n({ number: String(ws.setNumber) })}</span>
 								<span class="text-xs text-gray-500">{formatDate(ws.createdAt)}</span
 								>
 							</div>
@@ -239,9 +240,9 @@
 										onclick={() => handleSaveEdit(ws.id)}
 										disabled={isSaving}
 									>
-										{isSaving ? 'Сохранение...' : 'Сохранить'}
+										{isSaving ? msg.ws_saving() : msg.action_save()}
 									</Button>
-									<Button color="gray" onclick={cancelEdit}>Отмена</Button>
+									<Button color="gray" onclick={cancelEdit}>{msg.action_cancel()}</Button>
 								</div>
 							{:else}
 								<!-- Display mode -->
@@ -258,7 +259,7 @@
 									<button
 										class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-gray-300 transition hover:text-gray-700"
 										onclick={() => startEdit(ws.id, ws.words)}
-										aria-label="Редактировать сет {ws.setNumber}"
+										aria-label={msg.ws_edit_aria({ n: String(ws.setNumber) })}
 									>
 										<svg
 											xmlns="http://www.w3.org/2000/svg"
@@ -270,13 +271,13 @@
 												d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"
 											/>
 										</svg>
-										Изменить
+										{msg.ws_change()}
 									</button>
 									<button
 										class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-red-300 transition hover:text-red-700 disabled:opacity-30"
 										disabled={deletingId === ws.id}
 										onclick={() => handleDelete(ws.id)}
-										aria-label="Удалить сет {ws.setNumber}"
+										aria-label={msg.ws_delete_aria({ n: String(ws.setNumber) })}
 									>
 										<svg
 											xmlns="http://www.w3.org/2000/svg"
@@ -290,7 +291,7 @@
 												clip-rule="evenodd"
 											/>
 										</svg>
-										Удалить
+										{msg.action_delete()}
 									</button>
 								</div>
 							{/if}
@@ -303,6 +304,6 @@
 </main>
 
 <section class="low-content flex items-center justify-center gap-3">
-	<Button color="red" goto="/admin">Админка</Button>
-	<Button color="purple" goto="/admin/gto">Сессии ГТО-М</Button>
+	<Button color="red" goto="/admin">{msg.admin_panel()}</Button>
+	<Button color="purple" goto="/admin/gto">{msg.admg_back_to_sessions()}</Button>
 </section>
