@@ -161,7 +161,7 @@
 							<Button color="green" goto="/questionary">{m.profile_go_to_survey()}</Button>
 						</div>
 
-						<div class="glass-card flex min-w-0 flex-col gap-3 p-6 lg:rounded-none lg:border-l lg:border-(--main-accent-color)/15">
+						<div class="glass-card flex min-w-0 flex-col gap-3 p-6 lg:border-l lg:border-(--main-accent-color)/15">
 							<p class="text-sm">{m.gto_id_session_hint()}</p>
 							<GtoIdForm
 								currentId={data.profileSurvey?.gtoId}
@@ -240,6 +240,7 @@
 <style>
 	@media (width >= 64rem) {
 		.profile-panels > .glass-card {
+			border-radius: 0;
 			background: transparent;
 			backdrop-filter: none;
 			box-shadow: none;
