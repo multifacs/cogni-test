@@ -1,5 +1,6 @@
 <!-- src/routes/questionary/components/TableRow.svelte -->
 <script lang="ts">
+	import * as msg from '$lib/paraglide/messages.js';
 	import type { Snippet } from 'svelte';
 	type CustomChoiceRow = { text: string; choice: string };
 
@@ -191,7 +192,7 @@
 				class:border-red-500={value == null}
 				class:border-2={value == null}
 				class:shadow-[0px_0px_5px_2px_rgba(239,_68,_68,_0.5)]={value == null}
-				placeholder="Введите..."
+				placeholder={msg.qtype_enter()}
 				{form}
 			/>
 		{:else if type === 'value'}
@@ -208,24 +209,24 @@
 					class:shadow-[0px_0px_5px_2px_rgba(249,_115,_22,_0.5)]={value == null}
 				>
 					<option class="text-gray-700" value={null} disabled selected hidden
-						>Выберите вариант...</option
+						>{msg.qtype_select_variant()}</option
 					>
-					<option value={false}>Нет</option>
-					<option value={true}>Да</option>
+					<option value={false}>{msg.qtype_no()}</option>
+					<option value={true}>{msg.qtype_yes()}</option>
 				</select>
 			{:else}
 				<select
 					bind:value
 					class="w-full cursor-pointer truncate rounded-sm border p-2
 					text-black transition outline-none open:cursor-pointer open:text-gray-900 invalid:text-gray-600 focus:border-blue-500 focus:ring-2 focus:ring-blue-400"
-					placeholder="Выберите..."
+					placeholder={msg.qtype_select()}
 					class:border-blue-300={value != null}
 					class:border-orange-400={value == null}
 					class:border-2={value == null}
 					class:shadow-[0px_0px_5px_2px_rgba(249,_115,_22,_0.5)]={value == null}
 				>
 					<option class="text-gray-700" value={null} disabled selected hidden
-						>Выберите вариант...</option
+						>{msg.qtype_select_variant()}</option
 					>
 					{#each options as opt (opt.label)}
 						<option value={opt.value}>{opt.label}</option>
@@ -241,7 +242,7 @@
 					{max}
 					class="flex-1 rounded-sm border p-2 text-black
 					outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-400"
-					placeholder="Введите..."
+					placeholder={msg.qtype_enter()}
 					class:border-blue-300={value != null}
 					class:border-orange-400={value == null}
 					class:border-2={value == null}
@@ -263,7 +264,7 @@
 							text-black outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-400"
 							class:flex-1={showSelect}
 							class:w-full={!showSelect}
-							placeholder="Введите текст..."
+							placeholder={msg.qtype_enter_text()}
 						/>
 
 						{#if showSelect}
@@ -273,7 +274,7 @@
 								class="flex-1 rounded-sm border border-blue-300 p-2 text-ellipsis
 									text-black outline-none open:text-gray-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-400"
 							>
-								<option value="">(без выбора)</option>
+								<option value="">{msg.qtype_no_choice()}</option>
 								{#each options as opt (opt.label)}
 									<option value={opt.value}>{opt.label}</option>
 								{/each}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { OrigamiOption } from '../types';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		options,
@@ -43,7 +44,7 @@
 		<button
 			type="button"
 			class={tileClass(index)}
-			aria-label="Вариант {index + 1}"
+			aria-label={m.or_option_aria({ n: index + 1 })}
 			disabled={isLocked}
 			onclick={() => onselect(index)}
 		>

@@ -1,4 +1,4 @@
-import { tests } from '$lib/tests';
+import { ageTests } from '$lib/tests';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { getAiSurveyProgress } from '$lib/server/db/controllers/ai-survey';
 import { hasCompletedClassification } from '$lib/server/db/controllers/classification';
@@ -52,9 +52,7 @@ function asRedirect(e: unknown): RedirectLike {
 	return e as RedirectLike;
 }
 
-const ALL_TEST_SESSIONS = Object.fromEntries(
-	tests.filter((test) => !test.hidden).map((test) => [test.name, 1])
-);
+const ALL_TEST_SESSIONS = Object.fromEntries(ageTests.map((test) => [test.name, 1]));
 
 // fullFlow содержит 32 вопроса: 4 заполненных = floor(12.5%) = 12% ≥ 10 → done;
 // 3 заполненных = floor(9.375%) = 9% < 10 → не done. Ровно 10% при 32 вопросах

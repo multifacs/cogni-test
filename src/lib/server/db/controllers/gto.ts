@@ -21,9 +21,8 @@ import { TASK_CLASS_LABELS } from '$lib/exercises/raven-matrices/results-adapter
 import type { TaskClass } from '$lib/exercises/raven-matrices/types';
 import { generate } from 'short-uuid';
 import { eq, and, asc, desc, sql, inArray, isNull } from 'drizzle-orm';
-import { computeRemainingMs } from '$lib/gto/words-cooldown';
+import { computeRemainingMs, GTO_WORDS_COOLDOWN_MS } from '$lib/gto/words-cooldown';
 import { missingFieldLabels } from '$lib/survey-field-labels';
-import { getProfileSurvey, updateProfileSurvey } from './survey';
 import type { GtoVerdict } from '$lib/gto/norms';
 
 export { missingFieldLabels as computeMissingSurveyFieldLabels };
@@ -119,10 +118,16 @@ export async function createGtoSession(
 		});
 
 		if (participantIds.length > 0) {
+			const surveys = await tx
+				.select({ userId: profileSurvey.userId, gtoId: profileSurvey.gtoId })
+				.from(profileSurvey)
+				.where(inArray(profileSurvey.userId, participantIds));
+			const ids = new Map(surveys.map((survey) => [survey.userId, survey.gtoId]));
 			const participantRows = participantIds.map((userId) => ({
 				id: generate(),
 				gtoSessionId,
 				userId,
+				gtoId: ids.get(userId) ?? null,
 				hasCompletedTests: false,
 				hasSubmittedWords: false
 			}));
@@ -188,6 +193,7 @@ export type GtoSessionDetail = {
 export type GtoSessionParticipantDetail = {
 	id: string;
 	userId: string;
+	gtoId: string | null;
 	firstname: string;
 	lastname: string;
 	birthday: Date;
@@ -229,6 +235,7 @@ export async function getGtoSessionById(id: string): Promise<GtoSessionDetail> {
 		.select({
 			participantId: gtoSessionParticipant.id,
 			userId: gtoSessionParticipant.userId,
+			gtoId: gtoSessionParticipant.gtoId,
 			hasCompletedTests: gtoSessionParticipant.hasCompletedTests,
 			hasSubmittedWords: gtoSessionParticipant.hasSubmittedWords,
 			currentTestIndex: gtoSessionParticipant.currentTestIndex,
@@ -261,6 +268,7 @@ export async function getGtoSessionById(id: string): Promise<GtoSessionDetail> {
 	const participants: GtoSessionParticipantDetail[] = participantRows.map((row) => ({
 		id: row.participantId,
 		userId: row.userId,
+		gtoId: row.gtoId,
 		firstname: row.firstname,
 		lastname: row.lastname,
 		birthday: row.birthday,
@@ -351,6 +359,7 @@ export type ActiveGtoSessionForUser = {
 	wordSetId: string | null;
 	wordSetSelectedAt: string | null;
 	gtoSessionId: string;
+	gtoId: string | null;
 	name: string;
 	status: string;
 	hasCompletedTests: boolean;
@@ -364,6 +373,7 @@ export async function getActiveGtoSessionsForUser(
 	const rows = await db
 		.select({
 			gtoSessionId: gtoSessionParticipant.gtoSessionId,
+			gtoId: gtoSessionParticipant.gtoId,
 			name: gtoSession.name,
 			status: gtoSession.status,
 			hasCompletedTests: gtoSessionParticipant.hasCompletedTests,
@@ -389,6 +399,7 @@ export async function getActiveGtoSessionsForUser(
 
 export type CompletedGtoSessionForUser = {
 	gtoSessionId: string;
+	gtoId: string | null;
 	name: string;
 	status: string;
 	createdAt: string;
@@ -404,6 +415,7 @@ export async function getCompletedGtoSessionsForUser(
 	const rows = await db
 		.select({
 			gtoSessionId: gtoSessionParticipant.gtoSessionId,
+			gtoId: gtoSessionParticipant.gtoId,
 			name: gtoSession.name,
 			status: gtoSession.status,
 			createdAt: gtoSession.createdAt,
@@ -529,15 +541,20 @@ export async function saveSubmittedWords(
 
 	if (participant.wordSetId) {
 		// Word set already assigned — score now
-		const sessionWords = await getWordSetWords(participant.wordSetId);
+		const { words: sessionWords, wordsEn } = await getWordSetVariants(participant.wordSetId);
 		function normalize(w: string): string {
 			return w.toLowerCase().replace(/ё/g, 'е').trim();
 		}
 		let score = 0;
 		for (let i = 0; i < sessionWords.length; i++) {
-			const correct = normalize(sessionWords[i]);
 			const submitted = normalize(words[i] || '');
-			if (correct === submitted) score++;
+			// Участник запоминал в той локали, в которой играл: позиция
+			// засчитывается при совпадении с RU или EN вариантом слова.
+			if (normalize(sessionWords[i]) === submitted) score++;
+			else {
+				const en = wordsEn[i];
+				if (en && normalize(en) === submitted) score++;
+			}
 		}
 
 		await db
@@ -582,16 +599,19 @@ export async function rescoreSubmittedWords(
 	}
 
 	const words: string[] = JSON.parse(participant.submittedWords);
-	const sessionWords = await getWordSetWords(wordSetId);
+	const { words: sessionWords, wordsEn } = await getWordSetVariants(wordSetId);
 
 	function normalize(w: string): string {
 		return w.toLowerCase().replace(/ё/g, 'е').trim();
 	}
 	let score = 0;
 	for (let i = 0; i < sessionWords.length; i++) {
-		const correct = normalize(sessionWords[i]);
 		const submitted = normalize(words[i] || '');
-		if (correct === submitted) score++;
+		if (normalize(sessionWords[i]) === submitted) score++;
+		else {
+			const en = wordsEn[i];
+			if (en && normalize(en) === submitted) score++;
+		}
 	}
 
 	await db
@@ -702,6 +722,7 @@ export type ParticipantMetrics = {
 	userId: string;
 	firstname: string;
 	lastname: string;
+	email: string | null;
 	sex: string;
 	age: number;
 	missingSurveyFields: string[];
@@ -761,7 +782,7 @@ export async function getGtoSessionMetrics(gtoSessionId: string): Promise<Partic
 	const surveyRows = userIds.length
 		? await db.select().from(profileSurvey).where(inArray(profileSurvey.userId, userIds))
 		: [];
-	const surveyMap = new Map(surveyRows.map((s) => [s.userId, s as Record<string, unknown>]));
+	const surveyMap = new Map(surveyRows.map((s) => [s.userId, s]));
 
 	// Batch load all test sessions for this GTO session
 	const allTestSessions = await db
@@ -913,9 +934,8 @@ export async function getGtoSessionMetrics(gtoSessionId: string): Promise<Partic
 	for (const participant of sessionDetail.participants) {
 		const age = calculateAge(participant.birthday);
 
-		const missingSurveyFields = computeMissingSurveyFields(
-			(surveyMap.get(participant.userId) as Record<string, unknown>) ?? null
-		);
+		const survey = surveyMap.get(participant.userId);
+		const missingSurveyFields = computeMissingSurveyFields(survey ?? null);
 
 		const testSessions = testSessionsByUser.get(participant.userId) ?? [];
 		const latestByType = latestTestSessionByType(testSessions);
@@ -1181,6 +1201,7 @@ export async function getGtoSessionMetrics(gtoSessionId: string): Promise<Partic
 			userId: participant.userId,
 			firstname: participant.firstname,
 			lastname: participant.lastname,
+			email: survey?.email ?? null,
 			sex: participant.sex,
 			age,
 			missingSurveyFields,
@@ -1251,9 +1272,17 @@ export async function getAuthorizedUsers(): Promise<AuthorizedUser[]> {
 export type GtoWordSetListItem = {
 	id: string;
 	setNumber: number;
+	/** RU-слова (wire, обязательны). */
 	words: string[];
+	/** Параллельный EN-контент; null — перевод не задан (EN-локаль видит RU). */
+	wordsEn: (string | null)[];
 	createdAt: string;
 };
+
+/** EN-поля строки набора в порядке word1..word5. */
+function rowWordsEn(r: typeof gtoWordSet.$inferSelect): (string | null)[] {
+	return [r.word1En, r.word2En, r.word3En, r.word4En, r.word5En];
+}
 
 export async function getWordSets(): Promise<GtoWordSetListItem[]> {
 	const rows = await db.select().from(gtoWordSet).orderBy(desc(gtoWordSet.createdAt));
@@ -1261,6 +1290,7 @@ export async function getWordSets(): Promise<GtoWordSetListItem[]> {
 		id: r.id,
 		setNumber: r.setNumber,
 		words: [r.word1, r.word2, r.word3, r.word4, r.word5],
+		wordsEn: rowWordsEn(r),
 		createdAt: r.createdAt
 	}));
 }
@@ -1321,6 +1351,24 @@ export async function finishMemorizingGtoWords(sessionId: string, userId: string
 	return result.rowsAffected > 0;
 }
 
+export async function shortenGtoWordTimers(userId: string): Promise<void> {
+	const now = Date.now();
+	const shortenedStart = new Date(now - GTO_WORDS_COOLDOWN_MS + 5000).toISOString();
+	await db.update(gtoSessionParticipant)
+		.set({ wordSetSelectedAt: shortenedStart })
+		.where(and(
+			eq(gtoSessionParticipant.userId, userId),
+			eq(gtoSessionParticipant.hasSubmittedWords, false),
+			sql`${gtoSessionParticipant.wordSetId} is not null`,
+			sql`julianday(${gtoSessionParticipant.wordSetSelectedAt}) > julianday(${shortenedStart})`,
+			sql`julianday(${gtoSessionParticipant.wordSetSelectedAt}) <= julianday(${new Date(now).toISOString()})`,
+			inArray(gtoSessionParticipant.gtoSessionId,
+				db.select({ id: gtoSession.id }).from(gtoSession)
+					.where(inArray(gtoSession.status, ['active', 'paused']))
+			)
+		));
+}
+
 export function canEnterGtoWords(
 	status: string,
 	participant: Pick<
@@ -1337,7 +1385,12 @@ export function canEnterGtoWords(
 	);
 }
 
-export async function generateWordSets(count: number, allWords: string[]): Promise<void> {
+export async function generateWordSets(
+	count: number,
+	allWords: string[],
+	/** EN-банк (static/words-en). NULL/пусто — наборы без EN-варианта. */
+	allWordsEn: string[] | null = null
+): Promise<void> {
 	function pickRandom(arr: string[], n: number): string[] {
 		const shuffled = [...arr].sort(() => 0.5 - Math.random());
 		return shuffled.slice(0, n);
@@ -1348,9 +1401,15 @@ export async function generateWordSets(count: number, allWords: string[]): Promi
 		.from(gtoWordSet);
 	const startNumber = (existing[0]?.max ?? 0) + 1;
 
+	// EN-банк обязателен для каждого варианта набора: частичный перевод
+	// снизит валидность теста — RU и EN внутри одного набора независимы
+	// (участник запоминает только «свой» язык).
+	const useEn = (allWordsEn?.length ?? 0) >= 5;
+
 	const toInsert = [];
 	for (let i = 0; i < count; i++) {
 		const words = pickRandom(allWords, 5);
+		const en = useEn ? pickRandom(allWordsEn!, 5) : null;
 		toInsert.push({
 			id: generate(),
 			setNumber: startNumber + i,
@@ -1358,7 +1417,12 @@ export async function generateWordSets(count: number, allWords: string[]): Promi
 			word2: words[1],
 			word3: words[2],
 			word4: words[3],
-			word5: words[4]
+			word5: words[4],
+			word1En: en?.[0] ?? null,
+			word2En: en?.[1] ?? null,
+			word3En: en?.[2] ?? null,
+			word4En: en?.[3] ?? null,
+			word5En: en?.[4] ?? null
 		});
 	}
 
@@ -1367,7 +1431,33 @@ export async function generateWordSets(count: number, allWords: string[]): Promi
 	}
 }
 
-export async function createWordSet(words: string[]): Promise<GtoWordSetListItem> {
+/** Нормализует EN-поля для insert/update: ровно 5 слов или все NULL. */
+function normalizeWordsEn(wordsEn: string[] | null): {
+	word1En: string | null;
+	word2En: string | null;
+	word3En: string | null;
+	word4En: string | null;
+	word5En: string | null;
+} {
+	const empty = {
+		word1En: null,
+		word2En: null,
+		word3En: null,
+		word4En: null,
+		word5En: null
+	};
+	if (!wordsEn || wordsEn.length === 0) return empty;
+	if (wordsEn.length !== 5 || wordsEn.some((w) => !w.trim())) {
+		throw new Error('English words must be exactly 5 non-empty words or empty');
+	}
+	const [a, b, c, d, e] = wordsEn.map((w) => w.trim().toLowerCase());
+	return { word1En: a, word2En: b, word3En: c, word4En: d, word5En: e };
+}
+
+export async function createWordSet(
+	words: string[],
+	wordsEn: string[] | null = null
+): Promise<GtoWordSetListItem> {
 	if (words.length !== 5 || words.some((w) => !w.trim())) {
 		throw new Error('Word set must have exactly 5 non-empty words');
 	}
@@ -1384,18 +1474,24 @@ export async function createWordSet(words: string[]): Promise<GtoWordSetListItem
 			word2: words[1].trim().toLowerCase(),
 			word3: words[2].trim().toLowerCase(),
 			word4: words[3].trim().toLowerCase(),
-			word5: words[4].trim().toLowerCase()
+			word5: words[4].trim().toLowerCase(),
+			...normalizeWordsEn(wordsEn)
 		})
 		.returning();
 	return {
 		id: row.id,
 		setNumber: row.setNumber,
 		words: [row.word1, row.word2, row.word3, row.word4, row.word5],
+		wordsEn: rowWordsEn(row),
 		createdAt: row.createdAt
 	};
 }
 
-export async function updateWordSet(id: string, words: string[]): Promise<GtoWordSetListItem> {
+export async function updateWordSet(
+	id: string,
+	words: string[],
+	wordsEn: string[] | null = null
+): Promise<GtoWordSetListItem> {
 	if (words.length !== 5 || words.some((w) => !w.trim())) {
 		throw new Error('Word set must have exactly 5 non-empty words');
 	}
@@ -1406,7 +1502,8 @@ export async function updateWordSet(id: string, words: string[]): Promise<GtoWor
 			word2: words[1].trim().toLowerCase(),
 			word3: words[2].trim().toLowerCase(),
 			word4: words[3].trim().toLowerCase(),
-			word5: words[4].trim().toLowerCase()
+			word5: words[4].trim().toLowerCase(),
+			...normalizeWordsEn(wordsEn)
 		})
 		.where(eq(gtoWordSet.id, id))
 		.returning();
@@ -1415,6 +1512,7 @@ export async function updateWordSet(id: string, words: string[]): Promise<GtoWor
 		id: row.id,
 		setNumber: row.setNumber,
 		words: [row.word1, row.word2, row.word3, row.word4, row.word5],
+		wordsEn: rowWordsEn(row),
 		createdAt: row.createdAt
 	};
 }
@@ -1439,22 +1537,32 @@ export async function assignWordSet(participantId: string, wordSetId: string): P
 		.where(eq(gtoSessionParticipant.id, participantId));
 }
 
-export async function addParticipant(sessionId: string, userId: string): Promise<string> {
+type GtoTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function insertParticipant(
+	tx: GtoTransaction,
+	sessionId: string,
+	userId: string,
+	gtoId: string | null
+): Promise<string> {
 	const participantId = generate();
-	await db.transaction(async (tx) => {
-		await tx.insert(gtoSessionParticipant).values({
-			id: participantId,
-			gtoSessionId: sessionId,
-			userId,
-			hasCompletedTests: false,
-			hasSubmittedWords: false
-		});
-		await tx.insert(gtoEditableMetric).values({
-			id: generate(),
-			participantId
-		});
+	await tx.insert(gtoSessionParticipant).values({
+		id: participantId,
+		gtoSessionId: sessionId,
+		userId,
+		gtoId
 	});
+	await tx.insert(gtoEditableMetric).values({ participantId });
 	return participantId;
+}
+
+export async function addParticipant(sessionId: string, userId: string): Promise<string> {
+	return db.transaction(async (tx) => {
+		const survey = await tx.query.profileSurvey.findFirst({
+			where: (fields, { eq }) => eq(fields.userId, userId)
+		});
+		return insertParticipant(tx, sessionId, userId, survey?.gtoId ?? null);
+	});
 }
 
 export async function removeParticipant(participantId: string): Promise<void> {
@@ -1515,65 +1623,97 @@ export async function deleteGtoSession(id: string): Promise<void> {
 	});
 }
 
-// ─── getLatestActiveGtoSession ──────────────────────────────────────
-
-export async function getLatestActiveGtoSession(): Promise<{ id: string; name: string } | null> {
-	const [row] = await db
-		.select({ id: gtoSession.id, name: gtoSession.name })
-		.from(gtoSession)
-		.where(eq(gtoSession.status, 'active'))
-		.orderBy(desc(gtoSession.createdAt))
-		.limit(1);
-
-	return row ?? null;
-}
-
-export async function getWordSetWords(wordSetId: string): Promise<string[]> {
+export async function getWordSetVariants(
+	wordSetId: string
+): Promise<{ words: string[]; wordsEn: (string | null)[] }> {
 	const [set] = await db.select().from(gtoWordSet).where(eq(gtoWordSet.id, wordSetId));
-	if (!set) return [];
-	return [set.word1, set.word2, set.word3, set.word4, set.word5];
+	if (!set) return { words: [], wordsEn: [] };
+	return {
+		words: [set.word1, set.word2, set.word3, set.word4, set.word5],
+		wordsEn: rowWordsEn(set)
+	};
 }
 
-// ─── autoAddToLatestActiveSession ─────────────────────────────────────
-
-export async function autoAddToLatestActiveSession(userId: string): Promise<void> {
-	const session = await getLatestActiveGtoSession();
-	if (!session) {
-		return;
-	}
-
-	const existing = await db
-		.select({ id: gtoSessionParticipant.id })
-		.from(gtoSessionParticipant)
-		.where(
-			and(
-				eq(gtoSessionParticipant.gtoSessionId, session.id),
-				eq(gtoSessionParticipant.userId, userId)
-			)
-		)
-		.limit(1);
-
-	if (existing.length > 0) {
-		return;
-	}
-
-	await addParticipant(session.id, userId);
+/**
+ * Слова набора для показа участнику. locale 'en' → EN-вариант там, где задан
+ * (пословный fallback на RU); иначе RU-слова (wire). Scoring использует
+ * getWordSetVariants и принимает совпадение с любым из вариантов.
+ */
+export async function getWordSetWords(
+	wordSetId: string,
+	locale: 'ru' | 'en' = 'ru'
+): Promise<string[]> {
+	const { words, wordsEn } = await getWordSetVariants(wordSetId);
+	if (locale !== 'en') return words;
+	return words.map((ru, i) => wordsEn[i] ?? ru);
 }
 
-// ─── setGtoIdAndAutoAdd ───────────────────────────────────────────────
+export function resolveParticipantGtoId(
+	gtoId: string | null,
+	survey?: { gtoId: string | null; gtoIds: string[] | null } | null
+): string | null {
+	return gtoId ?? (survey?.gtoIds === null ? survey.gtoId : null);
+}
 
-export async function setGtoIdAndAutoAdd(
-	userId: string,
-	gtoId: string
-): Promise<'saved' | 'already-set'> {
-	const existing = await getProfileSurvey(userId);
-	if (existing?.gtoId) {
-		return 'already-set';
-	}
+export async function setGtoIdAndAutoAdd(userId: string, gtoId: string, email?: string | null): Promise<void> {
+	await db.transaction(async (tx) => {
+		const previous = await tx.query.profileSurvey.findFirst({
+			where: (fields, { eq }) => eq(fields.userId, userId)
+		});
+		const gtoIds = [
+			...new Set([
+				...(previous?.gtoIds ?? []),
+				...(previous?.gtoId ? [previous.gtoId] : []),
+				gtoId
+			])
+		];
 
-	await updateProfileSurvey(userId, { gtoId });
-	await autoAddToLatestActiveSession(userId);
-	return 'saved';
+		// Older participations used the previous profile ID. Preserve it before changing the profile.
+		if (previous?.gtoId && previous.gtoIds === null) {
+			await tx
+				.update(gtoSessionParticipant)
+				.set({ gtoId: previous.gtoId })
+				.where(
+					and(
+						eq(gtoSessionParticipant.userId, userId),
+						isNull(gtoSessionParticipant.gtoId)
+					)
+				);
+		}
+
+		const now = new Date().toISOString();
+		if (previous) {
+			await tx
+				.update(profileSurvey)
+				.set({ gtoId, gtoIds, email, updatedAt: now })
+				.where(eq(profileSurvey.id, previous.id));
+		} else {
+			await tx
+				.insert(profileSurvey)
+				.values({ userId, gtoId, gtoIds, email, createdAt: now, updatedAt: now });
+		}
+
+		const [active] = await tx
+			.select({ id: gtoSession.id })
+			.from(gtoSession)
+			.where(eq(gtoSession.status, 'active'))
+			.orderBy(desc(gtoSession.createdAt), desc(sql`rowid`))
+			.limit(1);
+		if (!active) return;
+
+		const existing = await tx.query.gtoSessionParticipant.findFirst({
+			where: (fields, { and, eq }) =>
+				and(eq(fields.userId, userId), eq(fields.gtoSessionId, active.id))
+		});
+		if (!existing) {
+			await insertParticipant(tx, active.id, userId, gtoId);
+		} else if (!existing.gtoId) {
+			await tx
+				.update(gtoSessionParticipant)
+				.set({ gtoId })
+				.where(eq(gtoSessionParticipant.id, existing.id));
+		}
+	});
 }
 
 // ─── Words cooldown ───────────────────────────────────────────────────

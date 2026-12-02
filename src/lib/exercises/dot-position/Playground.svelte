@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { stimulusFeedback } from '$lib/cognitive/interaction-feedback';
 	import { onDestroy, onMount } from 'svelte';
+	import * as m from '$lib/paraglide/messages.js';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import type { MetaResult } from '$lib/exercises/types';
 	import type { DotPositionResult } from './types';
@@ -77,14 +78,14 @@
 	const isRespond = $derived(game.phase === 'respond');
 	const phaseLabel = $derived(
 		game.phase === 'intro'
-			? 'Начинаем'
+			? m.dp_phase_intro()
 			: game.phase === 'memorize'
-				? 'Запоминай'
+				? m.dp_phase_memorize()
 				: isWait
-					? 'Приготовься'
+					? m.dp_phase_wait()
 					: tapFeedback
-						? 'Точка отмечена'
-						: 'Отвечай'
+						? m.dp_phase_tap_marked()
+						: m.dp_phase_respond()
 	);
 
 	onMount(() => {
@@ -185,7 +186,7 @@
 	}
 
 	function advance(result: DotPositionResult) {
-		lastResponse = result.timedOut ? 'Время вышло' : '';
+		lastResponse = result.timedOut ? m.res_timeout() : '';
 		results.push({
 			...result,
 			memorizeField: { ...memorizeField },
@@ -270,7 +271,7 @@
 				: 'cursor-none bg-white'}"
 			data-phase={game.phase}
 			data-grid={grid}
-			aria-label="Игровое поле: запомните позицию точки и укажите её после скрытия"
+			aria-label={m.dp_board_aria()}
 			onpointerdown={handleTap}
 			aria-disabled={tapFeedback !== null || !isRespond}
 		>

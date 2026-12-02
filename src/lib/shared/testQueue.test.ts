@@ -3,10 +3,10 @@ import type { TestData } from '$lib/tests';
 import { getStreamingQueue } from './testQueue';
 
 const mockTests: TestData[] = [
-	{ name: 'stroop', title: 'T1', path: '/t1', img: '/i1.svg' },
-	{ name: 'math', title: 'T2', path: '/t2', img: '/i2.svg' },
-	{ name: 'memory', title: 'T3', path: '/t3', img: '/i3.svg' },
-	{ name: 'campimetry', title: 'T4', path: '/t4', img: '/i4.svg' }
+	{ name: 'stroop', path: '/t1', img: '/i1.svg' },
+	{ name: 'math', path: '/t2', img: '/i2.svg' },
+	{ name: 'memory', path: '/t3', img: '/i3.svg' },
+	{ name: 'campimetry', path: '/t4', img: '/i4.svg' }
 ];
 
 describe('getStreamingQueue', () => {
@@ -42,7 +42,7 @@ describe('getStreamingQueue', () => {
 	it('excludes hidden tests defensively even if passed in', () => {
 		const withHidden: TestData[] = [
 			...mockTests,
-			{ name: 'secret', title: 'Secret', path: '/secret', img: '/secret.svg', hidden: true }
+			{ name: 'secret', path: '/secret', img: '/secret.svg', hidden: true }
 		];
 		const result = getStreamingQueue(withHidden, {});
 		expect(result.map((t) => t.name)).not.toContain('secret');
@@ -51,8 +51,8 @@ describe('getStreamingQueue', () => {
 
 	it('returns all visible tests when only hidden ones are incomplete', () => {
 		const withHidden: TestData[] = [
-			{ name: 'stroop', title: 'T1', path: '/t1', img: '/i1.svg' },
-			{ name: 'secret', title: 'Secret', path: '/secret', img: '/secret.svg', hidden: true }
+			{ name: 'stroop', path: '/t1', img: '/i1.svg' },
+			{ name: 'secret', path: '/secret', img: '/secret.svg', hidden: true }
 		];
 		const counts = { stroop: 1 };
 		const result = getStreamingQueue(withHidden, counts);

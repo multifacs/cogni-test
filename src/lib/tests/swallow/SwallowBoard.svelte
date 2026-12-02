@@ -3,6 +3,7 @@
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import Button from './components/Button.svelte';
 	import type { Background, Direction } from './types';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		background,
@@ -35,17 +36,20 @@
 </script>
 
 {#if lives !== undefined}
-	<div class="flex justify-center gap-1.5 text-2xl" aria-label={`Жизни: ${lives}`}>
+	<div
+		class="flex justify-center gap-1.5 text-2xl"
+		aria-label={m.sw_lives_aria({ n: String(lives) })}
+	>
 		{#each { length: lives } as _, i (i)}<span>❤️</span>{/each}
 	</div>
 {/if}
 {#if !disabled}
 	<ProgressBar min={0} max={duration} {progress} {remainingSeconds} />
 	<h2 class="text-center">
-		{background === 'blue' ? 'Куда летит ласточка?' : 'Откуда летит ласточка?'}
+		{background === 'blue' ? m.sw_title_to() : m.sw_title_from()}
 	</h2>
 {:else}
-	<h1 class="text-center">Конец теста</h1>
+	<h1 class="text-center">{m.game_end()}</h1>
 {/if}
 
 <div
@@ -55,7 +59,7 @@
 >
 	<img
 		src="/tests/swallow.svg"
-		alt="Ласточка"
+		alt={m.sw_alt()}
 		class={`bird-img h-24 w-24 ${rotation[direction]} transition-all duration-200`}
 	/>
 </div>

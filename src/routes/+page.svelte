@@ -8,6 +8,8 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import DateInput from '$lib/components/ui/login-form/DateInput.svelte';
 	import TextInput from '$lib/components/ui/login-form/TextInput.svelte';
+	import LocaleSwitcher from '$lib/components/ui/LocaleSwitcher.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let { form, data } = $props();
 
@@ -46,27 +48,36 @@
 </script>
 
 <div class="login-wrapper">
+	<!-- Логин живёт вне группы (app), поэтому Header с LocaleSwitcher сюда не
+	     рендерится — ставим компактный свитчер в правый верхний угол. -->
+	<div class="locale-corner">
+		<LocaleSwitcher />
+	</div>
 	<div class="login-card">
 		<div class="flex items-center gap-4 text-center sm:flex-col">
 			<img src="/logo.svg" class="h-auto w-8 sm:w-14" alt="Cogni-Test logo" />
 			<h1
 				class="text-sm leading-[1.15] font-bold tracking-[-0.01em] sm:text-2xl sm:font-extrabold"
 			>
-				<span class="whitespace-nowrap">Добро пожаловать</span>
-				<span class="whitespace-nowrap"> в Cogni-Test!</span>
+				<span class="whitespace-nowrap">{m.login_welcome()}</span>
+				<span class="whitespace-nowrap">{m.login_welcome_2()}</span>
 			</h1>
 		</div>
 
 		<form class="login-form" method="POST" action="?/login" use:enhance>
 			{#if page.url.searchParams.has('returnTo')}
-				<input type="hidden" name="returnTo" value={page.url.searchParams.get('returnTo')} />
+				<input
+					type="hidden"
+					name="returnTo"
+					value={page.url.searchParams.get('returnTo')}
+				/>
 			{/if}
 			{#if page.url.searchParams.has('ai')}
 				<!-- action="?/login" затирает query-строку: передаём ИИ-флаг через форму -->
 				<input type="hidden" name="ai" value="1" />
 			{/if}
 			<div class="field">
-				<label for="firstname">Введите ваше имя</label>
+				<label for="firstname">{m.login_firstname()}</label>
 				<TextInput
 					required
 					name="firstname"
@@ -76,7 +87,7 @@
 			</div>
 
 			<div class="field">
-				<label for="lastname">Введите первые 2 буквы фамилии</label>
+				<label for="lastname">{m.login_lastname()}</label>
 				<TextInput
 					required
 					name="lastname"
@@ -86,7 +97,7 @@
 			</div>
 
 			<div class="field">
-				<label for="birthday">Введите дату рождения</label>
+				<label for="birthday">{m.login_birthday()}</label>
 				<DateInput
 					required
 					name="birthday"
@@ -96,15 +107,15 @@
 			</div>
 
 			<div class="sex-row">
-				<span class="sex-caption">Введите ваш пол</span>
+				<span class="sex-caption">{m.login_sex_caption()}</span>
 				<div class="sex-options">
 					<label class="sex-label">
 						<input type="radio" name="sex" bind:group={sex} value="male" />
-						<span>Мужской</span>
+						<span>{m.login_sex_male()}</span>
 					</label>
 					<label class="sex-label">
 						<input type="radio" name="sex" bind:group={sex} value="female" />
-						<span>Женский</span>
+						<span>{m.login_sex_female()}</span>
 					</label>
 				</div>
 			</div>
@@ -120,12 +131,12 @@
 					bind:checked={consentChecked}
 				/>
 				<label for="consent" class="select-none">
-					Согласен(а) на
+					{m.login_consent_prefix()}
 					<a
 						href={resolve('/consent')}
 						class="underline hover:text-(--main-accent-color)"
 					>
-						обработку персональных данных
+						{m.login_consent_link()}
 					</a>
 				</label>
 			</div>
@@ -134,7 +145,9 @@
 				<p class="server-error" role="alert">{form.message}</p>
 			{/if}
 
-			<Button type="submit" color="green" disabled={isSubmitDisabled()}>Войти</Button>
+			<Button type="submit" color="green" disabled={isSubmitDisabled()}
+				>{m.login_submit()}</Button
+			>
 		</form>
 	</div>
 </div>
@@ -149,6 +162,14 @@
 		align-items: center;
 		justify-content: center;
 		padding: 1rem;
+	}
+
+	.locale-corner {
+		position: absolute;
+		top: 0.75rem;
+		right: 0.75rem;
+		z-index: 2;
+		color: var(--main-text-color, inherit);
 	}
 
 	.login-card {

@@ -1,3 +1,4 @@
+import * as m from '$lib/paraglide/messages.js';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { isGtoVerdict, type GtoVerdict } from '$lib/gto/norms';
@@ -172,9 +173,9 @@ export const DELETE: RequestHandler = async ({ params, cookies }) => {
 		// Map by error code (instanceof), never by message text.
 		if (e instanceof GtoSessionDeleteError) {
 			if (e.code === 'not_found') {
-				return json({ error: 'Сессия не найдена' }, { status: 404 });
+				return json({ error: m.gto_session_not_found() }, { status: 404 });
 			}
-			return json({ error: 'Можно удалять только завершённые сессии' }, { status: 409 });
+			return json({ error: m.gto_delete_completed_only() }, { status: 409 });
 		}
 		return json({ error: 'Internal server error' }, { status: 500 });
 	}

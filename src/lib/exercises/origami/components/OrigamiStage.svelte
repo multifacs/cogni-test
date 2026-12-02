@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Line, OrigamiStep, Pt } from '../types';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		steps,
@@ -72,7 +73,7 @@
 		viewBox="-20 -20 140 140"
 		class="aspect-square w-full max-w-64 rounded-xl border border-slate-200 bg-slate-50 sm:max-w-80"
 		role="img"
-		aria-label="Схема сложения листа"
+		aria-label={m.or_stage_aria()}
 	>
 		{#if currentStep}
 			<!-- Куски бумаги: полупрозрачные полигоны, перекрытия темнее (alpha-композитинг) -->
@@ -134,7 +135,7 @@
 				onclick={skip}
 				disabled={isFinished}
 			>
-				Пропустить
+				{m.or_skip()}
 			</button>
 		{/if}
 		<button
@@ -143,7 +144,7 @@
 			onclick={replay}
 			disabled={!allowReplay}
 		>
-			Повторить
+			{m.action_retry()}
 		</button>
 	</div>
 </div>

@@ -6,9 +6,10 @@ import type { User } from '$lib/server/db/types';
 import type { Actions } from './$types';
 import type { PageServerLoad } from './$types';
 import { getProfileSurvey, updateProfileSurvey } from '$lib/server/db/controllers/survey';
-import { autoAddToLatestActiveSession } from '$lib/server/db/controllers/gto';
+import { setGtoIdAndAutoAdd } from '$lib/server/db/controllers/gto';
 import { env } from '$env/dynamic/private';
 import { DEFAULT_USER, shouldSeedDefaultUser } from '$lib/server/db/seed/default-user';
+import * as m from '$lib/paraglide/messages.js';
 
 function formatDDMMYYYY(d: Date): string {
 	const day = String(d.getUTCDate()).padStart(2, '0');
@@ -57,7 +58,7 @@ export const actions = {
 		const data = await request.formData();
 		const aiFlow = data.has('ai') || new URL(request.url).searchParams.has('ai');
 		if (!checkFormData(data)) {
-			return fail(400, { message: 'Проверьте правильность заполнения полей' });
+			return fail(400, { message: m.login_error_fields() });
 		}
 		let id;
 		try {
@@ -67,7 +68,7 @@ export const actions = {
 			}
 		} catch (error) {
 			console.error('createUser failed:', error);
-			return fail(500, { message: 'Не удалось сохранить данные. Попробуйте ещё раз' });
+			return fail(500, { message: m.login_error_save() });
 		}
 
 		if (id) {
@@ -88,7 +89,7 @@ export const actions = {
 			redirect(303, aiFlow ? '/ai' : '/home');
 		}
 
-		return fail(500, { message: 'Не удалось создать пользователя. Попробуйте ещё раз' });
+		return fail(500, { message: m.login_error_create() });
 	},
 
 	logout: async ({ cookies }) => {
@@ -109,18 +110,16 @@ export const actions = {
 		if ('isAmbidextrous' in dataAsObject) {
 			dataAsObject.isAmbidextrous = dataAsObject.isAmbidextrous === '0' ? false : true;
 		}
-		console.log('Data received in save action:', dataAsObject);
-		const userId = cookies.get('user_id')!;
+		const userId = cookies.get('user_id');
+		if (!userId) redirect(303, '/');
 
+		const { gtoId, gtoIds: _gtoIds, ...survey } = dataAsObject;
 		const existingSurvey = await getProfileSurvey(userId);
-		const hadGtoId = !!existingSurvey?.gtoId;
+		await updateProfileSurvey(userId, survey);
 
-		await updateProfileSurvey(userId, dataAsObject);
-
-		// Auto-add user to the latest active GTO session when they fill in their GTO-M ID for the first time
-		const gtoId = dataAsObject.gtoId as string | undefined;
-		if (gtoId && gtoId.trim() && !hadGtoId) {
-			await autoAddToLatestActiveSession(userId);
+		// Old survey clients can supply their initial ID.
+		if (!existingSurvey?.gtoId && typeof gtoId === 'string' && gtoId.trim()) {
+			await setGtoIdAndAutoAdd(userId, gtoId.trim());
 		}
 	},
 

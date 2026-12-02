@@ -4,7 +4,8 @@ import type { NBackTrialRow } from '$lib/exercises/nback-stream/types';
 import { isAgeResult, isTrainerResult, type Battery } from './test';
 import { isCatalogType, sessionToTask } from '$lib/cognitive/tasks';
 import { validateStream, historicalSplitMeta } from '$lib/cognitive/validation';
-import { trainerTests } from '$lib/cognitive/versions';
+import type { StreamPayload } from '$lib/cognitive/stream';
+import { isAgeCatalogResult, trainerTests } from '$lib/cognitive/versions';
 import { readTrainerTrials, writeTrainerV2 } from '../trainer-v2';
 import { cognitiveTrialNew } from '../models/cognitive-new';
 import { protocolTrialNew } from '../models/cognitive-new';
@@ -192,21 +193,30 @@ export class SessionOwnershipError extends Error {
 }
 
 export async function postResult(
-	results: RegularResults | ExerciseResults | AnyMetaResult,
+	results: RegularResults | ExerciseResults | AnyMetaResult | StreamPayload,
 	sessionType: AnySessionType,
 	userId: string,
-	providedSessionId?: string
+	providedSessionId?: string,
+	battery?: 'age'
 ): Promise<string> {
 	const catalogTask = sessionToTask[sessionType] ?? sessionType;
 	if (isCatalogType(catalogTask) && 'meta' in results && 'catalog_version' in results.meta) {
 		const payload = validateStream(catalogTask, results);
+		// Its origin is assigned by the endpoint, never by client metadata.
+		delete (payload.meta as Record<string, unknown>).battery;
+		if (battery) Object.assign(payload.meta, { battery });
 		const id = providedSessionId ?? generate();
 		await db.transaction(async (tx) => {
 			const existing = await tx.query.session.findFirst({
 				where: (f, { eq }) => eq(f.id, id)
 			});
 			if (existing) {
-				if (existing.userId !== userId || existing.testType !== sessionType)
+				const existingBattery = JSON.parse(existing.meta ?? '{}')?.battery;
+				if (
+					existing.userId !== userId ||
+					existing.testType !== sessionType ||
+					existingBattery !== battery
+				)
 					throw new SessionOwnershipError(id);
 				return;
 			}
@@ -254,8 +264,8 @@ export async function postResult(
 		return id;
 	}
 	const hasMeta = 'meta' in results;
-	const attempts = hasMeta ? results.results : results;
-	const meta = hasMeta ? JSON.stringify((results as AnyMetaResult).meta) : undefined;
+	const attempts = (hasMeta ? results.results : results) as RegularResults | ExerciseResults;
+	const meta = hasMeta ? JSON.stringify(results.meta) : undefined;
 	if (sessionType === 'nbackExercise') {
 		const rows = attempts as NBackTrialRow[];
 		const evidence = validateNBackHistory(
@@ -422,5 +432,5 @@ export async function getLastResult(
 	userId: string
 ): Promise<SessionResult | null> {
 	const all = await getResults(sessionType, userId, 'age');
-	return all[0] ?? null;
+	return all.find(isAgeCatalogResult) ?? all[0] ?? null;
 }

@@ -8,6 +8,7 @@
 	import { TIME_LIMIT_MS, type SyllableFormationAttemptRow, type SyllablePair } from './types';
 	import MemorizeStep from './components/MemorizeStep.svelte';
 	import RecallStep from './components/RecallStep.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		gameEnd,
@@ -101,10 +102,7 @@
 		if (now >= deadline) return commitMemorize(now, true);
 		const validation = validateAssociation(input, memorizeRecords[memorizeIndex].pair);
 		if (!validation.valid) {
-			error =
-				validation.reason === 'empty'
-					? 'Введите ассоциацию'
-					: 'Ассоциация слишком похожа на сочетание';
+			error = validation.reason === 'empty' ? m.sf_error_empty() : m.sf_error_too_similar();
 			return;
 		}
 		commitMemorize(now, false);
@@ -177,8 +175,8 @@
 
 <div class="mx-auto flex w-full max-w-xl flex-col items-center gap-5 p-3 sm:p-5">
 	{#if phase === 'intro'}
-		<h1 class="text-center text-xl font-semibold">Слогообразование</h1>
-		<Button color="green" onclick={startSession}>Готов</Button>
+		<h1 class="text-center text-xl font-semibold">{m.exercise_title_syllable_formation()}</h1>
+		<Button color="green" onclick={startSession}>{m.action_ready()}</Button>
 	{:else if phase === 'memorize'}
 		{@const record = memorizeRecords[memorizeIndex]}
 		<MemorizeStep

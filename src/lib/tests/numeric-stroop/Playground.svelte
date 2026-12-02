@@ -4,6 +4,7 @@
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { NumericStroopGame } from './logic/numeric-stroop-game';
+	import * as m from '$lib/paraglide/messages.js';
 	import type {
 		NumericStroopBackground,
 		NumericStroopResult,
@@ -103,9 +104,7 @@
 />
 
 <h2 class="text-center">
-	{currentTask.background === 'yellow'
-		? 'Какое число больше по размеру?'
-		: 'Какое число больше по значению?'}
+	{currentTask.background === 'yellow' ? m.nst_q_size() : m.nst_q_value()}
 </h2>
 
 <div
@@ -123,8 +122,12 @@
 </div>
 
 <div class="controls grid grid-cols-2 gap-4">
-	<Button color="blue" disabled={isGameOver} onclick={() => handleAnswer('left')}>Слева</Button>
-	<Button color="blue" disabled={isGameOver} onclick={() => handleAnswer('right')}>Справа</Button>
+	<Button color="blue" disabled={isGameOver} onclick={() => handleAnswer('left')}
+		>{m.nst_left()}</Button
+	>
+	<Button color="blue" disabled={isGameOver} onclick={() => handleAnswer('right')}
+		>{m.nst_right()}</Button
+	>
 </div>
 
 <style>

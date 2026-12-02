@@ -4,6 +4,7 @@
 	import type { RotationTask } from '../types';
 	import ProjectionView from './ProjectionView.svelte';
 	import VoxelRender from './VoxelRender.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		currentTask,
@@ -25,7 +26,11 @@
 		onselect: (index: number) => void;
 	} = $props();
 
-	const difficultyLabels = { easy: 'Лёгкая', medium: 'Средняя', hard: 'Сложная' };
+	function difficultyLabel(difficulty: RotationTask['difficulty']): string {
+		if (difficulty === 'easy') return m.rot_difficulty_easy();
+		if (difficulty === 'medium') return m.rot_difficulty_medium();
+		return m.rot_difficulty_hard();
+	}
 </script>
 
 <section class="mx-auto flex w-full max-w-xl flex-col items-center gap-2 text-slate-800">
@@ -37,16 +42,16 @@
 				data-testid="rotation-counter"
 				class="m-0 text-xs font-extrabold tracking-wider text-slate-500 uppercase"
 			>
-				Задание {currentIndex + 1}/{taskCount}
+				{m.rot_task_progress({ current: currentIndex + 1, total: taskCount })}
 			</p>
 			<span
 				class="rounded-full bg-white/70 px-3 py-1 text-xs font-medium text-slate-700 ring-1 ring-slate-300/25"
 			>
-				Сложность: {difficultyLabels[currentTask.difficulty]}
+				{m.nr_difficulty({ difficulty: difficultyLabel(currentTask.difficulty) })}
 			</span>
 		</div>
 		<h2 class="text-center text-base leading-snug text-gray-900" aria-live="polite">
-			{isLocked && selectedOption === null ? 'Время вышло' : 'Выберите фигуру по проекциям'}
+			{isLocked && selectedOption === null ? m.res_timeout() : m.rot_pick_by_projections()}
 		</h2>
 	</header>
 	<div class="h-6 w-full">
@@ -65,19 +70,19 @@
 	>
 		<div
 			class="flex items-center justify-center rounded-xl border border-slate-300/25 bg-linear-to-br from-blue-50 to-purple-50 p-2 shadow-sm"
-			aria-label="Эталонные проекции"
+			aria-label={m.rot_reference_projections_aria()}
 		>
 			<div
 				class="flex w-full max-w-52 items-center justify-center gap-3 rounded-2xl border border-slate-300/40 bg-white/45 p-3"
 			>
 				<figure class="m-0 flex w-full max-w-20 min-w-0 flex-col items-center gap-1">
-					<figcaption class="text-xs text-slate-600">Спереди</figcaption>
+					<figcaption class="text-xs text-slate-600">{m.rot_front()}</figcaption>
 					<div class="grid aspect-square w-full place-items-center">
 						<ProjectionView structure={currentTask.structure} view="front" />
 					</div>
 				</figure>
 				<figure class="m-0 flex w-full max-w-20 min-w-0 flex-col items-center gap-1">
-					<figcaption class="text-xs text-slate-600">Справа</figcaption>
+					<figcaption class="text-xs text-slate-600">{m.rot_right()}</figcaption>
 					<div class="grid aspect-square w-full place-items-center">
 						<ProjectionView structure={currentTask.structure} view="right" />
 					</div>
@@ -87,13 +92,13 @@
 
 		<div
 			class="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-300/25 bg-linear-to-br from-orange-50 to-slate-50 p-2 shadow-sm sm:gap-2"
-			aria-label="Варианты ответа"
+			aria-label={m.rot_answer_options_aria()}
 		>
 			{#each currentTask.options as option, i (i)}
 				<button
 					type="button"
 					data-testid={`rotation-option-${i}`}
-					aria-label={`Вариант ${i + 1}`}
+					aria-label={m.rot_option_aria({ n: i + 1 })}
 					disabled={isLocked}
 					data-custom-feedback
 					class:rotation-selected={selectedOption === i}

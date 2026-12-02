@@ -5,6 +5,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import type { MemoryResult } from './types';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	interface MemoryAndMeta {
 		results: MemoryResult[];
@@ -137,7 +138,7 @@
 </script>
 
 {#if phase === 'waiting'}
-	<p class="sm:text-2xl">Слова появятся через {timeLeft} секунд...</p>
+	<p class="sm:text-2xl">{m.mem_words_in({ t: String(timeLeft) })}</p>
 	<ProgressBar
 		min={0}
 		max={currentDuration}
@@ -152,7 +153,7 @@
 		remainingSeconds={timeLeft}
 	/>
 
-	<p class="sm:text-2xl">Запомните слова:</p>
+	<p class="sm:text-2xl">{m.mem_memorize()}</p>
 	<div class="flex flex-col gap-2">
 		<div class="mem-grid">
 			{#each memorizationWords.slice(0, 3) as word (word)}
@@ -172,15 +173,15 @@
 		progress={currentDuration - timeLeft}
 		remainingSeconds={timeLeft}
 	/>
-	<p class="sm:text-2xl">Было ли это слово?</p>
-	<p class="text-sm tabular-nums">Стимул {stimulusNumber}</p>
+	<p class="sm:text-2xl">{m.mem_was_word()}</p>
+	<p class="text-sm tabular-nums">{m.stimulus_n({ n: String(stimulusNumber) })}</p>
 	<h1 class="rounded-lg px-3 text-center" use:stimulusFeedback={stimulusNumber}>{currentWord}</h1>
 	<div class="color-grid">
-		<Button color="green" onclick={() => handleAnswer(true)}>ДА</Button>
-		<Button color="red" onclick={() => handleAnswer(false)}>НЕТ</Button>
+		<Button color="green" onclick={() => handleAnswer(true)}>{m.answer_yes_upper()}</Button>
+		<Button color="red" onclick={() => handleAnswer(false)}>{m.answer_no_upper()}</Button>
 	</div>
 {:else}
-	<h1 class="text-center">Конец теста</h1>
+	<h1 class="text-center">{m.game_end()}</h1>
 {/if}
 
 <style>

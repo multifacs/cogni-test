@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import * as m from '$lib/paraglide/messages.js';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import type { MetaResult } from '$lib/exercises/types';
 	import {
@@ -75,20 +76,20 @@
 	const phaseLabel = $derived.by(() => {
 		switch (phase) {
 			case 'block-intro':
-				return 'Инструкция';
+				return m.si_instruction();
 			case 'stimulus':
-				return 'Отвечай стрелкой по цвету';
+				return m.si_reply_by_color();
 			case 'feedback':
-				return lastIsCorrect ? 'Верно' : 'Ошибка';
+				return lastIsCorrect ? m.rc_correct() : m.status_error();
 			default:
 				return '';
 		}
 	});
 
-	const BLOCK_INTROS: Record<SimonBlock, string> = {
-		1: 'Нажимайте стрелку, соответствующую цвету кружка.',
-		2: 'Кружок может появиться слева или справа. Отвечайте по ЦВЕТУ, а не по месту.',
-		3: 'Четыре цвета — четыре стрелки. Отвечайте по цвету, а не по позиции кружка.'
+	const BLOCK_INTROS: Record<SimonBlock, () => string> = {
+		1: () => m.si_intro_part1(),
+		2: () => m.si_intro_part2(),
+		3: () => m.si_intro_part3()
 	};
 
 	/** Памятка «цвет → стрелка» на экране инструкции части. */
@@ -139,22 +140,22 @@
 		color: 'red' | 'blue';
 		position: 'left' | 'right';
 		arrow: string;
-		label: string;
+		label: () => string;
 	}[] = [
-		{ color: 'red', position: 'left', arrow: '←', label: 'влево' },
-		{ color: 'blue', position: 'right', arrow: '→', label: 'вправо' }
+		{ color: 'red', position: 'left', arrow: '←', label: () => m.si_left() },
+		{ color: 'blue', position: 'right', arrow: '→', label: () => m.si_right() }
 	];
 
 	const BUTTONS_BLOCK_3: {
 		color: SimonColor;
 		position: 'up' | 'left' | 'right' | 'down';
 		arrow: string;
-		label: string;
+		label: () => string;
 	}[] = [
-		{ color: 'green', position: 'up', arrow: '↑', label: 'вверх' },
-		{ color: 'red', position: 'left', arrow: '←', label: 'влево' },
-		{ color: 'blue', position: 'right', arrow: '→', label: 'вправо' },
-		{ color: 'yellow', position: 'down', arrow: '↓', label: 'вниз' }
+		{ color: 'green', position: 'up', arrow: '↑', label: () => m.si_up() },
+		{ color: 'red', position: 'left', arrow: '←', label: () => m.si_left() },
+		{ color: 'blue', position: 'right', arrow: '→', label: () => m.si_right() },
+		{ color: 'yellow', position: 'down', arrow: '↓', label: () => m.si_down() }
 	];
 
 	/** Ячейка D-pad для стрелки части 3. */
@@ -288,7 +289,7 @@
 		     долю времени части (как таймер в «Ласточке»). -->
 		<div class="flex w-full flex-col items-center gap-2" aria-hidden="true">
 			<p class="text-sm font-semibold text-slate-600" data-block-counter>
-				Часть {block} из 3
+				{m.si_part_of({ n: block })}
 			</p>
 			<ProgressBar
 				min={0}
@@ -310,7 +311,7 @@
 		class="relative flex aspect-square w-full touch-none items-center justify-center rounded-2xl bg-slate-100 select-none"
 		data-phase={phase}
 		data-block={block}
-		aria-label="Игровое поле: цветной кружок, отвечайте стрелкой по цвету"
+		aria-label={m.si_field_aria()}
 	>
 		{#if phase === 'block-intro'}
 			<!-- Экран инструкции части: тап/Enter начинают часть. -->
@@ -323,12 +324,12 @@
 				}}
 			>
 				<span class="text-sm font-medium tracking-wide text-slate-400 uppercase">
-					Часть {block} из 3 · {Math.round(blockDuration / 1000)} секунд
+					{m.si_part_of_seconds({ n: block, seconds: Math.round(blockDuration / 1000) })}
 				</span>
 				<span class="max-w-xs text-lg font-semibold text-slate-700 sm:text-xl">
-					{BLOCK_INTROS[block]}
+					{BLOCK_INTROS[block]()}
 				</span>
-				<span class="text-sm text-slate-400">Запомните соответствие:</span>
+				<span class="text-sm text-slate-400">{m.si_memo_legend()}</span>
 				<span class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
 					{#each LEGEND[block] as item (item.color)}
 						<span
@@ -345,7 +346,7 @@
 				<span
 					class="mt-1 inline-flex items-center gap-2 rounded-full bg-slate-800 px-5 py-2.5 text-base font-semibold text-white shadow-lg ring-2 ring-slate-400/40"
 				>
-					Нажмите, чтобы начать
+					{m.si_tap_to_start()}
 				</span>
 			</button>
 		{:else if showCircle && currentTrial}
@@ -383,7 +384,7 @@
 						data-button={btn.color}
 						data-button-position={btn.position}
 						data-arrow={btn.position}
-						aria-label="Ответ: {btn.label}"
+						aria-label={m.si_answer_aria({ direction: btn.label() })}
 						onclick={() => answer(btn.color)}
 					>
 						{btn.arrow}
@@ -401,7 +402,7 @@
 						data-button={btn.color}
 						data-button-position={btn.position}
 						data-arrow={btn.position}
-						aria-label="Ответ: {btn.label}"
+						aria-label={m.si_answer_aria({ direction: btn.label() })}
 						onclick={() => answer(btn.color)}
 					>
 						{btn.arrow}

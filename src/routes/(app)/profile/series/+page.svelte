@@ -1,11 +1,13 @@
 <script lang="ts">
+	import { localeTag } from '$lib/i18n/format';
 	import SkillRadar from '$lib/components/ui/SkillRadar.svelte';
 	import { metricColor, DISPLAYED_SKILL_METRICS } from '$lib/shared/metricShares';
 	import { resolve } from '$app/paths';
 	import { translate } from '$lib/utils/common';
+	import * as m from '$lib/paraglide/messages.js';
 	import type { PageData } from './$types';
 	let { data }: { data: PageData } = $props();
-	const formatter = new Intl.DateTimeFormat('ru-RU', {
+	const formatter = new Intl.DateTimeFormat(localeTag(), {
 		day: 'numeric',
 		month: 'short',
 		year: 'numeric',
@@ -16,8 +18,8 @@
 
 <main class="main series-page">
 	<div class="series">
-		<a class="back" href={resolve('/profile')}>← Профиль</a>
-		<h1>Серии тренировок</h1>
+		<a class="back" href={resolve('/profile')}>← {m.profile_title()}</a>
+		<h1>{m.series_title()}</h1>
 		{#each data.cycles as c, i (c.number)}
 			{@const rows = DISPLAYED_SKILL_METRICS.map(key => {
 				const skill = c.skills.find(item => item.skill === key);
@@ -25,41 +27,41 @@
 					label: translate(key),
 					color: metricColor(key),
 					score: skill && skill.score !== null && (!c.end || skill.tests.length === skill.total) ? Math.round(skill.score) : null,
-					description: skill ? [`Зачтено тестов: ${skill.tests.length} из ${skill.total}`] : []
+					description: skill ? [m.series_credited_tests({ x: String(skill.tests.length), y: String(skill.total) })] : []
 				};
 			})}
 			<details class="cycle" open={i === 0}>
 				<summary class="cycle-head">
 					<div>
-						<h2>Цикл {c.number}</h2>
+						<h2>{m.series_cycle({ n: String(c.number) })}</h2>
 						<p class="meta">{date(c.start)}{c.end ? ' — ' + date(c.end) : ''}</p>
 					</div>
 					<div class="status">
-						<b>{c.end ? 'Завершён' : 'В процессе'}</b><span
-							>Пройдено {c.completed} из {c.total}</span
+						<b>{c.end ? m.series_completed() : m.series_in_progress()}</b><span
+							>{m.series_progress({ x: String(c.completed), y: String(c.total) })}</span
 						>
 					</div>
 					{#if c.overall !== null}<div class="overall">
-							<span>Общая оценка</span><strong>{c.overall}<small>/100</small></strong>
+							<span>{m.series_overall()}</span><strong>{c.overall}<small>/100</small></strong>
 						</div>{/if}
 					<span class="arrow" aria-hidden="true"></span>
 				</summary>
 				<div class="body">
 					<div>
-						<h3>Оценки навыков</h3>
+						<h3>{m.series_skill_scores()}</h3>
 												{#if rows.some(row => row.score !== null)}
 							<SkillRadar {rows} />
 						{:else}
-							<p class="meta">Пока нет оценок навыков.</p>
+							<p class="meta">{m.series_no_skill_scores()}</p>
 						{/if}
 					</div>
 					<div>
-						<h3>Тренировки по дням</h3>
+						<h3>{m.series_day_trainings()}</h3>
 						{#each c.days.slice().reverse() as d (d.day)}
 							<details class="day">
 								<summary
 									><span>{date(d.day)}</span><span class="count"
-										>Пройдено {d.items.length}</span
+										>{m.series_count_done({ n: String(d.items.length) })}</span
 									><span class="arrow" aria-hidden="true"></span></summary
 								>
 								<ul class="attempts">
@@ -73,16 +75,16 @@
 													>
 												</p>{:else}<p>
 													{t.completedAt
-														? 'Пройдено, зачтённых баллов нет'
-														: 'Не пройдено'}
+														? m.series_day_passed_credit()
+														: m.exercise_not_completed_short()}
 												</p>{/each}
 										</li>{/each}
 								</ul>
 							</details>
-						{:else}<p class="meta">Пока нет пройденных тренировок.</p>{/each}
+						{:else}<p class="meta">{m.series_no_trainings()}</p>{/each}
 						{#if c.pending.length}<details class="day pending">
 								<summary
-									>Осталось пройти <span class="count">{c.pending.length}</span
+									>{m.series_remaining()} <span class="count">{c.pending.length}</span
 									><span class="arrow" aria-hidden="true"></span></summary
 								>
 								<ul>
@@ -92,7 +94,7 @@
 					</div>
 				</div>
 			</details>
-		{:else}<p>Здесь появятся результаты первой тренировки дня.</p>{/each}
+		{:else}<p>{m.series_empty_hint()}</p>{/each}
 	</div>
 </main>
 

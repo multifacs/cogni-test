@@ -10,6 +10,7 @@
 	import RecommendationCard from '$lib/components/ui/RecommendationCard.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { streaming, startStreaming } from '$lib/stores/streaming.svelte';
+	import { m } from '$lib/paraglide/messages.js';
 	import { withFromAi } from '$lib/ai/flow';
 
 	let { data } = $props();
@@ -67,13 +68,26 @@
 				<ExerciseCard
 					showSpeedBadge={false}
 					{name}
-					title={canonicalTitle || title}
+					title={name === 'ravenMatrices' ? title : m.trainer_title_2_0({ title: canonicalTitle || title })}
 					path={withFromAi(path, page.url)}
 					label={name === 'swallow' ? 'Направление' : canonicalTitle ? title : label}
 					{img}
 					{testSessionCounts}
 				/>
 			{/each}
+			{#each data.legacyTests ?? [] as { name, title, path, label, img } (name)}
+				{@const canonicalTitle = label?.trim()}
+				<ExerciseCard
+					showSpeedBadge={false}
+					{name}
+					title={canonicalTitle || title}
+					path={withFromAi(path, page.url)}
+					label={`${canonicalTitle ? title : ''} (Legacy)`.trim()}
+					{img}
+					{testSessionCounts}
+				/>
+			{/each}
+
 		</div>
 	</div>
 </main>

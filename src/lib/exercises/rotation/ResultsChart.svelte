@@ -1,6 +1,7 @@
 <script lang="ts">
 	import TrialChart from '$lib/components/charts/TrialChart.svelte';
 	import type { RotationAttemptRow } from './results-adapter';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let { attempts }: { attempts: RotationAttemptRow[] } = $props();
 
@@ -9,9 +10,9 @@
 			x: row.taskIndex,
 			y: row.responseTimeMs,
 			correct: row.isCorrect && !row.timedOut,
-			description: `Уровень ${row.difficultyLevel}${row.timedOut ? ' · Время вышло' : ''}`
+			description: `${m.trial_level({ level: row.difficultyLevel })}${row.timedOut ? ` · ${m.res_timeout()}` : ''}`
 		}))
 	);
 </script>
 
-<TrialChart {points} label="Время ответа" yLabel="Время ответа (мс)" />
+<TrialChart {points} label={m.rot_answer_time()} yLabel={m.rot_answer_time_ms()} />

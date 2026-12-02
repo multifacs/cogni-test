@@ -9,6 +9,7 @@
 		RavenAnswerRecord,
 		RavenTestGenerationOptions
 	} from '../types';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		gameEnd,
@@ -123,16 +124,16 @@
 		>
 			<div>
 				<p class="m-0 text-xs font-extrabold tracking-wider text-slate-500 uppercase">
-					Задание {currentIndex + 1} из {tasks.length}
+					{m.rvn_task_progress({ current: currentIndex + 1, total: tasks.length })}
 				</p>
-				<h2 class="text-lg leading-snug text-gray-900 text-center">
-					Выберите недостающую ячейку
+				<h2 class="text-center text-lg leading-snug text-gray-900">
+					{m.choice_pick_cell()}
 				</h2>
 			</div>
 			<div class="flex flex-wrap gap-1.5 md:justify-end">
 				<span
 					class="rounded-full bg-white/70 px-3 py-1.5 text-sm text-slate-700 ring-1 ring-slate-300/20"
-					>Сложность {currentTask.difficulty.estimatedLevel}</span
+					>{m.level_n({ level: currentTask.difficulty.estimatedLevel })}</span
 				>
 				<span
 					class="rounded-full bg-white/70 px-3 py-1.5 text-sm text-slate-700 ring-1 ring-slate-300/20"
@@ -152,13 +153,13 @@
 		<div class="grid w-full grid-cols-1 gap-3 md:grid-cols-2">
 			<div
 				class="flex items-center justify-center rounded-xl border border-slate-300/25 bg-linear-to-br from-blue-50 to-purple-50 p-2 shadow-md"
-				aria-label="Задание"
+				aria-label={m.task_word()}
 			>
 				<RavenMatrixBoard task={currentTask} />
 			</div>
 			<div
 				class="flex items-center justify-center rounded-xl border border-slate-300/25 bg-linear-to-br from-orange-50 to-slate-50 p-3 shadow-md"
-				aria-label="Варианты ответа"
+				aria-label={m.rvn_answer_options_aria()}
 			>
 				<RavenAnswerOptions
 					task={currentTask}

@@ -1,3 +1,4 @@
+import * as m from '$lib/paraglide/messages.js';
 import { fail, redirect } from '@sveltejs/kit';
 import { getAiSurvey, upsertAiSurvey } from '$lib/server/db/controllers/ai-survey';
 import type { AiSurveyAnswers } from '$lib/ai/questionnaire/types';
@@ -25,23 +26,23 @@ export const actions = {
 	save: async ({ cookies, request }) => {
 		const userId = cookies.get('user_id');
 		if (!userId) {
-			return fail(401, { message: 'Не авторизован' });
+			return fail(401, { message: m.ai_auth_required() });
 		}
 
 		const data = await request.formData();
 		const raw = data.get('answers');
 		if (typeof raw !== 'string' || raw === '') {
-			return fail(400, { message: 'Нет ответов для сохранения' });
+			return fail(400, { message: m.ai_no_answers() });
 		}
 
 		let answers: AiSurveyAnswers;
 		try {
 			answers = JSON.parse(raw) as AiSurveyAnswers;
 		} catch {
-			return fail(400, { message: 'Некорректный формат ответов' });
+			return fail(400, { message: m.ai_invalid_answers() });
 		}
 		if (answers === null || typeof answers !== 'object' || Array.isArray(answers)) {
-			return fail(400, { message: 'Некорректный формат ответов' });
+			return fail(400, { message: m.ai_invalid_answers() });
 		}
 
 		await upsertAiSurvey(userId, answers);

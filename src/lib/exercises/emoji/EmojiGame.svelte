@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Button from '$lib/components/ui/Button.svelte';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 	import type { EmojiTrialRow } from './types';
 
 	let {
@@ -155,29 +156,29 @@
 			<div
 				class="flex flex-col items-center justify-center rounded-2xl bg-white p-2 text-center"
 			>
-				<span class="mb-2 block text-sm opacity-70">Время</span><strong class="text-2xl"
-					>{timeLeft}s</strong
+				<span class="mb-2 block text-sm opacity-70">{m.nr_col_time()}</span><strong
+					class="text-2xl">{timeLeft}s</strong
 				>
 			</div>
 			<div
 				class="flex flex-col items-center justify-center rounded-2xl bg-white p-4 text-center"
 			>
-				<span class="mb-2 block text-sm opacity-70">Очки</span><strong class="text-2xl"
-					>{score}</strong
+				<span class="mb-2 block text-sm opacity-70">{m.emj_score()}</span><strong
+					class="text-2xl">{score}</strong
 				>
 			</div>
 			<div
 				class="flex flex-col items-center justify-center rounded-2xl bg-white p-4 text-center"
 			>
-				<span class="mb-2 block text-sm opacity-70">Ошибки</span><strong class="text-2xl"
-					>{mistakes}</strong
+				<span class="mb-2 block text-sm opacity-70">{m.emj_mistakes()}</span><strong
+					class="text-2xl">{mistakes}</strong
 				>
 			</div>
 			<div
 				class="flex flex-col items-center justify-center rounded-2xl bg-white p-4 text-center"
 			>
-				<span class="mb-2 block text-sm opacity-70">Точность</span><strong class="text-2xl"
-					>{accuracy}%</strong
+				<span class="mb-2 block text-sm opacity-70">{m.metric_accuracy()}</span><strong
+					class="text-2xl">{accuracy}%</strong
 				>
 			</div>
 		</div>
@@ -201,13 +202,13 @@
 
 		{#if !started}
 			<div class="flex flex-col items-center justify-center gap-2">
-				<Button color="green" onclick={startTest}>Начать тест</Button>
-				<h2 class="text-center">Запомни эмодзи до начала</h2>
+				<Button color="green" onclick={startTest}>{m.emj_start_test()}</Button>
+				<h2 class="text-center">{m.emj_memorize_first()}</h2>
 			</div>
 		{:else}
 			<div class="flex gap-4">
-				<Button color="blue" onclick={() => answer(true)}>Изменился</Button>
-				<Button color="red" onclick={() => answer(false)}>Не изменился</Button>
+				<Button color="blue" onclick={() => answer(true)}>{m.emj_changed()}</Button>
+				<Button color="red" onclick={() => answer(false)}>{m.emj_not_changed()}</Button>
 			</div>
 		{/if}
 	</div>

@@ -2,7 +2,8 @@ import { trainingDay } from '$lib/cognitive/daily';
 import { getCognitiveProfile } from '$lib/server/db/controllers/cognitive';
 import { getFeaturesFromDB } from '$lib/server/age/getFeaturesFromDB';
 import { runAgeModel } from '$lib/server/age/runAgeModel';
-import type { PageServerLoad } from './$types';
+import type { Actions, PageServerLoad } from './$types';
+import { saveGtoId } from '$lib/server/gto/save-id';
 
 export const load: PageServerLoad = async ({ cookies }) => {
 	const userId = cookies.get('user_id');
@@ -46,3 +47,5 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		cognitiveSkills: profile?.skills ?? []
 	};
 };
+
+export const actions = { saveGtoId } satisfies Actions;

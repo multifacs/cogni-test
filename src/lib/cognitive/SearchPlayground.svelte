@@ -1,6 +1,7 @@
 <script lang="ts">
 	import WordSearchBoard from './WordSearchBoard.svelte';
 	import { onMount } from 'svelte';
+	import * as m from '$lib/paraglide/messages.js';
 	import { SearchEngine, isSearchType } from './search';
 	import type { StreamPayload } from './stream';
 	import catalog from './catalog.json';
@@ -66,11 +67,16 @@
 				engine = new SearchEngine(type);
 				engine.start(performance.now());
 				update();
-			}}>Готов</button
+			}}>{m.action_ready()}</button
 		>
 	{:else if view.phase === 'answer' && view.board}
 		<p>
-			Поле {view.index + 1} из 3 · Найдено {view.found.length} из {view.board.targets.length}
+			{m.search_field_progress({
+				index: String(view.index + 1),
+				total: '3',
+				found: String(view.found.length),
+				targets: String(view.board.targets.length)
+			})}
 		</p>
 		<ProgressBar
 			min={0}
@@ -79,8 +85,10 @@
 			remainingSeconds={(view.deadline - now) / 1000}
 		/>
 		{#if type === 'attention'}<p>
-				Найдите: {view.board.targets.map((t) => t.value).join(' · ')}
-			</p>{:else}<p>Выделяйте слова слева направо от первой буквы до последней.</p>{/if}
+				{m.search_find_label({
+					targets: view.board.targets.map((t) => t.value).join(' · ')
+				})}
+			</p>{:else}<p>{m.search_select_hint()}</p>{/if}
 		{#if type === 'munsterberg'}
 			{#key view.index}
 				<WordSearchBoard
@@ -100,11 +108,11 @@
 								? 'border-green-500 bg-green-100'
 								: 'border-slate-300 bg-white'
 						]}
-						aria-label={`${value}, клетка ${id + 1}`}
+						aria-label={m.grid_cell_aria({ value, id: String(id + 1) })}
 						onclick={() => select([id])}>{value}</button
 					>
 				{/each}
 			</div>
 		{/if}
-	{:else}<p>Прохождение завершено.</p>{/if}
+	{:else}<p>{m.flow_finished()}</p>{/if}
 </section>

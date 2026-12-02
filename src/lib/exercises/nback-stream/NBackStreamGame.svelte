@@ -12,6 +12,7 @@
 	import { nextStimulus } from './logic/generator';
 	import { domainLabel } from './results-adapter';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		gameEnd,
@@ -149,13 +150,13 @@
 
 {#if phase === 'config' && dailyDomain}
 	<div class="flex flex-col items-center gap-4 text-center">
-		<h2 class="text-xl font-semibold">Повторы в ряду</h2>
-		<p>{domainLabel(dailyDomain)} · сравнивайте на 2 позиции назад</p>
-		<button class="btn" onclick={start}>Готов</button>
+		<h2 class="text-xl font-semibold">{m.exercise_title_nback_stream()}</h2>
+		<p>{m.nbs_daily_hint({ label: domainLabel(dailyDomain) })}</p>
+		<button class="btn" onclick={start}>{m.action_ready()}</button>
 	</div>
 {:else if phase === 'config'}
 	<div class="flex flex-col gap-4">
-		<h2 class="text-center text-xl font-semibold">Выберите режим</h2>
+		<h2 class="text-center text-xl font-semibold">{m.nbs_choose_mode()}</h2>
 		<div class="grid max-w-xl grid-cols-3 gap-2">
 			<button
 				class="card {domain === 'figures' ? 'selected' : ''}"
@@ -163,7 +164,7 @@
 				onclick={() => (selectedDomain = 'figures')}
 			>
 				<div class="mb-2 text-3xl">⬢</div>
-				<div class="font-medium">Фигуры</div>
+				<div class="font-medium">{m.mat_figures()}</div>
 			</button>
 			<button
 				class="card {domain === 'numbers' ? 'selected' : ''}"
@@ -171,7 +172,7 @@
 				onclick={() => (selectedDomain = 'numbers')}
 			>
 				<div class="mb-2 text-3xl">7</div>
-				<div class="font-medium">Числа</div>
+				<div class="font-medium">{m.mat_numbers()}</div>
 			</button>
 			<button
 				class="card {domain === 'emoji' ? 'selected' : ''}"
@@ -179,35 +180,37 @@
 				onclick={() => (selectedDomain = 'emoji')}
 			>
 				<div class="mb-2 text-3xl" aria-hidden="true">😀</div>
-				<div class="font-medium">Эмодзи</div>
+				<div class="font-medium">{m.mat_emoji()}</div>
 			</button>
 		</div>
 
 		<div class="grid max-w-xl grid-cols-3 gap-2">
 			<button class="card {nBack === 1 ? 'selected' : ''}" onclick={() => (selectedN = 1)}
-				><div class="text-sm sm:text-lg">на 1 раньше</div></button
+				><div class="text-sm sm:text-lg">{m.nbs_steps_back({ n: 1 })}</div></button
 			>
 			<button class="card {nBack === 2 ? 'selected' : ''}" onclick={() => (selectedN = 2)}
-				><div class="text-sm sm:text-lg">на 2 раньше</div></button
+				><div class="text-sm sm:text-lg">{m.nbs_steps_back({ n: 2 })}</div></button
 			>
 			<button class="card {nBack === 3 ? 'selected' : ''}" onclick={() => (selectedN = 3)}
-				><div class="text-sm sm:text-lg">на 3 раньше</div></button
+				><div class="text-sm sm:text-lg">{m.nbs_steps_back({ n: 3 })}</div></button
 			>
 		</div>
 
 		<div class="flex w-full justify-center gap-4 pt-2">
-			<button class="btn" onclick={start}>Готов</button>
+			<button class="btn" onclick={start}>{m.action_ready()}</button>
 		</div>
 	</div>
 {:else if phase === 'running'}
 	<div class="w-full max-w-sm space-y-4 px-2 text-center">
 		<div class="text-center text-lg font-semibold">
 			{#if domain === 'figures'}
-				{target === 'shape' ? 'Форма такая' : 'Цвет такой'} же, как {nBack} назад?
+				{target === 'shape'
+					? m.nbs_question_shape({ n: nBack })
+					: m.nbs_question_color({ n: nBack })}
 			{:else if domain === 'emoji'}
-				Эмодзи такой же, как {nBack} назад?
+				{m.nbs_question_emoji({ n: nBack })}
 			{:else}
-				Число такое же, как {nBack} назад?
+				{m.nbs_question_number({ n: nBack })}
 			{/if}
 		</div>
 
@@ -221,10 +224,10 @@
 
 		<div class="flex justify-center gap-4 pt-2">
 			{#if current?.truth === null}
-				<button class="btn primary" onclick={advance}>Запомнил. Следующая</button>
+				<button class="btn primary" onclick={advance}>{m.nbs_memo_next()}</button>
 			{:else}
-				<button class="ans yes" onclick={() => onAnswer('yes')}>Да</button>
-				<button class="ans no" onclick={() => onAnswer('no')}>Нет</button>
+				<button class="ans yes" onclick={() => onAnswer('yes')}>{m.qtype_yes()}</button>
+				<button class="ans no" onclick={() => onAnswer('no')}>{m.qtype_no()}</button>
 			{/if}
 		</div>
 	</div>

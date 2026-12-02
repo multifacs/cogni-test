@@ -27,6 +27,10 @@ export function isVersionedResult(result: unknown): boolean {
 	);
 }
 
+export function isAgeCatalogResult(result: { meta?: unknown }): boolean {
+	return isVersionedResult(result) && (result.meta as { battery?: unknown }).battery === 'age';
+}
+
 const standaloneOnlyExercises = new Set(['rhythm', 'motor_button', 'pictures', 'campimetry-v2']);
 
 export function isStandaloneOnlyExercise(slug: string): boolean {

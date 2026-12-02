@@ -9,6 +9,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { getCSSVar } from '$lib/utils';
 	import { difficultyLabel, formatMs, summary, type OrigamiAttemptRow } from './results-adapter';
+	import * as m from '$lib/paraglide/messages.js';
 
 	import '@fontsource/fira-code';
 
@@ -55,7 +56,7 @@
 				labels: parsed.map((r) => r.x),
 				datasets: [
 					{
-						label: 'Время ответа',
+						label: m.or_answer_time(),
 						data: parsed,
 						borderWidth: 1,
 						pointBackgroundColor: pointColor,
@@ -77,7 +78,7 @@
 						callbacks: {
 							title(context) {
 								const value = context[0].raw as OrigamiResult;
-								return `Задание ${value.x}`;
+								return `${m.task_word()} ${value.x}`;
 							},
 							afterTitle(context) {
 								const value = context[0].raw as OrigamiResult;
@@ -85,8 +86,8 @@
 							},
 							label(context) {
 								const value = context.raw as OrigamiResult;
-								const status = value.isCorrect ? 'Верно' : 'Ошибка';
-								return `Ответ: ${formatMs(value.y)} (${status})`;
+								const status = value.isCorrect ? m.rc_correct() : m.status_error();
+								return m.or_tooltip_answer({ value: formatMs(value.y), status });
 							}
 						},
 						titleFont: { family: 'Fira Code' }
@@ -101,7 +102,7 @@
 								const strokeStyle = original[0]?.['strokeStyle'] ?? 'white';
 								return [
 									{
-										text: 'Среднее время ответа',
+										text: m.or_avg_answer_time(),
 										fontColor,
 										fillStyle: 'rgba(255,99,132,0.4)',
 										strokeStyle: 'rgba(255,99,132,1)',
@@ -111,7 +112,7 @@
 										index: -1
 									},
 									{
-										text: 'Верно',
+										text: m.rc_correct(),
 										fontColor,
 										fillStyle: getCSSVar('--color-green-500'),
 										strokeStyle,
@@ -120,7 +121,7 @@
 										index: -2
 									},
 									{
-										text: 'Ошибка',
+										text: m.status_error(),
 										fontColor,
 										fillStyle: getCSSVar('--color-red-400'),
 										strokeStyle,
@@ -149,7 +150,7 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Уровень сложности'
+							text: m.or_difficulty_level_axis()
 						},
 						ticks: {
 							callback: (index) => {
@@ -178,7 +179,7 @@
 					y: {
 						title: {
 							display: true,
-							text: 'Время ответа (мс)'
+							text: m.or_answer_time_ms()
 						}
 					}
 				}

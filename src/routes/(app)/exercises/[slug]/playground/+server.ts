@@ -1,3 +1,6 @@
+import { env } from '$env/dynamic/private';
+import { generateGtoAutoplay } from '$lib/server/db/seed/gto-autoplay';
+import { GTO_TEST_ORDER } from '$lib/tests';
 import { ProtocolValidationError } from '$lib/exercises/protocol/validation';
 import { EXERCISE_SLUG_TO_TEST_TYPE } from '$lib/exercises';
 import { isVersionedResult, trainerTestType } from '$lib/cognitive/versions';
@@ -29,6 +32,12 @@ export const POST: RequestHandler = async ({ params, request, cookies }) => {
 		action?: string;
 		dailyDay?: string;
 	} = await request.json();
+	if (action === 'generate-autoplay') {
+		if (env.MODE !== 'DEV') return json({ error: 'Forbidden' }, { status: 403 });
+		if (!GTO_TEST_ORDER.some(({ type }) => type === exerciseType))
+			return json({ error: 'Unknown GTO test' }, { status: 400 });
+		return json({ results: generateGtoAutoplay(exerciseType) });
+	}
 	if (action === 'generate-random') {
 		if (slug !== 'raven-matrices') {
 			return json(

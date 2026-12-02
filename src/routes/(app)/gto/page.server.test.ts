@@ -1,10 +1,12 @@
+import { env } from '$env/dynamic/private';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import {
 	getActiveGtoSessionsForUser,
 	getCompletedGtoSessionsForUser,
 	getWordSetOptions,
 	getWordSetWords,
-	setGtoIdAndAutoAdd
+	setGtoIdAndAutoAdd,
+	shortenGtoWordTimers
 } from '$lib/server/db/controllers/gto';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -28,6 +30,7 @@ const makeActionEvent = (formData: Record<string, string>, userId = 'user-1'): A
 
 vi.mock('$lib/server/db/controllers/gto', () => ({
 	setGtoIdAndAutoAdd: vi.fn(),
+	shortenGtoWordTimers: vi.fn(),
 	getActiveGtoSessionsForUser: vi.fn(),
 	getCompletedGtoSessionsForUser: vi.fn(),
 	getWordSetOptions: vi.fn(),
@@ -46,7 +49,7 @@ vi.mock('@sveltejs/kit', async () => {
 
 // ─── Tests ─────────────────────────────────────────────────────────────
 
-it('shows the selected set while memorizing and loads history only without current sessions', async () => {
+it('shows the selected set while memorizing and loads history alongside current sessions', async () => {
 	const { load } = await import('./+page.server');
 	const event = { cookies: makeCookies('user-1') } as Parameters<PageServerLoad>[0];
 	vi.mocked(getWordSetOptions).mockResolvedValue([{ id: 'set-1', number: 1 }]);
@@ -54,6 +57,7 @@ it('shows the selected set while memorizing and loads history only without curre
 	vi.mocked(getActiveGtoSessionsForUser).mockResolvedValueOnce([
 		{
 			gtoSessionId: 'current',
+			gtoId: 'GTO-123',
 			name: 'Сессия',
 			status: 'active',
 			hasCompletedTests: false,
@@ -65,12 +69,28 @@ it('shows the selected set while memorizing and loads history only without curre
 		}
 	]);
 
+	const completedSessions = [
+		{
+			gtoSessionId: 'previous',
+			gtoId: 'GTO-123',
+			name: 'Прошлая сессия',
+			status: 'completed',
+			createdAt: '2026-09-01 10:00:00',
+			hasCompletedTests: true,
+			hasSubmittedWords: true,
+			currentTestIndex: 7,
+			wordScore: 4
+		}
+	];
+	vi.mocked(getCompletedGtoSessionsForUser).mockResolvedValue(completedSessions);
+
 	await expect(load(event)).resolves.toMatchObject({
 		memorization: { sessionId: 'current', words: ['слово'] },
-		completedSessions: []
+		completedSessions
 	});
-	expect(getCompletedGtoSessionsForUser).not.toHaveBeenCalled();
-	expect(getWordSetWords).toHaveBeenCalledWith('set-1');
+	expect(getCompletedGtoSessionsForUser).toHaveBeenCalledWith('user-1');
+	// display-слова выбираются по локали запроса (ru в дефолтном окружении теста)
+	expect(getWordSetWords).toHaveBeenCalledWith('set-1', 'ru');
 
 	vi.mocked(getActiveGtoSessionsForUser).mockResolvedValueOnce([]);
 	vi.mocked(getCompletedGtoSessionsForUser).mockResolvedValue([]);
@@ -85,25 +105,32 @@ describe('(app) gto +page.server saveGtoId action', () => {
 	});
 
 	it('saves gtoId successfully without redirecting', async () => {
-		vi.mocked(setGtoIdAndAutoAdd).mockResolvedValue('saved');
+		vi.mocked(setGtoIdAndAutoAdd).mockResolvedValue(undefined);
 
 		const { actions } = await import('./+page.server');
 		await expect(
 			(actions as Actions).saveGtoId(makeActionEvent({ gtoId: 'ABC123' }))
-		).resolves.toBeUndefined();
+		).resolves.toEqual({ gtoIdSaved: true });
 
 		expect(setGtoIdAndAutoAdd).toHaveBeenCalledWith('user-1', 'ABC123');
 	});
 
-	it('does not redirect when gtoId is already set (idempotency)', async () => {
-		vi.mocked(setGtoIdAndAutoAdd).mockResolvedValue('already-set');
-
+	it('saves the trimmed email together with the ID', async () => {
 		const { actions } = await import('./+page.server');
 		await expect(
-			(actions as Actions).saveGtoId(makeActionEvent({ gtoId: 'ABC123' }))
-		).resolves.toBeUndefined();
+			(actions as Actions).saveGtoId(
+				makeActionEvent({ gtoId: 'ABC123', email: ' person@example.org ' })
+			)
+		).resolves.toEqual({ gtoIdSaved: true });
+		expect(setGtoIdAndAutoAdd).toHaveBeenCalledWith('user-1', 'ABC123', 'person@example.org');
+	});
 
-		expect(setGtoIdAndAutoAdd).toHaveBeenCalledWith('user-1', 'ABC123');
+	it('rejects invalid email before saving', async () => {
+		const { actions } = await import('./+page.server');
+		await expect(
+			(actions as Actions).saveGtoId(makeActionEvent({ gtoId: 'ABC123', email: 'bad' }))
+		).resolves.toMatchObject({ status: 400 });
+		expect(setGtoIdAndAutoAdd).not.toHaveBeenCalled();
 	});
 
 	it('returns fail(400) when gtoId is empty and does NOT call setGtoIdAndAutoAdd', async () => {
@@ -131,4 +158,19 @@ describe('(app) gto +page.server saveGtoId action', () => {
 			})
 		);
 	});
+});
+
+it('shortens timers only for an authenticated user in DEV mode', async () => {
+	const old = env.MODE;
+	const { actions } = await import('./+page.server');
+	try {
+		env.MODE = 'PROD';
+		await expect((actions as Actions).shortenTimers(makeActionEvent({}))).resolves.toMatchObject({ status: 403 });
+		expect(shortenGtoWordTimers).not.toHaveBeenCalled();
+		env.MODE = 'DEV';
+		await expect((actions as Actions).shortenTimers(makeActionEvent({}))).resolves.toEqual({ shortened: true });
+		expect(shortenGtoWordTimers).toHaveBeenCalledWith('user-1');
+	} finally {
+		env.MODE = old;
+	}
 });

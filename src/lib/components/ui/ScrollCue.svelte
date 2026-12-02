@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
+	import * as m from '$lib/paraglide/messages.js';
 
 	type Side = 'down' | 'up';
 
@@ -128,7 +129,7 @@
 	class="cue cue-{side}"
 	class:visible
 	onclick={scroll}
-	aria-label={side === 'down' ? 'Прокрутить вниз' : 'Прокрутить вверх'}
+	aria-label={side === 'down' ? m.scroll_down() : m.scroll_up()}
 	tabindex={visible ? 0 : -1}
 >
 	<svg

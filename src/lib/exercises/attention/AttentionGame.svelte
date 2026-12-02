@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import Button from '$lib/components/ui/Button.svelte';
+	import * as msg from '$lib/paraglide/messages.js';
 	import type { AttentionTrialRow } from './types';
 	import type { MetaResult } from '$lib/exercises/types';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -33,7 +34,7 @@
 
 	function generateTest() {
 		if (m > n) {
-			alert('m не может быть больше n');
+			alert(msg.attn_m_gt_n());
 			return;
 		}
 		const arr = new SvelteSet<number>();
@@ -97,7 +98,7 @@
 		class="mb-5 flex flex-col items-center justify-center gap-3 rounded-2xl bg-white p-5 text-xl backdrop-blur"
 	>
 		<label class="flex flex-col items-center justify-center gap-1.5">
-			Всего чисел (n):
+			{msg.attn_total_numbers()}
 			<input
 				type="number"
 				bind:value={n}
@@ -106,7 +107,7 @@
 			/>
 		</label>
 		<label class="flex flex-col items-center justify-center gap-1.5">
-			Найти чисел (m):
+			{msg.attn_find_numbers()}
 			<input
 				type="number"
 				bind:value={m}
@@ -114,23 +115,23 @@
 				class=" rounded-xl border-none bg-[#E5E7EB] px-3 py-2 ring-white/20 transition outline-none focus:ring-2"
 			/>
 		</label>
-		<Button color="green" onclick={generateTest}>Старт</Button>
+		<Button color="green" onclick={generateTest}>{msg.attn_btn_start()}</Button>
 	</div>
 {:else}
 	<div class="flex flex-col gap-4">
 		<div class="grid grid-cols-3 items-center justify-center gap-4">
-			<p class="text-center text-base ">
-				Время: {elapsed} сек
+			<p class="text-center text-base">
+				{msg.attn_status_time({ value: String(elapsed) })}
 			</p>
 			<p class="text-center text-base font-semibold text-red-400">
-				Ошибки: {errors}
+				{msg.attn_status_errors({ count: String(errors) })}
 			</p>
 			<p class="text-center text-base font-semibold text-green-500">
-				Найдено: {found.size} / {targets.size}
+				{msg.attn_status_found({ found: String(found.size), total: String(targets.size) })}
 			</p>
 		</div>
-		<p class="text-center text-xl ">
-			Найди числа:
+		<p class="text-center text-xl">
+			{msg.attn_find_targets()}
 			<strong>{[...targets].join(', ')}</strong>
 		</p>
 		<div

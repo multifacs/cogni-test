@@ -8,6 +8,7 @@
 
 	import { onDestroy, onMount } from 'svelte';
 	import { getCSSVar } from '$lib/utils';
+	import * as m from '$lib/paraglide/messages.js';
 	import { formatMs, summary, type NumbersTrialRow } from './results-adapter';
 
 	type NumbersResult = {
@@ -61,7 +62,7 @@
 				labels: parsed.map((r) => r.x),
 				datasets: [
 					{
-						label: 'Время реакции',
+						label: m.num_chart_reaction_time(),
 						data: parsed,
 						borderWidth: 1,
 						pointBackgroundColor: pointColor,
@@ -83,18 +84,20 @@
 						callbacks: {
 							title(context) {
 								const value = context[0].raw as NumbersResult;
-								return `Уровень ${value.x} (${value.mode}, ${value.digitCount} цифр)`;
+								return `${m.trial_level({ level: String(value.x) })} (${value.mode}, ${m.num_chart_digits({ count: String(value.digitCount) })})`;
 							},
 							beforeBody(context) {
 								const value = context[0].raw as NumbersResult;
 								const seq = JSON.parse(value.sequence);
 								const sub = JSON.parse(value.submitted);
-								return [`Ожидалось: [${seq}] → Ответ: [${sub}]`];
+								return [
+									`${m.num_chart_expected({ value: `[${seq}]` })} → ${m.num_chart_answer({ value: `[${sub}]` })}`
+								];
 							},
 							label(context) {
 								const value = context.raw as NumbersResult;
-								const status = value.isCorrect ? 'Верно' : 'Ошибка';
-								return `Реакция: ${formatMs(value.y)} (${status})`;
+								const status = value.isCorrect ? m.rc_correct() : m.status_error();
+								return m.rc_reaction({ value: formatMs(value.y), status });
 							}
 						}
 					},
@@ -108,7 +111,7 @@
 								const strokeStyle = original[0]?.['strokeStyle'] ?? 'white';
 								return [
 									{
-										text: 'Среднее время реакции',
+										text: m.rc_avg_reaction(),
 										fontColor,
 										fillStyle: 'rgba(255,99,132,0.4)',
 										strokeStyle: 'rgba(255,99,132,1)',
@@ -118,7 +121,7 @@
 										index: -1
 									},
 									{
-										text: 'Верно',
+										text: m.rc_correct(),
 										fontColor,
 										fillStyle: getCSSVar('--color-green-500'),
 										strokeStyle,
@@ -127,7 +130,7 @@
 										index: -2
 									},
 									{
-										text: 'Ошибка',
+										text: m.status_error(),
 										fontColor,
 										fillStyle: getCSSVar('--color-red-400'),
 										strokeStyle,
@@ -156,7 +159,7 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Уровень'
+							text: m.num_chart_level_axis()
 						},
 						ticks: {
 							callback: (index) => {
@@ -177,7 +180,7 @@
 					y: {
 						title: {
 							display: true,
-							text: 'Время реакции (мс)'
+							text: m.chart_reaction_axis()
 						}
 					}
 				}

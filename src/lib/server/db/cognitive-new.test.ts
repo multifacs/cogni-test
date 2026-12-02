@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { env } from '$env/dynamic/private';
+import { GTO_TEST_ORDER } from '$lib/tests';
 import {
 	user,
+	profileSurvey,
 	session,
 	cognitiveTrialNew,
 	mathAttempt,
@@ -142,11 +145,53 @@ describe('versioned storage and daily training', () => {
 		expect(row?.gtoSessionId).toBe('gto-v2');
 		expect(await getResults('math', u.id, 'age')).toEqual([]);
 		expect(await getResults('math', u.id, 'trainer')).toHaveLength(1);
-		expect((await getGtoSessionMetrics('gto-v2'))[0].math).toMatchObject({
-			accuracy: 1,
-			meanTime: 700
+		expect((await getGtoSessionMetrics('gto-v2'))[0]).toMatchObject({
+			email: null,
+			math: { accuracy: 1, meanTime: 700 }
 		});
+		await db.insert(profileSurvey).values({ userId: u.id, email: 'participant@example.org' });
+		expect((await getGtoSessionMetrics('gto-v2'))[0].email).toBe('participant@example.org');
 	});
+	it('autoplays and saves all seven GTO tests in order in DEV', async () => {
+		const previousMode = env.MODE;
+		env.MODE = 'DEV';
+		try {
+			const u = await newUser();
+			await db.insert(gtoSession).values({ id: 'gto-autoplay', name: 'Autoplay' });
+			await db.insert(gtoSessionParticipant).values({ gtoSessionId: 'gto-autoplay', userId: u.id });
+			const { POST } = await import('../../../routes/(app)/gto/session/[id]/play/+server');
+			const post = (body: object) => POST({
+				params: { id: 'gto-autoplay' },
+				cookies: { get: () => u.id },
+				request: new Request('http://localhost/gto/session/gto-autoplay/play', {
+					method: 'POST', body: JSON.stringify(body)
+				})
+			} as unknown as Parameters<typeof POST>[0]);
+
+			for (const [index, entry] of GTO_TEST_ORDER.entries()) {
+				const generated = await post({ action: 'generate-autoplay', testType: entry.type });
+				expect(generated.status).toBe(200);
+				const { results } = await generated.json();
+				const saved = await post({ action: 'save-result', testType: entry.type, results, sessionId: `attempt-${index}` });
+				expect(saved.status).toBe(200);
+				const body = await saved.json();
+				expect(body.nextTestIndex).toBe(index + 1);
+				expect(body.nextTestUrl).toBe(index + 1 < GTO_TEST_ORDER.length
+					? `${GTO_TEST_ORDER[index + 1].route}/about?gtoSessionId=gto-autoplay`
+					: null);
+			}
+			const participant = await db.query.gtoSessionParticipant.findFirst({
+				where: (fields, { eq }) => eq(fields.gtoSessionId, 'gto-autoplay')
+			});
+			expect(participant?.hasCompletedTests).toBe(true);
+			expect(await db.select().from(session).where(eq(session.gtoSessionId, 'gto-autoplay'))).toHaveLength(7);
+			env.MODE = 'PROD';
+			expect((await post({ action: 'generate-autoplay', testType: 'stroop' })).status).toBe(403);
+		} finally {
+			env.MODE = previousMode;
+		}
+	});
+
 	it('preserves signed color deltas and actual timing in the 2.0 campimetry table', async () => {
 		const u = await newUser();
 		const payload = nativePayload('campimetry-test', [
@@ -224,6 +269,30 @@ describe('versioned storage and daily training', () => {
 		]);
 		expect(await getTestSessionCounts(u.id)).toEqual({ stroop: 1 });
 		expect(await getTestSessionCounts(u.id, undefined, 'trainer')).toEqual({ stroop: 1 });
+		expect(await getFeaturesFromDB(u.id)).toMatchObject({ stroop_var_attempt_time: 0.25 });
+	});
+	it('uses diagnostic 2.0 answers for the age model without counting training results', async () => {
+		const u = await newUser();
+		const engine = new StreamEngine('stroop', 'diagnostic-stroop');
+		let now = 0;
+		for (const duration of engine.durations) {
+			engine.start(now);
+			engine.answer(engine.stimulus!.expected, now + 500);
+			engine.answer(engine.stimulus!.expected, now + 2000);
+			now += duration;
+			engine.tick(now);
+		}
+		const payload = engine.payload();
+		expect(payload.meta.completed).toBe('true');
+		await postResult(payload, 'stroop', u.id, 'diagnostic-stroop', 'age');
+		await postResult(payload, 'stroop', u.id, 'diagnostic-stroop', 'age');
+		await postResult(payload, 'stroop', u.id, 'standalone-stroop');
+
+		expect(await getTestSessionCounts(u.id)).toEqual({ stroop: 1 });
+		expect(await getTestSessionCounts(u.id, undefined, 'trainer')).toEqual({ stroop: 1 });
+		expect((await getResults('stroop', u.id, 'age')).map((run) => run.sessionId)).toEqual([
+			'diagnostic-stroop'
+		]);
 		expect(await getFeaturesFromDB(u.id)).toMatchObject({ stroop_var_attempt_time: 0.25 });
 	});
 	it('writes to new tables and recomputes scores instead of trusting client metadata', async () => {

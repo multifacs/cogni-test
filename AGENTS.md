@@ -93,3 +93,29 @@ npx vitest run --project client    # ноль [vite](ssr) "exports is not define
 npx vitest run --project server    # зелёный
 npm run build                      # зелёный; grep -rn "require('cookie')" .svelte-kit/output/server/ → пусто
 ```
+
+### Локализация i18n: Paraglide JS (Фаза 1 внедрена, 2026-12)
+
+- Стек: `@inlang/paraglide-js` v3 (официальная i18n-интеграция SvelteKit). Локали: `ru` (baseLocale, URL без префикса) и `en` (URL `/en/...`). Стратегия: `['url', 'cookie', 'baseLocale']`.
+- **Переводы живут в `messages/{ru,en}.json`.** НИКОГДА не редактировать `src/lib/paraglide/` — это генерат (компилируется плагином в vite.config.ts и скриптом `npm run i18n:compile`, вызываемым из `prepare`).
+- В коде использовать `import { m } from '$lib/paraglide/messages.js'` и `m.some_key()`. Опечатка в ключе = ошибка компиляции; типы параметров проверяются.
+- Интеграционные точки: `paraglideVitePlugin` в `vite.config.ts`; `paraglideMiddleware` в `src/hooks.server.ts` (подставляет `%lang%`/`%dir%` в `app.html`); `reroute` с `deLocalizeUrl` в `src/hooks.ts` (канонические роуты не локализуются). Переключатель — `src/lib/components/ui/LocaleSwitcher.svelte` в Header.
+- Проверка переводов: `npm run check:i18n` (inlang check: отсутствующие/неиспользуемые ключи).
+- Плюрализация — ICU-plural-синтаксис (`{n, plural, one {…} …}`) НЕ поддерживается `@inlang/plugin-message-format@4.5.0`: плагин парсит селектор как литеральный placeholder (`'count, plural, one {# файл'`), типы инпутов ломаются. Правильный паттерн — ключи-варианты `*_one/*_few/*_many` + тернарник/хелпер по месту (см. `gtw_minute_*`, `adbf_files_*`, `missingFieldsLabel` в ParticipantsTable).
+- Фаза 2 (механический перенос ~182 svelte-файлов с кириллицей на `m.*`-ключи) и Фаза 3 (DB-enum verdict `ЗОЛОТО|...`, словные банки игр, анкета ИИ — согласование формулировок) — НЕ выполнены; контент-план в истории сессии анализа.
+
+### Банки слов EN (i18n, Фаза 3.1/3.2, 2026-12)
+
+- `static/words-en` (1545 слов, 3–9 букв, строчные a-z) — EN-словарь; `src/lib/lexicon-en.ts` — его модуль, версия `en-2026-12-02.1` с префиксом `en-`. Префикс — КОНТРАКТ: серверная валидация replay выбирает EN-банк по `meta.lexiconVersion.startsWith('en-')`; русские editions (990/1090 строк) работают как раньше.
+- Выбор банка — ТОЛЬКО в момент генерации (`getLocale()` request-scoped): search-борды (`search.ts poolForVersion/activeLexiconVersion`), memory-пул (`stream.ts`), fetch в `tests/[slug]/playground/+page.server.ts` (`/words-en`), word-morphing (`activeAdjectives/activeNouns`), syllables (`activeSyllables`). ВАЖНО: `$lib/utils` `shuffle` мутирует вход — копировать банк перед шафлом.
+- НЕ переведено (сознательно, следующий заход): `protocol/dictionary.json` (lexical decision/verbal classification — версионированный meta-контракт), GTO word-sets (админ вводит русские слова в БД — контент-зона владельцев), `goshas_dict.txt` (RU-стоп-лист).
+- `filterWords` ограничивает длину ≤9 (влезает в строку борды); EN-банк собран с соблюдением 3..9. Слова >9 букв в EN добавлять НЕЛЬЗЯ — не влезут в поля Munsterberg.
+
+### Vitest browser-режим: один порт на все инстансы (2026-12)
+
+- Vitest browser-режим слушает **фиксированный дефолтный порт 63315** (`defaultBrowserPort` в `node_modules/vitest/dist/chunks/constants.*.js`). Два параллельно запущенных browser-рана (полный + solo, два терминала, CI+локально) конфликтуют на нём: iframe-ы цепляются за чужой sessionId → `Cannot connect to the iframe ... unknown due to CORS` → ран умирает на ~60–120s с случайной «жертвой».
+- Симптом легко принять за регрессию кода (бисект ложно «подтверждает» — жертва рандомна). Диагностика: если соло-прогон файла зелёный, а полный падает — проверить `ss -tlnp | grep 63315` и параллельные раны.
+- Правило: browser client-раны не запускать параллельно (один инстанс vitest в контейнере). Для параллельности задавать явные разные `test.browser.port` в конфигах.
+- Полный client-ран в этом контейнере нестабилен и на чистом baseline (обрыв на N-м файле iframe-таймаутом 60s) — окружение (headless chromium), не код. Сольные прогоны файлов зелёные. Не лечится правками кода; чек-лист «после vite.config.ts» может выполняться сольными прогонами затронутых спеков.
+- Teardown-шум `[vite] (ssr) transport was disconnected` после закрытия браузера — Post-ран pendings heartbeat `/api/ping`; тот же класс шума, что исторические `exports is not defined` (появляется с paraglide-плагином вместо старой формы). Тесты при этом зелёные.
+

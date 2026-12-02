@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { SkillPoint } from '$lib/cognitive/daily';
+	import * as m from '$lib/paraglide/messages.js';
 	let { points, end, period }: { points: SkillPoint[]; end: string; period: number } = $props();
 	const start = $derived(Date.parse(end) - (period - 1) * 86400000);
 	const shown = $derived(points.filter((p) => Date.parse(p.day) >= start && p.day <= end));
@@ -31,12 +32,12 @@
 	<section class="trend-panel">
 		<header>
 			<div>
-				<span class="caption">Итог цикла {selected?.cycle ?? ''}</span>
+				<span class="caption">{m.trend_cycle_total({ cycle: selected?.cycle ?? '' })}</span>
 				<p class="value">{selected?.score}<small> / 100</small></p>
 			</div>
 			<div class="legend">
-				<span class="sample"></span>Оценка {#if trend}<span class="sample dashed"
-					></span>Тренд{/if}
+				<span class="sample"></span>{m.trend_score()} {#if trend}<span class="sample dashed"
+					></span>{m.trend_trend()}{/if}
 			</div>
 		</header>
 		<div class="plot">
@@ -89,7 +90,7 @@
 					class="dot"
 					style:left={x(p.day) + '%'}
 					style:top={100 - p.score + '%'}
-					aria-label={date(p.day) + ' · ' + p.score + ' из 100'}
+					aria-label={date(p.day) + ' · ' + m.score_of_100({ score: p.score })}
 					aria-pressed={selected === p}
 					onclick={() => (chosen = p.day)}><span></span></button
 				>
@@ -99,7 +100,7 @@
 			<span>{date(new Date(start).toISOString().slice(0, 10))}</span><span>{date(end)}</span>
 		</div>
 		{#if selected}<div class="breakdown" aria-live="polite">
-				<b>Замер {date(selected.day)}</b>
+				<b>{m.trend_measurement({ date: date(selected.day) })}</b>
 				<ul>
 					{#each selected.tests as t (t.id)}<li>
 							<span>{t.title} <small>{date(t.date.slice(0, 10))}</small></span><strong
@@ -110,8 +111,7 @@
 			</div>{/if}
 	</section>
 {:else}<p class="trend-panel caption">
-		За этот период нет итоговых замеров. Точка появится после завершения цикла, если зачтены все
-		тесты навыка.
+		{m.trend_empty()}
 	</p>{/if}
 
 <style>

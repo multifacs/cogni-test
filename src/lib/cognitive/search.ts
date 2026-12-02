@@ -9,6 +9,9 @@ import {
 } from '$lib/lexicon';
 import legacySearchWords from './search-words-v1.json';
 import { randomFromSeed, shuffle, integer } from '$lib/exercises/protocol/generators';
+import { enLexicon, enLexiconVersion, EN_LEXICON_VERSION_PREFIX } from '$lib/lexicon-en';
+import { getLocale } from '$lib/paraglide/runtime';
+import * as m from '$lib/paraglide/messages.js';
 import type { StreamTrial, StreamPayload } from './stream';
 import { clampScore } from './quality';
 export const searchTypes = ['attention', 'munsterberg'] as const;
@@ -27,7 +30,25 @@ const searchPool = (words: readonly string[]) =>
 const sharedWords = searchPool(lexicon).filter(isMunsterbergWord);
 const secondEditionSearchWords = searchPool(secondLexicon);
 const firstEditionSearchWords = searchPool(previousLexicon);
-const bank = [
+// i18n (Фаза 3.1): EN-банк общий для всех полей (editions — только у русской
+// истории); заполняющие буквы и пул выбираются по локали В МОМЕНТ генерации
+// борды, поэтому module-init заморозки нет: константы — чистые данные,
+// выбор — внутри searchBoard.
+const enSearchWords = searchPool(enLexicon);
+function poolForVersion(dictionaryVersion: string | false): readonly string[] {
+	// Выбор банка по ВЕРСИИ (не по текущей локали): серверная валидация
+	// повторно проигрывает сохранённый seed и должна попадать в тот же банк,
+	// на котором сессия была сгенерирована (en-префикс → EN-банк).
+	if (dictionaryVersion === false) return legacySearchWords;
+	if (dictionaryVersion.startsWith(EN_LEXICON_VERSION_PREFIX)) return enSearchWords;
+	if (dictionaryVersion === previousLexiconVersion) return firstEditionSearchWords;
+	if (dictionaryVersion === secondLexiconVersion) return secondEditionSearchWords;
+	return sharedWords;
+}
+function activeLexiconVersion(): string {
+	return getLocale() === 'en' ? enLexiconVersion : lexiconVersion;
+}
+const shortBank = [
 	'дом',
 	'кот',
 	'лес',
@@ -69,6 +90,49 @@ const bank = [
 	'лодка',
 	'город'
 ];
+// Короткий EN-банк для не-shared ветки борды (аналог русского `bank`).
+const enShortBank = [
+	'apple',
+	'beach',
+	'bird',
+	'boat',
+	'book',
+	'bread',
+	'chair',
+	'cloud',
+	'door',
+	'field',
+	'fish',
+	'flower',
+	'grass',
+	'green',
+	'hand',
+	'house',
+	'king',
+	'lamp',
+	'leaf',
+	'moon',
+	'mouse',
+	'night',
+	'ocean',
+	'river',
+	'road',
+	'rock',
+	'rose',
+	'sky',
+	'star',
+	'stone',
+	'sun',
+	'table',
+	'tree',
+	'water',
+	'white',
+	'wind',
+	'window',
+	'winter',
+	'wood',
+	'world'
+];
 function sharedWordBoard(
 	index: number,
 	rng: () => number,
@@ -78,7 +142,9 @@ function sharedWordBoard(
 	const rows = [9, 11, 15][index];
 	const columns = [11, 13, 15][index];
 	const count = integer(rng, [7, 9, 13][index], [9, 13, 26][index]);
-	const alphabet = 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя';
+	// i18n: заполняющие буквы — по локали (генерация происходит в request-контексте).
+	const alphabet =
+		getLocale() === 'en' ? 'abcdefghijklmnopqrstuvwxyz' : 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя';
 	const cells = Array.from(
 		{ length: rows * columns },
 		() => alphabet[integer(rng, 0, alphabet.length - 1)]
@@ -140,7 +206,7 @@ export function searchBoard(
 	index: number,
 	rng: () => number,
 	usedWords?: Set<string>,
-	dictionaryVersion: string | false = lexiconVersion
+	dictionaryVersion: string | false = activeLexiconVersion()
 ): SearchBoard {
 	if (type === 'attention') {
 		const size = [20, 30, 40][index],
@@ -160,27 +226,21 @@ export function searchBoard(
 		};
 	}
 	if (usedWords)
-		return sharedWordBoard(
-			index,
-			rng,
-			usedWords,
-			dictionaryVersion === false
-				? legacySearchWords
-				: dictionaryVersion === previousLexiconVersion
-					? firstEditionSearchWords
-					: dictionaryVersion === secondLexiconVersion
-						? secondEditionSearchWords
-						: sharedWords
-		);
+		return sharedWordBoard(index, rng, usedWords, poolForVersion(dictionaryVersion));
 	const rows = [9, 11, 15][index],
 		columns = [11, 13, 15][index];
 	const count = integer(rng, [7, 9, 13][index], [9, 13, 26][index]);
+	// i18n: короткий банк и заполняющие буквы — по локали.
+	const en = getLocale() === 'en';
 	const cells = Array.from(
 		{ length: rows * columns },
-		() => 'абвгдежзиклмнопрстуфхцчшэюя'[integer(rng, 0, 25)] ?? 'а'
+		() =>
+			(en ? 'abcdefghijklmnopqrstuvwxyz' : 'абвгдежзиклмнопрстуфхцчшэюя')[
+				integer(rng, 0, en ? 25 : 25)
+			] ?? 'а'
 	);
 	const targets: SearchTarget[] = [];
-	const available = shuffle(bank, rng);
+	const available = shuffle(en ? enShortBank : shortBank, rng);
 	const perRow = index + 1;
 	const rowOrder = shuffle(
 		Array.from({ length: rows }, (_, i) => i),
@@ -271,7 +331,8 @@ export class SearchEngine {
 			trial: this.index + 1,
 			part: 1,
 			stimulus: {
-				text: `Поле ${this.index + 1}`,
+				// i18n: название поля уходит в сохраняемые результаты
+				text: m.search_field_n({ n: this.index + 1 }),
 				options: [],
 				expected: '',
 				rule: this.type,
@@ -297,7 +358,7 @@ export class SearchEngine {
 				finished_at: new Date().toISOString(),
 				catalog_version: '1',
 				...(this.type === 'munsterberg' &&
-					this.useSharedWords && { wordSource: 'shared' as const, lexiconVersion }),
+					this.useSharedWords && { wordSource: 'shared' as const, lexiconVersion: activeLexiconVersion() }),
 				task: this.type,
 				seed: this.seed,
 				completed: String(this.completed),
@@ -316,12 +377,12 @@ export function evaluateSearch(type: SearchType, trials: StreamTrial[], complete
 	});
 	const invalidReason =
 		!completed || trials.length !== 3
-			? 'Пройдены не все три поля.'
+			? m.search_invalid_not_finished()
 			: ratios[0] >= (type === 'attention' ? 2 / 3 : 0.5)
 				? null
 				: type === 'attention'
-					? 'На первом поле найдено меньше двух третей целей.'
-					: 'На первом поле найдено меньше половины слов.';
+					? m.search_invalid_attention()
+					: m.search_invalid_munsterberg();
 	const valid = invalidReason === null;
 	return {
 		valid,

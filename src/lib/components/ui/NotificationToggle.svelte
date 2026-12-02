@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { notifStore } from '$lib/stores/notif.js';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let permission: NotificationPermission = 'default';
 	let enabled = false;
@@ -15,7 +16,7 @@
 
 	async function toggleNotifications() {
 		if (!('Notification' in window)) {
-			alert('Ваш браузер не поддерживает уведомления.');
+			alert(m.notif_unsupported());
 			return;
 		}
 
@@ -32,18 +33,18 @@
 			enabled = result === 'granted';
 
 			if (enabled) {
-				new Notification('Уведомления включены!');
+				new Notification(m.notif_enabled());
 				notifStore.set(true);
 			}
 		} else if (permission === 'granted') {
 			// Отключаем (в приложении, но браузер не позволяет запрограммированно отозвать разрешение)
 			enabled = false;
 			alert(
-				'Уведомления отключены для этого сеанса. Чтобы отключить полностью — измените настройки браузера.'
+				m.notif_disabled_session()
 			);
 			notifStore.set(false);
 		} else {
-			alert('Уведомления запрещены в настройках браузера.');
+			alert(m.notif_blocked());
 		}
 	}
 </script>

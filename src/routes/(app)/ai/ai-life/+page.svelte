@@ -4,7 +4,7 @@
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import AiQuestionCard from '$lib/ai/questionnaire/AiQuestionCard.svelte';
-	import { AI_SURVEY_INTRO } from '$lib/ai/questionnaire/questions';
+	import { aiSurveyIntro } from '$lib/ai/questionnaire/i18n';
 	import {
 		computeAiSurveyProgress,
 		isRequiredAnswered,
@@ -13,6 +13,7 @@
 		visibleQuestions
 	} from '$lib/ai/questionnaire/branching';
 	import type { AiSurveyAnswers } from '$lib/ai/questionnaire/types';
+	import * as msg from '$lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -70,7 +71,7 @@
 	);
 
 	onMount(() => {
-		if (headerContext) headerContext.value = 'Анкета ИИ';
+		if (headerContext) headerContext.value = msg.ail_header();
 	});
 
 	/* ----------------------------- Навигация ----------------------------- */
@@ -194,15 +195,15 @@
 	<div class="ai-life-content relative z-1 flex w-full max-w-2xl flex-col gap-6 p-6 max-sm:p-4">
 		{#if currentQuestion === null}
 			<div class="glass-card flex flex-col gap-6 p-6">
-				<h2 class="card-title">Анкета «Взаимодействие с ИИ»</h2>
-				<p class="intro-text">{AI_SURVEY_INTRO}</p>
-				<Button color="green" onclick={start}>Начать</Button>
+				<h2 class="card-title">{msg.ail_title()}</h2>
+				<p class="intro-text">{aiSurveyIntro()}</p>
+				<Button color="green" onclick={start}>{msg.action_start()}</Button>
 			</div>
 		{:else}
 			<div class="glass-card flex flex-col gap-6 p-6">
 				<div class="meta-row">
-					<span class="counter">Вопрос {currentIndex + 1} / {visible.length}</span>
-					<span class="counter">Пройдено {progress.percent}%</span>
+					<span class="counter">{msg.ail_question_of({ current: String(currentIndex + 1), total: String(visible.length) })}</span>
+					<span class="counter">{msg.ail_passed_pct({ pct: String(progress.percent) })}</span>
 				</div>
 
 				<AiQuestionCard
@@ -211,18 +212,18 @@
 				/>
 
 				{#if !currentAnswered}
-					<p class="required-hint">Вопрос обязательный — ответьте, чтобы продолжить</p>
+					<p class="required-hint">{msg.ail_required_hint()}</p>
 				{/if}
 
 				<div class="nav-row">
-					<Button color="blue" onclick={prev}>← Предыдущий</Button>
+					<Button color="blue" onclick={prev}>{msg.action_prev()}</Button>
 					{#if isLast}
 						<Button color="green" onclick={submit} disabled={!currentAnswered}
-							>Отправить</Button
+							>{msg.action_send()}</Button
 						>
 					{:else}
 						<Button color="green" onclick={next} disabled={!currentAnswered}
-							>Следующий →</Button
+							>{msg.action_next()}</Button
 						>
 					{/if}
 				</div>

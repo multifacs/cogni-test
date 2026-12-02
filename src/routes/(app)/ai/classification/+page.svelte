@@ -3,14 +3,17 @@
 	import { getContext, onMount } from 'svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import {
-		CLASSIFICATION_INSTRUCTION,
-		CLASSIFICATION_TEXT,
-		RETELLING_INSTRUCTION,
+		CLASSIFICATION_MACHINE_TRANSLATION_DISCLAIMER,
 		CLASSIFICATION_MAX_TEXT_LENGTH,
 		CLASSIFICATION_MAX_GROUPS,
+		classificationInstruction,
+		classificationText,
+		retellingInstruction,
 		isWordInText
 	} from '$lib/ai/classification-text';
 	import type { PageData } from './$types';
+	import { getLocale } from '$lib/paraglide/runtime.js';
+	import * as msg from '$lib/paraglide/messages.js';
 
 	// ─── State machine (words → retelling → thanks) ────────────────────
 	//
@@ -59,7 +62,7 @@
 	let lockRemaining = $state(WORDS_LOCK_SECONDS);
 
 	onMount(() => {
-		if (headerContext) headerContext.value = 'Классификация';
+		if (headerContext) headerContext.value = msg.cls_header();
 		if (data.stage === 'retelling') return;
 		const timer = setInterval(() => {
 			lockRemaining -= 1;
@@ -116,8 +119,12 @@
 
 	/** Мягкая стем-проверка: невалидное слово — только визуальная пометка, БЕЗ блокировки отправки. */
 	function isWordInvalid(word: string): boolean {
-		return !isWordInText(word, CLASSIFICATION_TEXT);
+		// Проверяем против текста текущей локали: EN-участник видит EN-стимул
+		return !isWordInText(word, classificationText());
 	}
+
+	// EN-локаль — машинный черновик стимула: показываем дисклеймер
+	const isEnglish = getLocale() === 'en';
 
 	// ─── Этап 1: отправка слов ─────────────────────────────────────────
 
@@ -132,7 +139,7 @@
 			.map((g) => ({ words: g.words, feature: g.feature.trim() }));
 
 		if (payloadGroups.length === 0) {
-			errorMsg = 'Добавьте хотя бы одно слово в любую группу перед отправкой.';
+			errorMsg = msg.cls_need_word();
 			return;
 		}
 
@@ -151,16 +158,16 @@
 					stage = 'retelling';
 					return;
 				}
-				errorMsg = 'Некорректный ответ сервера. Попробуйте ещё раз.';
+				errorMsg = msg.cls_bad_response();
 				return;
 			}
 			if (res.status === 401) {
-				errorMsg = 'Сессия истекла. Войдите в систему заново.';
+				errorMsg = msg.cls_session_expired();
 			} else {
-				errorMsg = 'Не удалось отправить ответ. Попробуйте ещё раз.';
+				errorMsg = msg.cls_send_failed();
 			}
 		} catch {
-			errorMsg = 'Ошибка сети. Проверьте соединение и попробуйте ещё раз.';
+			errorMsg = msg.cls_network_error();
 		} finally {
 			submitting = false;
 		}
@@ -173,7 +180,7 @@
 		if (!sessionId) {
 			// Не должно случаться (этап 2 достигается только с sessionId),
 			// но fail-loud лучше отправки мусора на сервер.
-			errorMsg = 'Сессия не найдена. Обновите страницу.';
+			errorMsg = msg.cls_session_missing();
 			return;
 		}
 
@@ -190,14 +197,14 @@
 				return;
 			}
 			if (res.status === 401) {
-				errorMsg = 'Сессия истекла. Войдите в систему заново.';
+				errorMsg = msg.cls_session_expired();
 			} else if (res.status === 409) {
-				errorMsg = 'Пересказ для этой попытки уже отправлен.';
+				errorMsg = msg.cls_retelling_duplicate();
 			} else {
-				errorMsg = 'Не удалось отправить пересказ. Попробуйте ещё раз.';
+				errorMsg = msg.cls_retelling_failed();
 			}
 		} catch {
-			errorMsg = 'Ошибка сети. Проверьте соединение и попробуйте ещё раз.';
+			errorMsg = msg.cls_network_error();
 		} finally {
 			submitting = false;
 		}
@@ -247,9 +254,9 @@
 		<div
 			class="glass-card thanks-card relative z-1 flex w-full max-w-2xl flex-col items-center gap-6 p-8"
 		>
-			<h2 class="card-title">Спасибо за прохождение!</h2>
-			<p class="card-text">Ваш ответ сохранён.</p>
-			<Button color="green" onclick={() => goto('/ai')}>← Вернуться в меню</Button>
+			<h2 class="card-title">{msg.ai_thanks_title()}</h2>
+			<p class="card-text">{msg.cls_answer_saved()}</p>
+			<Button color="green" onclick={() => goto('/ai')}>{msg.cls_back_to_menu()}</Button>
 		</div>
 	</main>
 {:else if stage === 'retelling'}
@@ -261,9 +268,9 @@
 		</div>
 
 		<div class="glass-card page-card relative z-1 flex w-full max-w-3xl flex-col gap-6 p-6">
-			<h2 class="card-title">Перескажите текст</h2>
+			<h2 class="card-title">{msg.cls_retell_title()}</h2>
 
-			<label class="retelling-label" for="retelling">{RETELLING_INSTRUCTION}</label>
+			<label class="retelling-label" for="retelling">{retellingInstruction()}</label>
 			<textarea
 				id="retelling"
 				class="retelling"
@@ -282,7 +289,7 @@
 				onclick={submitRetelling}
 				disabled={submitting}
 			>
-				{submitting ? 'Отправка...' : 'Готово'}
+				{submitting ? msg.submitting_dots() : msg.cls_done()}
 			</Button>
 		</div>
 	</main>
@@ -294,9 +301,17 @@
 		</div>
 
 		<div class="glass-card page-card relative z-1 flex w-full max-w-3xl flex-col gap-6 p-6">
-			<h2 class="card-title">Классификация слов</h2>
+			<h2 class="card-title">{msg.cls_words_title()}</h2>
 
-			<p class="instruction">{CLASSIFICATION_INSTRUCTION}</p>
+			<p class="instruction">{classificationInstruction()}</p>
+
+			{#if isEnglish}
+				<!-- EN-стимул — МАШИННЫЙ ПЕРЕВОД: черновик, юридически/методически
+				     значима русская версия. -->
+				<p class="instruction italic opacity-70">
+					{CLASSIFICATION_MACHINE_TRANSLATION_DISCLAIMER}
+				</p>
+			{/if}
 
 			<!--
 				Стимульный текст: защита best-effort (см. комментарий в <script>).
@@ -306,7 +321,7 @@
 			-->
 			<div
 				role="region"
-				aria-label="Стимульный текст"
+				aria-label={msg.cls_stimulus_aria()}
 				class="stimulus"
 				class:hidden={stimulusHidden}
 				data-testid="stimulus"
@@ -315,19 +330,19 @@
 				oncontextmenu={(e) => e.preventDefault()}
 				ondragstart={(e) => e.preventDefault()}
 			>
-				{CLASSIFICATION_TEXT}
+				{classificationText()}
 			</div>
 
-			<div class="groups" role="group" aria-label="Группы слов">
+			<div class="groups" role="group" aria-label={msg.cls_words_groups_aria()}>
 				{#each groups as group (group.id)}
 					<div class="group" data-testid="group">
 						<div class="group-head">
-							<span class="group-label">Группа</span>
+							<span class="group-label">{msg.cls_group()}</span>
 							<button
 								type="button"
 								class="group-remove"
 								data-testid="remove-group"
-								aria-label="Удалить группу"
+								aria-label={msg.cls_remove_group()}
 								onclick={() => removeGroup(group.id)}
 							>
 								✕
@@ -342,7 +357,7 @@
 									data-testid="word-chip"
 								>
 									{#if isWordInvalid(word)}
-										<span class="invalid-dot" title="Слово не найдено в тексте"
+										<span class="invalid-dot" title={msg.cls_word_not_in_text()}
 											>⚠</span
 										>
 									{/if}
@@ -351,7 +366,7 @@
 										type="button"
 										class="word-remove"
 										data-testid="remove-word"
-										aria-label={`Удалить слово: ${word}`}
+										aria-label={msg.cls_remove_word({ word })}
 										onclick={() => removeWord(group, index)}
 									>
 										✕
@@ -364,7 +379,7 @@
 							type="text"
 							class="word-input"
 							data-testid="word-input"
-							placeholder="Введите слово и нажмите Enter..."
+							placeholder={msg.cls_word_placeholder()}
 							maxlength={CLASSIFICATION_MAX_TEXT_LENGTH}
 							bind:value={group.wordInput}
 							oninput={(e) => onWordInput(group, e.currentTarget.value)}
@@ -376,7 +391,7 @@
 							type="text"
 							class="feature-input"
 							data-testid="feature-input"
-							placeholder="Признак"
+							placeholder={msg.cls_feature_placeholder()}
 							maxlength={CLASSIFICATION_MAX_TEXT_LENGTH}
 							bind:value={group.feature}
 						/>
@@ -390,8 +405,8 @@
 				data-testid="add-group"
 				disabled={!canAddGroup}
 				title={canAddGroup
-					? 'Добавить группу'
-					: `Достигнут лимит групп (${CLASSIFICATION_MAX_GROUPS})`}
+					? msg.cls_add_group()
+					: msg.cls_groups_limit({ max: String(CLASSIFICATION_MAX_GROUPS) })}
 				onclick={addGroup}
 			>
 				+
@@ -408,10 +423,10 @@
 				disabled={lockRemaining > 0 || submitting}
 			>
 				{lockRemaining > 0
-					? `Готово (${lockRemaining} с)`
+					? msg.cls_done_countdown({ sec: String(lockRemaining) })
 					: submitting
-						? 'Отправка...'
-						: 'Готово'}
+						? msg.submitting_dots()
+						: msg.cls_done()}
 			</Button>
 		</div>
 	</main>

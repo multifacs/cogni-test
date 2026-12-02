@@ -9,6 +9,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { getCSSVar } from '$lib/utils';
 	import type { CorsiBlockResult } from './types';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let { results }: { results: CorsiBlockResult[] } = $props();
 
@@ -50,7 +51,7 @@
 				labels: points.map((p) => p.x),
 				datasets: [
 					{
-						label: 'Заходы',
+						label: m.cb_chart_dataset(),
 						data: points,
 						borderWidth: 1,
 						pointBackgroundColor: pointColor,
@@ -71,15 +72,21 @@
 					tooltip: {
 						callbacks: {
 							title(context) {
-								return `Заход ${(context[0].raw as ChartPoint).raw.attempt}`;
+								return m.cb_chart_attempt({
+									n: (context[0].raw as ChartPoint).raw.attempt
+								});
 							},
 							label(context) {
-								return `Длина: ${(context.raw as ChartPoint).raw.sequenceLength}`;
+								return m.cb_chart_length({
+									n: (context.raw as ChartPoint).raw.sequenceLength
+								});
 							},
 							afterLabel(context) {
 								const value = context.raw as ChartPoint;
-								const status = value.raw.isCorrect ? 'Верно' : 'Ошибка';
-								return `Время: ${value.raw.answerMs} мс (${status})`;
+								const status = value.raw.isCorrect
+									? m.rc_correct()
+									: m.status_error();
+								return m.cb_chart_time({ ms: value.raw.answerMs, status });
 							}
 						}
 					},
@@ -96,7 +103,7 @@
 								const strokeStyle = original[0]?.['strokeStyle'] ?? 'white';
 								original.push(
 									{
-										text: 'Средняя (по ответам)',
+										text: m.cb_chart_avg_legend(),
 										fontColor,
 										fillStyle: 'rgba(255,99,132,0.4)',
 										strokeStyle: 'rgba(255,99,132,1)',
@@ -106,7 +113,7 @@
 										index: -1
 									},
 									{
-										text: 'Верно',
+										text: m.rc_correct(),
 										fontColor,
 										fillStyle: getCSSVar('--color-green-500'),
 										strokeStyle,
@@ -115,7 +122,7 @@
 										index: -2
 									},
 									{
-										text: 'Ошибка',
+										text: m.status_error(),
 										fontColor,
 										fillStyle: getCSSVar('--color-red-400'),
 										strokeStyle,
@@ -145,13 +152,13 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Подсветов в последовательности'
+							text: m.cb_chart_x_axis()
 						}
 					},
 					y: {
 						title: {
 							display: true,
-							text: 'Время ответа (мс)'
+							text: m.cb_chart_y_axis()
 						}
 					}
 				}

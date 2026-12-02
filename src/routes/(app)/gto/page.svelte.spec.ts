@@ -140,13 +140,28 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 		expect(btn).toBeTruthy();
 	});
 
-	it('рендерится при наличии завершённых сессий', async () => {
+	it('открывает результаты завершённой сессии при наличии активной', async () => {
 		const { container } = await render(Page, {
 			props: {
 				data: makeData({
+					activeSessions: [
+						{
+							gtoSessionId: 'sess-active',
+							gtoId: 'GTO-123',
+							name: 'Активная сессия',
+							status: 'active',
+							hasCompletedTests: false,
+							hasSubmittedWords: false,
+							currentTestIndex: 0,
+							wordSetId: null,
+							wordSetSelectedAt: null,
+							isMemorizingWords: false
+						}
+					],
 					completedSessions: [
 						{
 							gtoSessionId: 'sess-1',
+							gtoId: 'GTO-123',
 							name: 'Завершённая сессия',
 							status: 'completed',
 							createdAt: '2026-09-01 10:00:00',
@@ -161,8 +176,68 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 			}
 		});
 
+		expect(container.textContent).toContain('Активная сессия');
+		const cards = [...container.querySelectorAll('.glass-card')];
+		const active = cards.find((card) => card.querySelector('h2')?.textContent?.includes('Активная сессия'))!;
+		const completed = cards.find((card) => card.querySelector('h2')?.textContent?.includes('Завершённая сессия'))!;
+		expect(active.parentElement).toBe(completed.parentElement);
+		const filter = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+		expect(filter.closest('label')?.parentElement).toBe(active.parentElement);
+		expect(active.parentElement?.classList.contains('flex-col')).toBe(true);
+		const resultsButton = findButtonByText(container, 'Просмотр результатов');
+		expect(resultsButton).toBeTruthy();
+		clickButton(resultsButton!);
+		expect(navMocks.goto).toHaveBeenCalledWith('/gto/session/sess-1/results');
 		expect(container.textContent).toContain('Завершённая сессия');
 		expect(findButtonByText(container, 'Заполнить анкету')).toBeTruthy();
+	});
+
+	it('filters sessions by the current ID by default and shows all after unchecking', async () => {
+		const { container } = await render(Page, {
+			props: {
+				data: makeData({
+					completedSessions: [
+						{ gtoSessionId: 'current', gtoId: 'GTO-123', name: 'Текущая', status: 'completed',
+							createdAt: '2026-09-01 10:00:00', hasCompletedTests: true,
+							hasSubmittedWords: true, currentTestIndex: 7, wordScore: 4 },
+						{ gtoSessionId: 'previous', gtoId: 'OLD', name: 'Предыдущая', status: 'completed',
+							createdAt: '2026-08-01 10:00:00', hasCompletedTests: true,
+							hasSubmittedWords: true, currentTestIndex: 7, wordScore: 3 }
+					]
+				}),
+				form: null
+			}
+		});
+		const filter = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+		expect(filter.checked).toBe(true);
+		expect(container.textContent).toContain('Текущая');
+		expect(container.textContent).not.toContain('Предыдущая');
+		filter.click();
+		await flushUpdate();
+		expect(container.textContent).toContain('Предыдущая');
+	});
+
+	it('opens the ID editor with the current ID and saved options', async () => {
+		const { container } = await render(Page, {
+			props: {
+				data: makeData({
+					profileSurvey: {
+						userId: 'user-1',
+						gtoId: 'CURRENT',
+						gtoIds: ['PREVIOUS', 'CURRENT']
+					}
+				}),
+				form: null
+			}
+		});
+		const button = findButtonByText(container, 'Ввести другой ID');
+		expect(button).toBeTruthy();
+		clickButton(button!);
+		await flushUpdate();
+
+		const input = container.querySelector<HTMLInputElement>('input[name="gtoId"]')!;
+		expect(input.value).toBe('CURRENT');
+		expect([...input.list!.options].map(({ value }) => value)).toEqual(['PREVIOUS', 'CURRENT']);
 	});
 
 	it('рендерит createdAt завершённой сессии локально (zone-less как UTC)', async () => {
@@ -172,6 +247,7 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 					completedSessions: [
 						{
 							gtoSessionId: 'sess-date',
+							gtoId: 'GTO-123',
 							name: 'Сессия с датой',
 							status: 'completed',
 							createdAt: '2026-09-01 10:00:00',
@@ -198,6 +274,7 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 					activeSessions: [
 						{
 							gtoSessionId: 'sess-2',
+							gtoId: 'GTO-123',
 							name: 'Активная сессия',
 							status: 'active',
 							hasCompletedTests: false,
@@ -241,4 +318,49 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 
 		expect(navMocks.goto).toHaveBeenCalledWith('/questionary?gto=false');
 	});
+});
+
+it('offers the DEV timer action while a words timer is running', async () => {
+	const header = { value: '', devAction: null as null | { label: string; onclick: () => Promise<void> } };
+	const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+	vi.stubGlobal('fetch', fetchMock);
+	try {
+		await render(Page, {
+			props: {
+				data: {
+					...makeData({
+						activeSessions: [{
+							gtoSessionId: 'running',
+							gtoId: 'GTO-123',
+							name: 'Сессия',
+							status: 'active',
+							hasCompletedTests: true,
+							hasSubmittedWords: false,
+							currentTestIndex: 2,
+							wordSetId: 'set-1',
+							wordSetSelectedAt: new Date().toISOString(),
+							isMemorizingWords: false
+						}]
+					}),
+					isDevMode: true
+				},
+				form: null
+			},
+			context: new Map([['headerText', header]])
+		});
+		await flushUpdate();
+		expect(header.devAction?.label).toBe('Таймеры на 5 секунд');
+		await header.devAction!.onclick();
+		expect(fetchMock).toHaveBeenCalledWith(
+			'?/shortenTimers',
+			expect.objectContaining({ method: 'POST', body: expect.any(URLSearchParams) })
+		);
+		const request = new Request('http://localhost/gto?/shortenTimers', fetchMock.mock.calls[0][1]);
+		expect(request.headers.get('content-type')).toContain('application/x-www-form-urlencoded');
+		expect(navMocks.invalidateAll).toHaveBeenCalled();
+		cleanup();
+		expect(header.devAction).toBeNull();
+	} finally {
+		vi.unstubAllGlobals();
+	}
 });

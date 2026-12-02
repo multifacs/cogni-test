@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let { undiagnosed, allowedPaths } = $props();
 
@@ -9,36 +10,37 @@
 	// cannot accept the full route union — narrow it to the pathname overload.
 	const resolvePathname = resolve as (path: PathnameWithSearchOrHash) => ResolvedPathname;
 
+	// i18n: тексты пунктов — сообщения Paraglide в момент рендера.
 	const paths: { href: PathnameWithSearchOrHash; icon: string; text: string }[] = [
 		{
 			href: '/home',
 			icon: '/nav_icons/home.svg',
-			text: 'Главная'
+			text: m.nav_home()
 		},
 		{
 			href: '/tests',
 			icon: '/nav_icons/brain.svg',
-			text: 'Возраст'
+			text: m.nav_age()
 		},
 		{
 			href: '/exercises',
 			icon: '/nav_icons/exercises.svg',
-			text: 'Тренажер'
+			text: m.nav_trainer()
 		},
 		{
 			href: '/gto',
 			icon: '/nav_icons/gto.svg',
-			text: 'ГТО-М'
+			text: m.nav_gto()
 		},
 		{
 			href: '/materials',
 			icon: '/nav_icons/materials.svg',
-			text: 'Статьи'
+			text: m.nav_articles()
 		},
 		{
 			href: '/profile',
 			icon: '/nav_icons/profile.svg',
-			text: 'Профиль'
+			text: m.nav_profile()
 		}
 	];
 

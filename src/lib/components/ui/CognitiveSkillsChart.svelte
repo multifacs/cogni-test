@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { localeTag } from '$lib/i18n/format';
+	import * as m from '$lib/paraglide/messages.js';
 	import SkillRadar from './SkillRadar.svelte';
 	import { resolve } from '$app/paths';
 	import SkillTrend from './SkillTrend.svelte';
@@ -20,19 +22,34 @@
 	} = $props();
 	let periods = $state<Record<string, number>>({});
 
-	const skillDescriptions: Record<SkillMetric, string[]> = {
-		executive_function: ['Переключение между правилами', 'и контроль автоматических ответов.'],
-		memory: ['Запоминание и воспроизведение', 'информации.'],
-		attention: ['Поиск нужных сигналов', 'среди отвлекающих элементов.'],
-		thinking: ['Поиск закономерностей', 'и решение логических задач.'],
-		reaction_speed: ['Скорость выбора правильного ответа', 'в заданиях с отметкой СР.'],
-		verbal_function: ['Распознавание слов', 'и работа со словесным материалом.'],
-		spacial_perception: ['Восприятие формы и положения', 'предметов в пространстве.'],
-		short_memory: ['Удержание информации', 'на короткое время.'],
-		working_memory: ['Удержание и обработка', 'информации в ходе задания.'],
-		long_memory: ['Сохранение и воспроизведение', 'информации после задержки.'],
-		color_perception: ['Различение оттенков, яркости', 'и насыщенности.']
-	};
+	// i18n: описания навыков — Paraglide-сообщения; вызываются в момент рендера
+	// (локаль request-scoped, замораживать на module-level нельзя).
+	function skillDescription(key: SkillMetric): string[] {
+		switch (key) {
+			case 'executive_function':
+				return [m.skill_desc_executive_function()];
+			case 'memory':
+				return [m.skill_desc_memory()];
+			case 'attention':
+				return [m.skill_desc_attention()];
+			case 'thinking':
+				return [m.skill_desc_thinking()];
+			case 'reaction_speed':
+				return [m.skill_desc_reaction_speed()];
+			case 'verbal_function':
+				return [m.skill_desc_verbal_function()];
+			case 'spacial_perception':
+				return [m.skill_desc_spacial_perception()];
+			case 'short_memory':
+				return [m.skill_desc_short_memory()];
+			case 'working_memory':
+				return [m.skill_desc_working_memory()];
+			case 'long_memory':
+				return [m.skill_desc_long_memory()];
+			case 'color_perception':
+				return [m.skill_desc_color_perception()];
+		}
+	}
 
 	const rows = $derived(
 		DISPLAYED_SKILL_METRICS.flatMap((key) => {
@@ -43,7 +60,7 @@
 							...skill,
 							label: translate(key),
 							color: metricColor(key),
-							description: skillDescriptions[key]
+							description: skillDescription(key)
 						}
 					]
 				: [];
@@ -53,25 +70,25 @@
 
 	function formatDate(value: string) {
 		const date = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
-		return date.toLocaleDateString('ru-RU');
+		return date.toLocaleDateString(localeTag());
 	}
 </script>
 
 <section
 	class="glass-card flex w-full max-w-5xl min-w-0 flex-col gap-4 rounded-3xl p-4 sm:p-6"
-	aria-label="Когнитивные навыки"
+	aria-label={m.skills_chart_title()}
 >
 	<div class="flex flex-wrap items-start justify-between gap-3">
 		<div>
-			<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">Когнитивные навыки</h2>
+			<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{m.skills_chart_title()}</h2>
 			<p class="mt-1 text-sm text-slate-600">
-				Шкала 0–100 по зачтённым заданиям ежедневных тренировок
+				{m.skills_chart_scale()}
 			</p>
 		</div>
 		{#if preview}
 			<a
 				class="rounded-full bg-(--main-accent-color) px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
-				href={resolve('/profile')}>Подробнее в профиле</a
+				href={resolve('/profile')}>{m.skills_more_in_profile()}</a
 			>
 		{/if}
 	</div>
@@ -88,8 +105,8 @@
 					{#each rows as skill (skill.skill)}
 						<li>
 							{skill.label}: {skill.score === null
-								? 'Нет замера'
-								: `${skill.score} из 100`}
+								? m.no_measurement()
+								: m.score_of_100({ score: skill.score })}
 						</li>
 					{/each}
 				</ul>
@@ -113,7 +130,7 @@
 									</span>
 									{#if skill.score === null}
 										<span class="shrink-0 text-xs text-slate-500"
-											>Нет замера</span
+											>{m.no_measurement()}</span
 										>
 									{:else}
 										<span
@@ -138,8 +155,9 @@
 									<table class="my-2 w-full text-left text-sm">
 										<thead class="text-xs text-slate-600"
 											><tr
-												><th scope="col">Тест</th><th scope="col">Балл</th
-												><th scope="col">Замер</th></tr
+												><th scope="col">{m.col_test()}</th><th scope="col"
+													>{m.col_score()}</th
+												><th scope="col">{m.col_measurement()}</th></tr
 											></thead
 										>
 										<tbody>
@@ -159,7 +177,7 @@
 								{#if end}
 									<label
 										class="mt-3 flex items-center gap-2 text-sm font-semibold"
-										>Динамика
+										>{m.dynamics()}
 										<select
 											class="rounded border px-2 py-1"
 											value={periods[skill.skill] ?? 14}
@@ -168,8 +186,8 @@
 													e.currentTarget.value
 												))}
 										>
-											<option value="14">14 дней</option><option value="30"
-												>30 дней</option
+											<option value="14">{m.days_14()}</option><option value="30"
+												>{m.days_30()}</option
 											>
 										</select>
 									</label>
@@ -189,7 +207,7 @@
 		<p
 			class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-4 text-sm text-slate-600"
 		>
-			Оценки появятся после первого замера в ежедневной тренировке.
+			{m.skills_chart_empty()}
 		</p>
 	{/if}
 </section>

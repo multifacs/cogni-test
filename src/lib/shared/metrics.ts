@@ -4,6 +4,7 @@ import { isProtocolType } from '$lib/exercises/protocol/config';
 import type { SkillMetric } from '$lib/types';
 import { tests } from '$lib/tests';
 import { exercises, EXERCISE_SLUG_TO_TEST_TYPE } from '$lib/exercises';
+import { testTitle, exerciseTitle } from '$lib/i18n/task-titles';
 import { getResults } from '$lib/server/db/controllers/result';
 import type { TestType } from '$lib/tests/types';
 import { SKILL_METRICS } from './metricShares.js';
@@ -200,7 +201,7 @@ export function getRecommendations(
 		if (testMatch) {
 			recommendations.push({
 				name: testMatch.name,
-				title: testMatch.title,
+				title: testTitle(testMatch.name),
 				path: testMatch.path,
 				img: testMatch.img
 			});
@@ -214,7 +215,7 @@ export function getRecommendations(
 		if (exMatch) {
 			recommendations.push({
 				name: exMatch.name,
-				title: exMatch.title,
+				title: exerciseTitle(exMatch.name),
 				path: exMatch.path,
 				img: exMatch.img
 			});

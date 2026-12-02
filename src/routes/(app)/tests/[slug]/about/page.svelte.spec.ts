@@ -61,8 +61,8 @@ async function settle(ms = 50) {
 
 // Фикстура streaming-очереди: stroop (текущий) + math (другой)
 const STREAM_TESTS: TestData[] = [
-	{ name: 'stroop', title: 'Струп', path: '/tests/stroop/about', img: '' },
-	{ name: 'math', title: 'Быстрый счет', path: '/tests/math/about', img: '' }
+	{ name: 'stroop', path: '/tests/stroop/about', img: '' },
+	{ name: 'math', path: '/tests/math/about', img: '' }
 ];
 
 async function mountPage(data: Record<string, unknown>) {

@@ -1,3 +1,4 @@
+import * as m from '$lib/paraglide/messages.js';
 import { loginUrl } from '$lib/gto/login-return';
 import type { PageServerLoad, Actions } from './$types';
 import {
@@ -7,23 +8,26 @@ import {
 	getWordSetWords,
 	finishMemorizingGtoWords,
 	selectParticipantWordSet,
-	setGtoIdAndAutoAdd
+	shortenGtoWordTimers
 } from '$lib/server/db/controllers/gto';
+import { env } from '$env/dynamic/private';
 import { redirect, fail } from '@sveltejs/kit';
+import { saveGtoId } from '$lib/server/gto/save-id';
+import { getLocale } from '$lib/paraglide/runtime';
 
 export const load: PageServerLoad = async ({ cookies, url }) => {
 	const userId = cookies.get('user_id');
 	if (!userId) redirect(303, loginUrl(url));
 
-	const [activeSessions, wordSets] = await Promise.all([
+	const [activeSessions, completedSessions, wordSets] = await Promise.all([
 		getActiveGtoSessionsForUser(userId),
+		getCompletedGtoSessionsForUser(userId),
 		getWordSetOptions()
 	]);
 	const pending = activeSessions.find((entry) => entry.isMemorizingWords && entry.wordSetId);
-	const [completedSessions, words] = await Promise.all([
-		activeSessions.length ? [] : getCompletedGtoSessionsForUser(userId),
-		pending?.wordSetId ? getWordSetWords(pending.wordSetId) : []
-	]);
+	const words = pending?.wordSetId
+		? await getWordSetWords(pending.wordSetId, getLocale() === 'en' ? 'en' : 'ru')
+		: [];
 	const memorization = pending ? { sessionId: pending.gtoSessionId, words } : null;
 	return { activeSessions, completedSessions, wordSets, memorization, userId };
 };
@@ -36,7 +40,7 @@ export const actions = {
 		const sessionId = data.get('sessionId');
 		if (typeof sessionId !== 'string' || !(await finishMemorizingGtoWords(sessionId, userId))) {
 			return fail(400, {
-				memorizationError: 'Не удалось начать отсчёт. Обновите страницу и попробуйте снова.'
+				memorizationError: m.gto_memorization_start_failed()
 			});
 		}
 		redirect(303, '/gto');
@@ -52,21 +56,16 @@ export const actions = {
 			typeof wordSetId !== 'string' ||
 			!(await selectParticipantWordSet(sessionId, userId, wordSetId))
 		) {
-			return fail(400, { wordSetError: 'Не удалось сохранить набор слов.', sessionId });
+			return fail(400, { wordSetError: m.gto_wordset_save_failed(), sessionId });
 		}
 		redirect(303, '/gto');
 	},
-	saveGtoId: async ({ cookies, request, url }) => {
+	shortenTimers: async ({ cookies }) => {
 		const userId = cookies.get('user_id');
-		if (!userId) redirect(303, loginUrl(url));
-
-		const formData = await request.formData();
-		const gtoId = (formData.get('gtoId') as string | null)?.trim() ?? '';
-
-		if (!gtoId) {
-			return fail(400, { error: 'Введите ваш ГТО-М ID' });
-		}
-
-		await setGtoIdAndAutoAdd(userId, gtoId);
-	}
+		if (!userId) return fail(401);
+		if (env.MODE !== 'DEV') return fail(403);
+		await shortenGtoWordTimers(userId);
+		return { shortened: true };
+	},
+	saveGtoId
 } satisfies Actions;

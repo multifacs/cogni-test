@@ -8,12 +8,16 @@
 	Единственная анимация — пульс точки (frontend-philosophy: один motion,
 	одна идея); prefers-reduced-motion её отключает.
 -->
+<script lang="ts">
+	import * as m from '$lib/paraglide/messages.js';
+</script>
+
 <div
 	role="status"
 	class="flex items-center gap-2 rounded-full bg-red-600/80 px-3 py-1 text-sm font-medium text-white shadow-lg backdrop-blur-sm"
 >
 	<span class="streaming-dot" aria-hidden="true"></span>
-	<span>Потоковое прохождение</span>
+	<span>{m.streaming_badge()}</span>
 </div>
 
 <style>

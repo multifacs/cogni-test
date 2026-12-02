@@ -1,4 +1,5 @@
 <script lang="ts">
+	import * as m from '$lib/paraglide/messages.js';
 	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
 	import { formatTime } from '$lib/components/charts/result-metrics';
 	import { PAIRS_PER_SESSION } from './logic/generation';
@@ -6,13 +7,13 @@
 
 	let { results }: { results: SyllableFormationAttemptRow[] } = $props();
 	const correct = $derived(results.filter((row) => row.isCorrect).length);
-	const seconds = (ms: number) => formatTime(ms / 1000, 'с');
+	const seconds = (ms: number) => formatTime(ms / 1000, m.chart_unit_sec());
 </script>
 
 <div class="w-full space-y-4">
 	<ResultMetrics
 		metrics={[
-			{ label: 'Полностью восстановлено', value: `${correct} из ${PAIRS_PER_SESSION}` }
+			{ label: m.sf_fully_restored(), value: m.x_of_y({ x: correct, y: PAIRS_PER_SESSION }) }
 		]}
 	/>
 
@@ -21,10 +22,10 @@
 			<table class="w-full text-left text-sm">
 				<thead class="bg-slate-100 text-slate-700">
 					<tr>
-						<th scope="col" class="px-3 py-2">Сочетание</th>
-						<th scope="col" class="px-3 py-2">Ассоциация</th>
-						<th scope="col" class="px-3 py-2">Ваш ответ</th>
-						<th scope="col" class="px-3 py-2">Результат</th>
+						<th scope="col" class="px-3 py-2">{m.sf_col_pair()}</th>
+						<th scope="col" class="px-3 py-2">{m.sf_col_association()}</th>
+						<th scope="col" class="px-3 py-2">{m.sf_col_answer()}</th>
+						<th scope="col" class="px-3 py-2">{m.res_col_result()}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -40,7 +41,7 @@
 								{row.association?.trim() ? row.association : '—'}
 								<span class="block text-xs text-slate-600"
 									>{seconds(row.associationMs)}{row.associationTimedOut
-										? ' · Время вышло'
+										? ` · ${m.res_timeout()}`
 										: ''}</span
 								>
 							</td>
@@ -50,7 +51,7 @@
 								>
 								<span class="block text-xs text-slate-600"
 									>{seconds(row.reactionTimeMs)}{row.timedOut
-										? ' · Время вышло'
+										? ` · ${m.res_timeout()}`
 										: ''}</span
 								>
 							</td>
@@ -60,10 +61,10 @@
 									: 'text-rose-800'}"
 							>
 								{row.isCorrect
-									? 'Верно'
+									? m.rc_correct()
 									: row.recalledPhrase?.trim()
-										? 'Не совпало'
-										: 'Нет ответа'}
+										? m.sf_no_match()
+										: m.sf_no_answer()}
 							</td>
 						</tr>
 					{/each}

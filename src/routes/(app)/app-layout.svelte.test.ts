@@ -190,7 +190,9 @@ describe('(app) layout — devAction в баннере', () => {
 
 		expect(headerCtx).toBeDefined();
 		expect(headerCtx!.devAction).toBeNull();
-		expect(container.querySelector('header .banner button')).toBeNull();
+		// i18n: в баннере всегда есть кнопки LocaleSwitcher, поэтому проверяем
+		// именно отсутствие devAction-кнопки, а не любых button в баннере.
+		expect(container.querySelector('header .banner .dev-action')).toBeNull();
 	});
 
 	it('установка devAction из потомка (через контекст) рендерит кнопку с label', async () => {
@@ -208,7 +210,7 @@ describe('(app) layout — devAction в баннере', () => {
 
 		headerCtx!.devAction = null;
 		await tick();
-		expect(container.querySelector('header .banner button')).toBeNull();
+		expect(container.querySelector('header .banner .dev-action')).toBeNull();
 	});
 
 	it('клик вызывает callback, кнопка блокируется на время pending и не даёт двойной клик', async () => {

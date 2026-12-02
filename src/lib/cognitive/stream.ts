@@ -7,6 +7,8 @@ import {
 	secondLexicon,
 	secondLexiconVersion
 } from '$lib/lexicon';
+import { enLexicon, enLexiconVersion } from '$lib/lexicon-en';
+import { getLocale } from '$lib/paraglide/runtime';
 import {
 	BLOCK_DURATIONS_MS,
 	createTrialSource,
@@ -113,6 +115,11 @@ const memoryPool = (words: readonly string[]) =>
 const memoryWords = memoryPool(lexicon);
 const secondEditionMemoryWords = memoryPool(secondLexicon);
 const firstEditionMemoryWords = memoryPool(previousLexicon);
+// i18n (Фаза 3.1): EN-пул памяти — единая версия, без русских editions.
+const enMemoryWords = memoryPool(enLexicon);
+function activeMemoryVersion(): string {
+	return getLocale() === 'en' ? enLexiconVersion : lexiconVersion;
+}
 const legacyMemoryWords = [
 	'берёза',
 	'ракета',
@@ -337,16 +344,16 @@ export class StreamEngine {
 	start(now: number) {
 		if (this.phase !== 'intro') return;
 		if (this.type === 'memory') {
-			const selected = shuffle(
-				this.variants.legacyMemoryWords
-					? legacyMemoryWords
-					: this.variants.memoryLexiconVersion === previousLexiconVersion
-						? firstEditionMemoryWords
-						: this.variants.memoryLexiconVersion === secondLexiconVersion
-							? secondEditionMemoryWords
-							: memoryWords,
-				this.rng
-			);
+			// i18n: пул выбирается по локали в момент генерации; русские editions
+			// работают для replay-сессий через variants.memoryLexiconVersion.
+			let pool: string[];
+			if (this.variants.legacyMemoryWords) pool = legacyMemoryWords;
+			else if (this.variants.memoryLexiconVersion === previousLexiconVersion)
+				pool = firstEditionMemoryWords;
+			else if (this.variants.memoryLexiconVersion === secondLexiconVersion)
+				pool = secondEditionMemoryWords;
+			else pool = getLocale() === 'en' ? enMemoryWords : memoryWords;
+			const selected = shuffle(pool, this.rng);
 			this.memoryWords = selected.slice(0, 6);
 			this.memoryPlan = shuffle(
 				[...this.memoryWords.slice(0, 5), ...selected.slice(6, 11)],
@@ -440,7 +447,7 @@ export class StreamEngine {
 				catalog_version: '1',
 				...(this.type === 'memory' &&
 					!this.variants.legacyMemoryWords && {
-						lexiconVersion: this.variants.memoryLexiconVersion ?? lexiconVersion
+						lexiconVersion: this.variants.memoryLexiconVersion ?? activeMemoryVersion()
 					}),
 				...(this.type === 'stroop' &&
 					this.variants.stroopPalette !== 'four' && { stroopPalette: 'six' as const }),

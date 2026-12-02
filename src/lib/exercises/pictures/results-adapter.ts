@@ -1,11 +1,12 @@
+import * as m from '$lib/paraglide/messages.js';
 import type { PicturesTrialRow } from './types';
 
 export type { PicturesTrialRow } from './types';
 
 export function formatMs(ms: number): string {
 	if (!Number.isFinite(ms)) return '—';
-	if (ms < 1000) return `${Math.round(ms)} мс`;
-	return `${(ms / 1000).toFixed(1)} с`;
+	if (ms < 1000) return `${Math.round(ms)} ${m.chart_unit_ms()}`;
+	return `${(ms / 1000).toFixed(1)} ${m.chart_unit_sec()}`;
 }
 
 export function summary(trials: PicturesTrialRow[]) {
@@ -32,11 +33,11 @@ export function summary(trials: PicturesTrialRow[]) {
 export function kindLabel(kind: string): string {
 	switch (kind) {
 		case 'binary':
-			return 'Да/Нет';
+			return m.pic_kind_binary();
 		case 'choice':
-			return 'Выбор';
+			return m.pic_kind_choice();
 		case 'observe':
-			return 'Наблюдение';
+			return m.pic_kind_observe();
 		default:
 			return kind;
 	}

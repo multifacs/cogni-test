@@ -5,6 +5,7 @@
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import { stimulusFeedback } from '$lib/cognitive/interaction-feedback';
 	import catalog from './catalog.json';
+	import * as m from '$lib/paraglide/messages.js';
 	let {
 		data,
 		gameEnd,
@@ -117,10 +118,10 @@
 <section class="mx-auto flex w-full max-w-3xl flex-col items-center gap-4 p-4">
 	{#if !view}
 		<h1 class="text-xl font-semibold">{catalog.tasks.find((t) => t.id === type)?.title}</h1>
-		<button class="rounded-xl bg-green-700 px-6 py-3 text-white" onclick={start}>Готов</button>
+		<button class="rounded-xl bg-green-700 px-6 py-3 text-white" onclick={start}>{m.action_ready()}</button>
 	{:else if type === 'corsi-block' && view.phase === 'countdown'}
 		<div class="flex flex-col items-center gap-4 py-12 text-center">
-			<p class="font-semibold">Приготовьтесь запоминать</p>
+			<p class="font-semibold">{m.adaptive_prepare()}</p>
 			<p class="text-6xl tabular-nums" aria-live="polite">
 				{Math.max(1, Math.ceil((view.phaseUntil - now) / 1000))}
 			</p>
@@ -132,7 +133,7 @@
 		{@const wrongId = failed && !view.last?.timeout ? view.clicks.at(-1) : undefined}
 		{@const accepted = wrongId === undefined ? view.clicks : view.clicks.slice(0, -1)}
 		<div class="flex w-full max-w-md flex-col items-center gap-3">
-			<p class="text-sm font-semibold text-slate-600">Задание {view.trial} из 10</p>
+			<p class="text-sm font-semibold text-slate-600">{m.task_n_of_10({ n: String(view.trial) })}</p>
 			<div class="h-6 w-full shrink-0">
 				{#if answering}
 					<ProgressBar
@@ -150,28 +151,30 @@
 				role="status"
 			>
 				{view.phase === 'show'
-					? 'Запомните порядок подсветки'
+					? m.corsi_memo()
 					: answering
-						? 'Нажмите блоки в том же порядке'
+						? m.corsi_reproduce()
 						: view.last?.timeout
-							? 'Время вышло'
+							? m.res_timeout()
 							: failed
-								? 'Неверный блок'
-								: 'Верно'}
+								? m.wrong_block()
+								: m.rc_correct()}
 			</p>
 			<div
 				class="corsi-board relative aspect-square w-full rounded-2xl border border-slate-200 bg-slate-100"
 				class:corsi-error={failed}
 				class:corsi-success={feedback && !failed}
 				role="group"
-				aria-label="Поле блоков Корси"
+				aria-label={m.corsi_field_aria()}
 				data-custom-feedback
 			>
 				{#each view.board as block, i (`${view.trial}:${i}`)}
 					{@const hits = accepted.filter((id) => id === String(i)).length}
 					<button
 						type="button"
-						aria-label={hits ? `Блок ${i + 1}, нажатий: ${hits}` : `Блок ${i + 1}`}
+						aria-label={hits
+						? m.corsi_block_hits_aria({ n: String(i + 1), hits: String(hits) })
+						: m.corsi_block_aria({ n: String(i + 1) })}
 						class="absolute grid size-[12%] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-lg border border-slate-500 text-sm font-bold text-slate-950 focus-visible:outline-2 focus-visible:outline-blue-600"
 						style:left={`${block.x * 100}%`}
 						style:top={`${block.y * 100}%`}
@@ -193,11 +196,11 @@
 				{/each}
 			</div>
 			<p class="min-h-5 text-sm text-slate-600" class:invisible={!answering}>
-				Нажато {accepted.length} из {view.length}
+				{m.corsi_pressed({ x: String(accepted.length), y: String(view.length) })}
 			</p>
 		</div>
 	{:else if view.phase !== 'finished'}
-		<p class="text-sm font-semibold text-slate-600">Задание {view.trial} из 10</p>
+		<p class="text-sm font-semibold text-slate-600">{m.task_n_of_10({ n: String(view.trial) })}</p>
 		<div class="h-6 w-full shrink-0">
 			{#if view.phase === 'answer'}<ProgressBar
 					min={0}
@@ -213,13 +216,13 @@
 		</div>
 		{#if view.phase === 'show' || view.phase === 'countdown'}
 			<p class="min-h-6 text-center font-semibold" class:invisible={view.phase !== 'show'}>
-				Запомните последовательность {type === 'numbers' ? 'чисел' : 'букв'}
+				{type === 'numbers' ? m.seq_memo_numbers() : m.seq_memo_letters()}
 			</p>
 			<div class="grid min-h-48 w-full place-items-center">
 				{#if view.phase === 'show'}
 					<ul
 						class="m-0 flex list-none flex-wrap justify-center gap-1.5 p-0 sm:gap-2"
-						aria-label={type === 'numbers' ? 'Ряд чисел' : 'Ряд букв'}
+						aria-label={type === 'numbers' ? m.seq_row_numbers() : m.seq_row_letters()}
 					>
 						{#each view.sequence as letter, index (index)}
 							<li
@@ -238,14 +241,14 @@
 				{/if}
 			</div>
 		{:else if view.phase === 'answer'}
-			<p>Воспроизведите ряд. Забытые позиции можно оставить пустыми.</p>
+			<p>{m.seq_reproduce_hint()}</p>
 			<div class="flex flex-wrap justify-center gap-2">
 				{#each answers as value, i (`${view.trial}:${i}`)}
 					<div class="flex flex-col items-center text-xs">
 						<span aria-hidden="true">{i + 1}</span>
 						<button
 							type="button"
-							aria-label={`Позиция ${i + 1}: ${value || 'пусто'}`}
+							aria-label={m.cell_pos_aria({ n: String(i + 1), value: value || m.empty_word() })}
 							aria-pressed={position === i}
 							class={[
 								'h-14 w-12 rounded-lg border text-xl tabular-nums',
@@ -260,7 +263,7 @@
 				<div
 					class="grid grid-cols-3 gap-2"
 					role="group"
-					aria-label="Клавиатура для ввода чисел"
+					aria-label={m.keypad_aria()}
 				>
 					{#each '123456789' as digit (digit)}
 						<button
@@ -275,7 +278,7 @@
 						onclick={() => {
 							answers[position] = '';
 							sync();
-						}}>Очистить</button
+						}}>{m.action_clear()}</button
 					>
 					<button
 						type="button"
@@ -285,7 +288,7 @@
 					<button
 						type="button"
 						class="h-12 rounded-lg border px-2"
-						aria-label="Удалить последнюю цифру"
+						aria-label={m.delete_last_aria()}
 						onclick={removeDigit}>⌫</button
 					>
 				</div>
@@ -303,14 +306,14 @@
 						onclick={() => {
 							answers[position] = '';
 							sync();
-						}}>Очистить</button
+						}}>{m.action_clear()}</button
 					>
 				</div>{/if}
 			<button class="rounded-xl bg-green-700 px-6 py-3 text-white" onclick={submit}
-				>Ответить</button
+				>{m.action_answer()}</button
 			>
 		{:else}<div class="min-h-48" aria-hidden="true"></div>{/if}
-	{:else}<p>Прохождение завершено.</p>{/if}
+	{:else}<p>{m.flow_finished()}</p>{/if}
 </section>
 
 <style>

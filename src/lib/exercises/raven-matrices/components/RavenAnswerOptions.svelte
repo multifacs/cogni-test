@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { GeneratedRavenTask } from '../types';
 	import RavenCell from './RavenCell.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		task,
@@ -25,7 +26,7 @@
 			class:wrong={selectedIndex === index && index !== task.correctIndex}
 			disabled={isLocked}
 			onclick={() => onselect(index)}
-			aria-label={`Вариант ${index + 1}`}
+			aria-label={m.rvn_option_aria({ n: index + 1 })}
 		>
 			<span
 				class="absolute top-1 left-1 z-1 grid size-5 place-items-center rounded-full bg-slate-700/90 text-xs font-extrabold text-white"

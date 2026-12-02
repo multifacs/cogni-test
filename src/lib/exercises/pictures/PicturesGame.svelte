@@ -8,6 +8,7 @@
 	} from './answers';
 	import Button from '$lib/components/ui/Button.svelte';
 	import type { PicturesTrialRow } from './types';
+	import * as m from '$lib/paraglide/messages.js';
 
 	type Option = { value: string; label: string; correct?: boolean };
 	type Question = {
@@ -30,37 +31,37 @@
 		sendResults: (results: PicturesTrialRow[]) => void;
 	} = $props();
 
-	const binaryOptions: Option[] = [
-		{ value: 'yes', label: 'Да' },
-		{ value: 'no', label: 'Нет' }
-	];
+	const binaryOptions: Option[] = $derived([
+		{ value: 'yes', label: m.qtype_yes() },
+		{ value: 'no', label: m.qtype_no() }
+	]);
 
-	const questions: Question[] = [
+	const questions: Question[] = $derived([
 		{
 			id: 1,
 			kind: 'binary',
-			prompt: 'Помните, какое сегодня число?',
-			helper: 'Посмотрите на календарь и выберите один из двух вариантов.',
+			prompt: m.pic_q1_prompt(),
+			helper: m.pic_q1_helper(),
 			image: '/exercises/pictures/calendar.jpeg',
-			imageAlt: 'Календарь с обведенным числом',
+			imageAlt: m.pic_q1_alt(),
 			options: binaryOptions,
 			scored: false
 		},
 		{
 			id: 2,
 			kind: 'observe',
-			prompt: 'Посмотрите на картинку',
-			helper: 'Ничего отвечать не нужно.',
+			prompt: m.pic_q2_prompt(),
+			helper: m.pic_q2_helper(),
 			image: '/exercises/pictures/butterfly.jpg',
-			imageAlt: 'Картинка с несколькими бабочками',
+			imageAlt: m.pic_q2_alt(),
 			scored: false,
-			buttonLabel: 'Я рассмотрел(а) картинку'
+			buttonLabel: m.pic_q2_button()
 		},
 		{
 			id: 3,
 			kind: 'choice',
-			prompt: 'Какое число было обведено на первом вопросе?',
-			helper: 'Выберите то число, которое вы запомнили на календаре.',
+			prompt: m.pic_q3_prompt(),
+			helper: m.pic_q3_helper(),
 			options: [
 				{ value: '6', label: '6' },
 				{ value: '4', label: '4', correct: calendarNumber === 4 },
@@ -71,72 +72,76 @@
 		{
 			id: 4,
 			kind: 'binary',
-			prompt: 'Помните, что вы вчера ели на завтрак?',
+			prompt: m.pic_q4_prompt(),
 			helper: '',
 			image: '/exercises/pictures/breakfast.jpg',
-			imageAlt: 'Завтрак на столе',
+			imageAlt: m.pic_q4_alt(),
 			options: binaryOptions,
 			scored: false
 		},
 		{
 			id: 5,
 			kind: 'binary',
-			prompt: 'Помните, сколько у вас двоюродных братьев и сестер?',
+			prompt: m.pic_q5_prompt(),
 			helper: '',
 			image: '/exercises/pictures/Women_jacket.png',
-			imageAlt: 'Девушка в центре изображения',
+			imageAlt: m.pic_q5_alt(),
 			options: binaryOptions,
 			scored: false
 		},
 		{
 			id: 6,
 			kind: 'choice',
-			prompt: 'Была ли ложка на картинке на четвертом вопросе?',
-			helper: 'Постарайтесь вспомнить детали сцены с завтраком.',
+			prompt: m.pic_q6_prompt(),
+			helper: m.pic_q6_helper(),
 			options: [
-				{ value: 'yes', label: 'Да', correct: breakfastHadSpoon },
-				{ value: 'no', label: 'Нет', correct: !breakfastHadSpoon }
+				{ value: 'yes', label: m.qtype_yes(), correct: breakfastHadSpoon },
+				{ value: 'no', label: m.qtype_no(), correct: !breakfastHadSpoon }
 			],
 			scored: true
 		},
 		{
 			id: 7,
 			kind: 'binary',
-			prompt: 'Помните день рождения своего отца?',
+			prompt: m.pic_q7_prompt(),
 			helper: '',
 			image: '/exercises/pictures/father_and_clouds.jpg',
-			imageAlt: 'Отец и сын на прогулке',
+			imageAlt: m.pic_q7_alt(),
 			options: binaryOptions,
 			scored: false
 		},
 		{
 			id: 8,
 			kind: 'choice',
-			prompt: 'Какого цвета была куртка на девушке из пятого вопроса?',
-			helper: 'Вспомните центральную фигуру на картинке.',
+			prompt: m.pic_q8_prompt(),
+			helper: m.pic_q8_helper(),
 			options: [
-				{ value: 'brown', label: 'Коричневая', correct: cousinJacketColor == 'brown' },
-				{ value: 'yellow', label: 'Желтая' },
-				{ value: 'red', label: 'Красная' }
+				{
+					value: 'brown',
+					label: m.pic_option_brown(),
+					correct: cousinJacketColor == 'brown'
+				},
+				{ value: 'yellow', label: m.pic_option_yellow() },
+				{ value: 'red', label: m.pic_option_red() }
 			],
 			scored: true
 		},
 		{
 			id: 9,
 			kind: 'choice',
-			prompt: 'На картинке из вопроса про день рождения отца были ли облака?',
-			helper: 'Вспомните фон на изображении с отцом и сыном.',
+			prompt: m.pic_q9_prompt(),
+			helper: m.pic_q9_helper(),
 			options: [
-				{ value: 'yes', label: 'Да', correct: fatherSceneHadClouds },
-				{ value: 'no', label: 'Нет', correct: !fatherSceneHadClouds }
+				{ value: 'yes', label: m.qtype_yes(), correct: fatherSceneHadClouds },
+				{ value: 'no', label: m.qtype_no(), correct: !fatherSceneHadClouds }
 			],
 			scored: true
 		},
 		{
 			id: 10,
 			kind: 'choice',
-			prompt: 'Сколько бабочек было на картинке из второго вопроса?',
-			helper: 'Постарайтесь вспомнить общее количество бабочек.',
+			prompt: m.pic_q10_prompt(),
+			helper: m.pic_q10_helper(),
 			options: [
 				{ value: '4', label: '4' },
 				{ value: '3', label: '3', correct: butterflyCount === 3 },
@@ -144,7 +149,7 @@
 			],
 			scored: true
 		}
-	];
+	]);
 
 	let currentIndex = $state(0);
 	let answers = $state<Record<number, string>>({});
@@ -217,7 +222,12 @@
 {#if !finished}
 	<div class="progress-block mb-4 flex flex-col gap-2">
 		<div class="progress-copy text-[0.9rem]">
-			<span>Вопрос {currentIndex + 1} из {questions.length}</span>
+			<span
+				>{m.pic_question_of({
+					current: String(currentIndex + 1),
+					total: String(questions.length)
+				})}</span
+			>
 		</div>
 		<div class="progress-track h-1.5 overflow-hidden rounded-full bg-white" aria-hidden="true">
 			<div
@@ -239,17 +249,15 @@
 				/>
 			{:else}
 				<div class="memory-callout w-full rounded-2xl p-6 text-center">
-					<p class="mb-2 text-base">Сосредоточьтесь на том, что вы уже видели раньше.</p>
-					<span class="text-[0.85rem]"
-						>Здесь важно воспроизведение деталей по памяти.</span
-					>
+					<p class="mb-2 text-base">{m.pic_memory_callout_1()}</p>
+					<span class="text-[0.85rem]">{m.pic_memory_callout_2()}</span>
 				</div>
 			{/if}
 		</div>
 
 		<div class="content-panel relative z-[1] flex flex-col gap-3">
 			<p class="question-index m-0 text-[0.8rem] tracking-[0.1em] uppercase">
-				Шаг {currentQuestion().id}
+				{m.pic_step({ n: String(currentQuestion().id) })}
 			</p>
 			<h2 class="m-0 text-center text-xl leading-[1.4] font-semibold">
 				{currentQuestion().prompt}

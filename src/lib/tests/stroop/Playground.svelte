@@ -4,6 +4,7 @@
 	import { StroopGame } from './logic/stroop-game';
 	import type { Color, Word, Stage } from './types';
 	import { translate } from '$lib/utils/common';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let { gameEnd, sendResults } = $props();
 
@@ -82,9 +83,9 @@
 
 	const stageInstructions: Record<Stage, string> = {
 		'stage -1': '',
-		'stage 1': 'Нажмите квадратик того же цвета, что и слово.',
-		'stage 2': 'Нажмите квадратик цвета, который обозначает слово.',
-		'stage 3': 'Нажмите квадратик цвета, которым написано слово.'
+		'stage 1': m.st_stage1(),
+		'stage 2': m.st_stage2(),
+		'stage 3': m.st_stage3()
 	};
 
 	function checkWordStage(word: Word): Stage {
@@ -125,8 +126,8 @@
 					d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
 				/>
 			</svg>
-			<h1 class="text-center text-2xl font-bold">Тест окончен</h1>
-			<p class="text-center text-base" style="opacity: 0.6;">Результаты отправлены</p>
+			<h1 class="text-center text-2xl font-bold">{m.test_finished()}</h1>
+			<p class="text-center text-base" style="opacity: 0.6;">{m.results_sent()}</p>
 		</div>
 	</div>
 {/if}

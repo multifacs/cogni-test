@@ -2,6 +2,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import { stimulusFeedback } from '$lib/cognitive/interaction-feedback';
 	import StepTimer from './StepTimer.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let {
 		pairIndex,
@@ -32,7 +33,7 @@
 	<StepTimer {deadline} {now} {limitMs} />
 
 	<h2 class="text-center text-sm font-medium text-slate-600">
-		Ассоциации · {pairIndex} из {total}
+		{m.sf_associations_title()} · {m.x_of_y({ x: pairIndex, y: total })}
 	</h2>
 
 	<p
@@ -54,7 +55,7 @@
 			class="text-center text-sm font-medium text-slate-700 sm:text-base"
 			for="association-input"
 		>
-			Придумайте ассоциацию к сочетанию
+			{m.sf_memorize_label()}
 		</label>
 		<!-- Ввод фокусируется при смене шага упражнения с ограниченным временем. -->
 		<!-- svelte-ignore a11y_autofocus -->
@@ -64,13 +65,13 @@
 			type="text"
 			autocomplete="off"
 			autofocus
-			placeholder="Образ или ситуация"
+			placeholder={m.sf_memorize_placeholder()}
 			{value}
 			oninput={(e) => onInput(e.currentTarget.value)}
 		/>
 		{#if error}
 			<p role="alert" class="text-center text-sm text-rose-700">{error}</p>
 		{/if}
-		<Button color="green" type="submit">Дальше</Button>
+		<Button color="green" type="submit">{m.sf_next()}</Button>
 	</form>
 </div>

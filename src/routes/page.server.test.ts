@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { updateProfileSurvey, getProfileSurvey } from '$lib/server/db/controllers/survey';
-import { autoAddToLatestActiveSession } from '$lib/server/db/controllers/gto';
+import { setGtoIdAndAutoAdd } from '$lib/server/db/controllers/gto';
 import { createUser, getUserById } from '$lib/server/db';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -56,7 +56,7 @@ vi.mock('$lib/server/db/controllers/survey', () => ({
 }));
 
 vi.mock('$lib/server/db/controllers/gto', () => ({
-	autoAddToLatestActiveSession: vi.fn()
+	setGtoIdAndAutoAdd: vi.fn()
 }));
 
 vi.mock('$lib/server/db', () => ({
@@ -69,6 +69,11 @@ const { envMock } = vi.hoisted(() => ({ envMock: { MODE: undefined as string | u
 
 vi.mock('$env/dynamic/private', () => ({ env: envMock }));
 
+// i18n/paraglide увеличил SSR-модульный граф: первый динамический
+// `await import('./+page.server')` в каждом describe платит за cold
+// vite-transform и стабильно занимает >5s дефолтного таймаута.
+vi.setConfig({ testTimeout: 15000 });
+
 // ─── Tests ─────────────────────────────────────────────────────────────
 
 describe('root +page.server save action', () => {
@@ -76,30 +81,27 @@ describe('root +page.server save action', () => {
 		vi.clearAllMocks();
 	});
 
-	it('calls autoAddToLatestActiveSession when survey had no gtoId and form provides one', async () => {
+	it('calls setGtoIdAndAutoAdd when survey had no gtoId and form provides one', async () => {
 		vi.mocked(getProfileSurvey).mockResolvedValue(null);
 		vi.mocked(updateProfileSurvey).mockResolvedValue({
 			id: 1,
 			userId: 'user-1',
 			gtoId: 'ABC123'
 		} as unknown as Awaited<ReturnType<typeof updateProfileSurvey>>);
-		vi.mocked(autoAddToLatestActiveSession).mockResolvedValue(undefined);
+		vi.mocked(setGtoIdAndAutoAdd).mockResolvedValue(undefined);
 
 		const { actions } = await import('./+page.server');
 		await (actions as Actions).save(makeActionEvent({ gtoId: 'ABC123' }));
 
 		expect(updateProfileSurvey).toHaveBeenCalledWith(
 			'user-1',
-			expect.objectContaining({ gtoId: 'ABC123' })
+			expect.not.objectContaining({ gtoId: 'ABC123' })
 		);
-		expect(autoAddToLatestActiveSession).toHaveBeenCalledWith('user-1');
-		expect(autoAddToLatestActiveSession).toHaveBeenCalledTimes(1);
-	}, // Первый тест файла оплачивает холодный transform SSR-графа +page.server
-	// (paraglide-модули); в solo-прогоне это ~15-20s, file-level testTimeout
-	// его режет. Остальные тесты файла переиспользуют импортированный модуль.
-	60000);
+		expect(setGtoIdAndAutoAdd).toHaveBeenCalledWith('user-1', 'ABC123');
+		expect(setGtoIdAndAutoAdd).toHaveBeenCalledTimes(1);
+	}, 60000); // The first import pays the cold Paraglide SSR transform cost.
 
-	it('does NOT call autoAddToLatestActiveSession when gtoId was already set', async () => {
+	it('does NOT call setGtoIdAndAutoAdd when gtoId was already set', async () => {
 		vi.mocked(getProfileSurvey).mockResolvedValue({
 			id: 1,
 			userId: 'user-1',
@@ -114,10 +116,10 @@ describe('root +page.server save action', () => {
 		const { actions } = await import('./+page.server');
 		await (actions as Actions).save(makeActionEvent({ gtoId: 'NEW123' }));
 
-		expect(autoAddToLatestActiveSession).not.toHaveBeenCalled();
+		expect(setGtoIdAndAutoAdd).not.toHaveBeenCalled();
 	});
 
-	it('does NOT call autoAddToLatestActiveSession when form gtoId is empty', async () => {
+	it('does NOT call setGtoIdAndAutoAdd when form gtoId is empty', async () => {
 		vi.mocked(getProfileSurvey).mockResolvedValue(null);
 		vi.mocked(updateProfileSurvey).mockResolvedValue({
 			id: 1,
@@ -127,7 +129,7 @@ describe('root +page.server save action', () => {
 		const { actions } = await import('./+page.server');
 		await (actions as Actions).save(makeActionEvent({ gtoId: '' }));
 
-		expect(autoAddToLatestActiveSession).not.toHaveBeenCalled();
+		expect(setGtoIdAndAutoAdd).not.toHaveBeenCalled();
 	});
 });
 

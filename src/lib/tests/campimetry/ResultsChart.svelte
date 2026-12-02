@@ -13,6 +13,7 @@
 	import { getCSSVar } from '$lib/utils';
 
 	import type { CampimetryResult } from './types';
+	import * as m from '$lib/paraglide/messages.js';
 	import type { Result } from '$lib/components/charts/types';
 
 	let {
@@ -96,11 +97,11 @@
 						callbacks: {
 							title: (context) => {
 								const value = context[0].raw as Result;
-								return `Цвет ${value.x}`;
+								return m.cp_chart_color_tooltip({ n: String(value.x) });
 							},
 							label: function (context) {
 								const value = context.raw as Result;
-								return `Отклонение: ${value.y}`;
+								return m.cp_chart_deviation_tooltip({ n: String(value.y) });
 							}
 						}
 					},
@@ -120,7 +121,7 @@
 								// Добавляем вручную легенду для средней линии
 								newLabels.push(
 									{
-										text: 'Недостаточно нажатий',
+										text: m.cp_legend_too_few(),
 										fontColor,
 										fillStyle: getCSSVar('--color-red-400'),
 										strokeStyle,
@@ -129,7 +130,7 @@
 										index: -1
 									},
 									{
-										text: 'Точное совпадение',
+										text: m.cp_legend_exact(),
 										fontColor,
 										fillStyle: getCSSVar('--color-green-500'),
 										strokeStyle,
@@ -138,7 +139,7 @@
 										index: -1
 									},
 									{
-										text: 'Слишком много нажатий',
+										text: m.cp_legend_too_many(),
 										fontColor,
 										fillStyle: getCSSVar('--color-sky-400'),
 										strokeStyle,
@@ -157,7 +158,7 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Цвета'
+							text: m.cp_chart_axis_colors()
 						},
 						ticks: {
 							maxRotation: 0,
@@ -175,7 +176,7 @@
 					y: {
 						title: {
 							display: true,
-							text: 'Отклонение'
+							text: m.cp_chart_axis_deviation()
 						}
 					}
 				}
@@ -191,10 +192,13 @@
 <ResultMetrics
 	metrics={[
 		{
-			label: 'Точные совпадения',
-			value: `${conceal.filter((row) => row.delta === 0).length} из ${conceal.length}`
+			label: m.cp_metric_exact(),
+			value: m.x_of_y({
+				x: String(conceal.filter((row) => row.delta === 0).length),
+				y: String(conceal.length)
+			})
 		},
-		timeMetric(results.length ? avg : null, 'Среднее время на цвет', 'с')
+		timeMetric(results.length ? avg : null, m.cp_metric_avg_color_time(), m.chart_unit_sec())
 	]}
 />
 <canvas bind:this={canvas}></canvas>

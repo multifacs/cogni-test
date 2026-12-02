@@ -1,5 +1,6 @@
 import type { StreamTrial } from './stream';
 import { median, timingInvalidReason } from './quality';
+import * as m from '$lib/paraglide/messages.js';
 
 export const speedTasks = ['stroop', 'simon', 'flanker', 'swallow', 'numericStroop'];
 export const measuresSpeed = (type: string) => speedTasks.includes(type);
@@ -9,21 +10,25 @@ export function splitMetrics(type: string, trials: StreamTrial[], completed: boo
 	const phased = type === 'stroop' || type === 'simon';
 	const minimum = type === 'stroop' ? [5, 12, 12] : type === 'simon' ? [5, 6, 12] : [12];
 	const answered = trials.filter((t) => !t.timeout && t.response !== null);
-	let invalidReason = completed ? null : 'Попытка не завершена.';
+	let invalidReason: string | null = completed ? null : m.attempt_incomplete();
 	let speedReason: string | null = null;
 	for (const [index, min] of minimum.entries()) {
 		const rows = answered.filter((t) => t.part === index + 1);
 		const times = rows.map((t) => t.rt ?? NaN);
-		if (rows.length < min) invalidReason ??= 'Недостаточно ответов в блоке.';
+		if (rows.length < min) invalidReason ??= m.speed_few_answers();
 		invalidReason ??= timingInvalidReason(times);
 		if (rows.filter((t) => t.correct).length <= 0.7 * rows.length)
-			speedReason ??= 'Для оценки скорости нужна точность выше 70%.';
+			speedReason ??= m.speed_accuracy_required();
 		speedReason ??= timingInvalidReason(times, 300, 0.85, 0.6);
 	}
 	const work = answered.filter((t) => !phased || t.part > 1);
 	const byRule = new Map<string, StreamTrial[]>();
 	for (const t of work) {
-		const key = phased ? 'Часть ' + t.part : type === 'math' ? 'Ответы' : t.stimulus.rule;
+		const key = phased
+			? m.speed_part({ part: String(t.part) })
+			: type === 'math'
+				? m.speed_answers()
+				: t.stimulus.rule;
 		if (!byRule.has(key)) byRule.set(key, []);
 		byRule.get(key)!.push(t);
 	}
@@ -39,12 +44,12 @@ export function splitMetrics(type: string, trials: StreamTrial[], completed: boo
 		};
 	});
 	if (groups.length !== (type === 'math' ? 1 : 2))
-		invalidReason ??= 'Нет ответов по одному из правил.';
+		invalidReason ??= m.speed_no_answers_rule();
 	const accuracy = groups.length
 		? (100 * groups.reduce((n, g) => n + g.accuracy, 0)) / groups.length
 		: null;
 	if (groups.some((g) => g.count < 5))
-		speedReason ??= 'Нужно пять верных ответов от 300 мс по каждому правилу.';
+		speedReason ??= m.speed_five_per_rule();
 	speedReason = invalidReason ?? speedReason;
 	const time = groups.reduce((n, g) => n + (g.median ?? 0), 0) / groups.length;
 	const speed =

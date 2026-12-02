@@ -4,6 +4,7 @@
 		MultiAnswer,
 		MultiQuestion
 	} from '$lib/ai/questionnaire/types';
+	import { aiSurveyLabel } from './i18n';
 
 	let {
 		question,
@@ -89,7 +90,7 @@
 			<span class="box" aria-hidden="true"
 				>{#if isChecked(opt)}✓{/if}</span
 			>
-			<span class="option-text">{opt}</span>
+			<span class="option-text">{aiSurveyLabel(opt)}</span>
 		</label>
 	{/each}
 
@@ -104,14 +105,14 @@
 			<span class="box" aria-hidden="true"
 				>{#if isChecked(otherOpt.label)}✓{/if}</span
 			>
-			<span class="option-text">{otherOpt.label}</span>
+			<span class="option-text">{aiSurveyLabel(otherOpt.label)}</span>
 		</label>
 		{#if isChecked(otherOpt.label)}
 			<input
 				type="text"
 				class="other-input"
-				placeholder={otherOpt.label}
-				aria-label={otherOpt.label}
+				placeholder={aiSurveyLabel(otherOpt.label)}
+				aria-label={aiSurveyLabel(otherOpt.label)}
 				value={answer?.other ?? ''}
 				oninput={onOtherInput}
 			/>
@@ -129,7 +130,7 @@
 			<span class="box" aria-hidden="true"
 				>{#if isChecked(noneOpt.label)}✓{/if}</span
 			>
-			<span class="option-text">{noneOpt.label}</span>
+			<span class="option-text">{aiSurveyLabel(noneOpt.label)}</span>
 		</label>
 	{/if}
 </div>

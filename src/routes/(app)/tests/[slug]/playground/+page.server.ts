@@ -1,5 +1,6 @@
 import { isMunsterbergWord } from '$lib/lexicon';
 import { filterWords } from '$lib/words';
+import { getLocale } from '$lib/paraglide/runtime';
 import { trainerTestSlug } from '$lib/cognitive/versions';
 import { error, redirect } from '@sveltejs/kit';
 import { testRegistry } from '$lib/tests';
@@ -29,10 +30,13 @@ export const load: PageServerLoad = async ({ params, fetch, url }) => {
 	} = {};
 
 	if (slug == 'munsterberg' || slug == 'memory') {
-		const response = await fetch('/words'); // Путь к файлу
+		// i18n: банк слов — по локали запроса (static/words — русский, static/words-en — EN).
+		const en = getLocale() === 'en';
+		const response = await fetch(en ? '/words-en' : '/words');
 		const text = await response.text();
 		const words = filterWords(text);
-		data.words = slug === 'munsterberg' ? words.filter(isMunsterbergWord) : words;
+		// isMunsterbergWord — русский embedded-слова фильтр; для EN-банка — no-op.
+		data.words = en || slug !== 'munsterberg' ? words : words.filter(isMunsterbergWord);
 	}
 
 	if (slug == 'campimetry') {

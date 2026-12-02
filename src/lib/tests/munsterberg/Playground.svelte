@@ -3,6 +3,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import type { Cell, Word, Selection, MunsterbergResult } from './types';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let { data, gameEnd, sendResults } = $props();
 
@@ -253,7 +254,9 @@
 	<div class="mb-3 flex w-full max-w-md flex-col items-center gap-2">
 		<ProgressBar min={0} max={60} progress={60 - timer} remainingSeconds={timer} />
 		<div class="flex w-full items-center justify-between gap-3">
-			<p class="text-sm sm:text-base" style="color: var(--main-text-color);">Найдите слова</p>
+			<p class="text-sm sm:text-base" style="color: var(--main-text-color);">
+				{m.mb_find_words()}
+			</p>
 			<p class="text-sm font-bold sm:text-base" style="color: var(--button-green-text);">
 				{guessedCount} / {generatedWords.length}
 			</p>
@@ -275,9 +278,13 @@
 				d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
 			/>
 		</svg>
-		<h1 class="text-center text-2xl font-bold">Тест окончен</h1>
+		<h1 class="text-center text-2xl font-bold">{m.test_finished()}</h1>
 		<p class="text-center text-base" style="opacity: 0.7;">
-			Вы отгадали {guessedCount}/{generatedWords.length} за {60 - timer} сек.
+			{m.mb_guessed_summary({
+				found: String(guessedCount),
+				total: String(generatedWords.length),
+				time: String(60 - timer)
+			})}
 		</p>
 	</div>
 {/if}

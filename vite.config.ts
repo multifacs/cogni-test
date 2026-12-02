@@ -1,3 +1,4 @@
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { mdsvex } from 'mdsvex';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vitest/config';
@@ -77,6 +78,15 @@ export default defineConfig({
 		external: SSR_EXTERNAL_DEPS
 	},
 	plugins: [
+		// i18n: cookie выше url — в приложении сотни хардкод-ссылок без resolve()
+		// (переход из /en по href="/tests" обязан сохранить EN). URL-префикс всё
+		// равно распознаётся перенаправлением для шаринга, но выбор хранится в cookie.
+		paraglideVitePlugin({
+			project: './project.inlang',
+			outdir: './src/lib/paraglide',
+			emitTsDeclarations: true,
+			strategy: ['cookie', 'url', 'baseLocale']
+		}),
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {

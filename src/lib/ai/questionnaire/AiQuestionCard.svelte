@@ -12,6 +12,7 @@
 	} from '$lib/ai/questionnaire/types';
 	import MatrixScale from './MatrixScale.svelte';
 	import MultiSelect from './MultiSelect.svelte';
+	import { aiSurveyLabel } from './i18n';
 
 	let {
 		question,
@@ -89,8 +90,8 @@
 </script>
 
 <section class="flex flex-col gap-5" aria-label={question.id}>
-	<p class="block-label">{question.block}</p>
-	<h3 class="question-text">{question.text}</h3>
+	<p class="block-label">{aiSurveyLabel(question.block)}</p>
+	<h3 class="question-text">{aiSurveyLabel(question.text)}</h3>
 
 	{#if single}
 		<div class="flex flex-col gap-3">
@@ -104,15 +105,15 @@
 						class="sr-only"
 					/>
 					<span class="dot" aria-hidden="true"></span>
-					<span class="option-text">{opt}</span>
+					<span class="option-text">{aiSurveyLabel(opt)}</span>
 				</label>
 			{/each}
 			{#if single.other && singleAnswer?.choice === single.other.label}
 				<input
 					type="text"
 					class="other-input"
-					placeholder={single.other.label}
-					aria-label={single.other.label}
+					placeholder={aiSurveyLabel(single.other.label)}
+					aria-label={aiSurveyLabel(single.other.label)}
 					value={singleAnswer?.other ?? ''}
 					oninput={onOtherInput}
 				/>
@@ -126,8 +127,8 @@
 		<textarea
 			class="open-input"
 			rows="4"
-			placeholder="Ваш ответ"
-			aria-label={question.text}
+			placeholder={aiSurveyLabel('Ваш ответ')}
+			aria-label={aiSurveyLabel(question.text)}
 			value={typeof value === 'string' ? value : ''}
 			oninput={onOpenInput}></textarea>
 	{:else if numberQ}
@@ -135,13 +136,13 @@
 			type="number"
 			inputmode="numeric"
 			class="open-input"
-			placeholder="Число"
-			aria-label={question.text}
+			placeholder={aiSurveyLabel('Число')}
+			aria-label={aiSurveyLabel(question.text)}
 			value={numberValue}
 			oninput={onNumberInput}
 		/>
 	{:else if ladder}
-		<div class="ladder" role="group" aria-label={question.text}>
+		<div class="ladder" role="group" aria-label={aiSurveyLabel(question.text)}>
 			{#each ladderSteps as n (n)}
 				<button
 					type="button"

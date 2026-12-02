@@ -1,4 +1,5 @@
 <script lang="ts">
+	import * as m from '$lib/paraglide/messages.js';
 	let { age, realAge } = $props();
 	let displayAge = $derived(age === null || age === undefined ? null : Math.round(age));
 
@@ -13,15 +14,15 @@
 
 	let statusText = $derived.by(() => {
 		if (trackerStatus === 'unknown') {
-			return 'Пройдите тесты, чтобы узнать свой возраст';
+			return m.age_take_tests();
 		}
 		if (trackerStatus === 'better') {
-			return `Поздравляем! Ваш когнитивный возраст моложе реального!`;
+			return m.age_younger();
 		}
 		if (trackerStatus === 'equal') {
-			return 'Отлично! Ваш когнитивный возраст совпадает с реальным!';
+			return m.age_match();
 		}
-		return `Регулярные тренировки помогут улучшить результат`;
+		return m.age_improve();
 	});
 
 	let trackerImage = $derived.by(() => {
@@ -40,8 +41,8 @@
 
 <div class="card">
 	<div>
-		<p class="text-center text-base font-medium">Ваш когнитивный возраст</p>
-		<p class="text-center text-3xl font-bold">{displayAge ?? '??'} лет</p>
+		<p class="text-center text-base font-medium">{m.age_caption()}</p>
+		<p class="text-center text-3xl font-bold">{m.age_years({ age: displayAge ?? '??' })}</p>
 	</div>
 
 	<p class="text-center text-sm">{statusText}</p>

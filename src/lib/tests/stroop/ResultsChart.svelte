@@ -11,6 +11,7 @@
 	import { translate } from '../../utils/common';
 	import { onDestroy, onMount } from 'svelte';
 	import { getCSSVar } from '$lib/utils';
+	import * as m from '$lib/paraglide/messages.js';
 	import type { StroopResult } from './types';
 	import type { Result } from '$lib/components/charts/types';
 
@@ -93,22 +94,25 @@
 						callbacks: {
 							title: (context) => {
 								const value = context[0].raw as Result;
-								return `Задание ${value.x}`;
+								return m.task_stage_n({ n: String(value.x) });
 							},
 							afterTitle: (context) => {
 								const value = context[0].raw as Result;
 								const raw = value.raw as StroopResult;
 								return raw.task == 'both'
-									? 'По цвету и смыслу'
+									? m.st_by_both()
 									: raw.task == 'meaning'
-										? 'По смыслу'
-										: 'По цвету';
+										? m.st_by_meaning()
+										: m.st_by_color();
 							},
 							label: function (context) {
 								const value = context.raw as Result;
 								const isCorrect = value.isCorrect;
-								const status = isCorrect ? 'Верно' : 'Неверно';
-								return `Реакция: ${value.y} мс (${status})`;
+								const status = isCorrect ? m.rc_correct() : m.rc_incorrect();
+								return m.rc_reaction({
+									value: value.y + ' ' + m.chart_unit_ms(),
+									status
+								});
 							}
 						},
 						titleColor: (context) => {
@@ -135,14 +139,14 @@
 								// const newLabels = [];
 								// Добавляем вручную легенду для средней линии
 								original[0].pointStyle = 'line';
-								original[0].text = 'По цвету и смыслу';
+								original[0].text = m.st_by_both();
 								original[1].pointStyle = 'line';
-								original[1].text = 'По смыслу';
+								original[1].text = m.st_by_meaning();
 								original[2].pointStyle = 'line';
-								original[2].text = 'По цвету';
+								original[2].text = m.st_by_color();
 								original.push(
 									{
-										text: `Средне время реакции`,
+										text: m.rc_avg_reaction(),
 										fontColor,
 										fillStyle: 'rgba(255,99,132,0.4)',
 										strokeStyle: 'rgba(255,99,132,1)',
@@ -152,7 +156,7 @@
 										index: -1
 									},
 									{
-										text: 'Верно',
+										text: m.rc_correct(),
 										fontColor,
 										fillStyle: getCSSVar('--color-green-500'),
 										strokeStyle,
@@ -161,7 +165,7 @@
 										index: -1
 									},
 									{
-										text: 'Неверно',
+										text: m.rc_incorrect(),
 										fontColor,
 										fillStyle: getCSSVar('--color-red-400'),
 										strokeStyle,
@@ -198,7 +202,7 @@
 					x: {
 						title: {
 							display: true,
-							text: 'Задания'
+							text: m.stage_tasks_axis()
 						},
 						ticks: {
 							maxRotation: 0,
@@ -220,7 +224,7 @@
 					y: {
 						title: {
 							display: true,
-							text: 'Время реакции (мс)'
+							text: m.chart_reaction_axis()
 						}
 					}
 				}

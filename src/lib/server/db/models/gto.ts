@@ -33,6 +33,7 @@ export const gtoSessionParticipant = sqliteTable(
 		userId: text('user_id')
 			.notNull()
 			.references(() => user.id),
+		gtoId: text('gto_id'),
 		hasCompletedTests: integer('has_completed_tests', { mode: 'boolean' })
 			.notNull()
 			.default(false),
@@ -98,6 +99,14 @@ export const gtoEditableMetric = sqliteTable(
 	]
 );
 
+/**
+ * Набор слов ГТО для запоминания: RU и EN — параллельный контент.
+ *
+ * RU-поля (word1..word5) — обязательны и остаются wire-значениями.
+ * EN-поля (word1_en..word5_en) — nullable: пока админ не задал перевод,
+ * EN-локаль видит русские слова (fallback). Scoring принимает и RU, и EN
+ * вариант по позиции — участник запоминал в той локали, в которой играл.
+ */
 export const gtoWordSet = sqliteTable('gto_word_set', {
 	id: text('id').primaryKey().$defaultFn(generate),
 	setNumber: integer('set_number').notNull(),
@@ -106,6 +115,11 @@ export const gtoWordSet = sqliteTable('gto_word_set', {
 	word3: text('word3').notNull(),
 	word4: text('word4').notNull(),
 	word5: text('word5').notNull(),
+	word1En: text('word1_en'),
+	word2En: text('word2_en'),
+	word3En: text('word3_en'),
+	word4En: text('word4_en'),
+	word5En: text('word5_en'),
 	createdAt: text('created_at')
 		.default(sql`CURRENT_TIMESTAMP`)
 		.notNull()

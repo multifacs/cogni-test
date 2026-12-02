@@ -11,5 +11,5 @@
 </script>
 
 {#if definition}
-	<InstructionText title={definition.title} text={definition.instructions} />
+	<InstructionText text={definition.instructions} />
 {/if}

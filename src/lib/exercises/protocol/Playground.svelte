@@ -2,6 +2,7 @@
 	import WordSearchBoard from '$lib/cognitive/WordSearchBoard.svelte';
 	import { flashInteraction, stimulusFeedback } from '$lib/cognitive/interaction-feedback';
 	import { onMount, tick as flush } from 'svelte';
+	import * as m from '$lib/paraglide/messages.js';
 	import Button from '$lib/components/ui/Button.svelte';
 	import { enqueueAttempt, flushQueue } from '$lib/client/offline-queue';
 	import { ProtocolEngine } from './engine';
@@ -178,7 +179,7 @@
 				void flushQueue().catch(() => {});
 			}
 		} catch {
-			saveError = 'Не удалось сохранить попытку. Попробуйте снова.';
+			saveError = m.pr_save_failed();
 		} finally {
 			saving = false;
 		}
@@ -221,18 +222,21 @@
 >
 	{#if !engine}
 		<h1 class="text-center text-xl font-semibold sm:text-2xl">{definition.title}</h1>
-		<Button color="green" onclick={start}>Готов</Button>
+		<Button color="green" onclick={start}>{m.action_ready()}</Button>
 	{:else if view?.phase === 'finished' && finishedPayload}
 		<Result exerciseType={type} results={finishedPayload.results} meta={finishedPayload.meta} />
-		{#if saving}<p role="status">Сохранение…</p>{/if}
+		{#if saving}<p role="status">{m.pr_saving()}</p>{/if}
 		{#if saveError}<p role="alert">{saveError}</p>
-			<Button color="blue" onclick={retrySave}>Сохранить снова</Button>{/if}
+			<Button color="blue" onclick={retrySave}>{m.pr_save_retry()}</Button>{/if}
 	{:else if view?.current}
 		<div class="flex w-full justify-between gap-3 text-sm" aria-live="polite">
 			<span
 				>{type === 'sum_matrix'
-					? `Матрица ${view.current.trial_index}`
-					: `Задание ${view.current.trial_index} из ${definition.count}`}</span
+					? m.pr_matrix_trial({ n: String(view.current.trial_index) })
+					: m.pr_task_n_of_count({
+							index: String(view.current.trial_index),
+							count: String(definition.count)
+						})}</span
 			>
 		</div>
 		<div class="h-6 w-full shrink-0">
@@ -244,7 +248,7 @@
 				/>{/if}
 		</div>
 		{#if type === 'verbal_classification'}
-			<h2 class="text-center text-lg">Что объединяет эти слова?</h2>
+			<h2 class="text-center text-lg">{m.pr_verbal_prompt()}</h2>
 			<p class="text-center text-2xl font-semibold">
 				{stimulus?.displayed_words?.join(' · ')}
 			</p>
@@ -255,7 +259,7 @@
 					answer(answerText);
 				}}
 			>
-				<label for="classification-answer">Общий признак</label>
+				<label for="classification-answer">{m.pr_verbal_answer_label()}</label>
 				<input
 					id="classification-answer"
 					class="rounded-lg border border-gray-400 bg-white p-3 text-gray-900"
@@ -266,7 +270,8 @@
 				<Button
 					color="green"
 					type="submit"
-					disabled={!answerText.trim() || view.phase !== 'answer'}>Ответить</Button
+					disabled={!answerText.trim() || view.phase !== 'answer'}
+					>{m.action_answer()}</Button
 				>
 			</form>
 		{:else if type === 'lexical_decision'}
@@ -275,21 +280,21 @@
 				<Button
 					color="green"
 					onclick={() => answer(true)}
-					disabled={view.phase !== 'answer'}>Да, реальное слово</Button
+					disabled={view.phase !== 'answer'}>{m.pr_lexical_yes()}</Button
 				>
 				<Button
 					color="blue"
 					onclick={() => answer(false)}
-					disabled={view.phase !== 'answer'}>Нет</Button
+					disabled={view.phase !== 'answer'}>{m.pr_lexical_no()}</Button
 				>
 			</div>
 		{:else if type.startsWith('color_')}
 			{#if type === 'color_distance'}
-				<p>Эталон</p>
+				<p>{m.pr_color_reference_label()}</p>
 				<div
 					class="color-reference"
 					style:background-color={`rgb(${stimulus?.reference_srgb?.join(' ')})`}
-					aria-label="Цвет эталона"
+					aria-label={m.pr_color_reference_aria()}
 				></div>
 			{/if}
 			<div class="grid w-full grid-cols-2 gap-4 sm:gap-8">
@@ -297,7 +302,7 @@
 					<button
 						class="color-option"
 						style:background-color={`rgb(${(option === 'A' ? stimulus?.option_a_srgb : stimulus?.option_b_srgb)?.join(' ')})`}
-						aria-label={`Выбрать вариант ${option}`}
+						aria-label={m.pr_color_option_aria({ option })}
 						disabled={view.phase !== 'answer'}
 						onclick={() => answer(option)}><span>{option}</span></button
 					>
@@ -310,13 +315,13 @@
 					view.phase === 'green' || view.phase === 'green_pending' ? 'green' : 'red'
 				]}
 				aria-label={view.phase === 'green' || view.phase === 'green_pending'
-					? 'Зелёный индикатор'
-					: 'Красный индикатор'}
+					? m.pr_indicator_green_aria()
+					: m.pr_indicator_red_aria()}
 			></div>
 			<p aria-live="polite">
 				{view.phase === 'green' || view.phase === 'green_pending'
-					? 'Нажимайте!'
-					: 'Ждите зелёного'}
+					? m.pr_motor_go()
+					: m.pr_motor_wait()}
 			</p>
 			<button
 				class="reaction-button"
@@ -333,20 +338,20 @@
 						answer('press');
 						flashInteraction(event.currentTarget);
 					}
-				}}>Нажать</button
+				}}>{m.pr_motor_press()}</button
 			>
 		{:else if type === 'anti_munsterberg'}
 			<p class="text-center">
-				Найдите слово <strong class="text-xl">{stimulus?.target_word}</strong>
+				{m.pr_am_find_word_label()} <strong class="text-xl">{stimulus?.target_word}</strong>
 			</p>
 			<p class="text-center text-sm">
-				Вхождений: {stimulus?.expected_paths?.length ?? 0} · {(stimulus?.allowed_directions
-					?.length ?? 0) > 1
-					? 'во всех направлениях (в том числе по диагонали)'
-					: 'слева направо'}
+				{m.pr_am_occurrences({ count: String(stimulus?.expected_paths?.length ?? 0) })} · {(stimulus
+					?.allowed_directions?.length ?? 0) > 1
+					? m.pr_am_dirs_all()
+					: m.pr_am_dirs_lr()}
 			</p>
 			<p class="text-center" class:invisible={view.phase !== 'feedback'} role="status">
-				Время вышло. Решение подсвечено.
+				{m.pr_am_feedback()}
 			</p>
 			{#key view.current.trial_index}
 				<WordSearchBoard
@@ -368,18 +373,18 @@
 			{#if type === 'sum_matrix'}
 				<div class="flex gap-6 text-xl">
 					<p use:stimulusFeedback={currentRound?.round_index ?? 0}>
-						Цель: <strong>{currentRound?.target_sum}</strong>
+						{m.pr_sm_target_label()} <strong>{currentRound?.target_sum}</strong>
 					</p>
 				</div>
 			{:else}
 				<p class="text-center" role="status">
 					{view.phase === 'show'
-						? 'Запомните узор'
+						? m.pr_mm_memorize()
 						: view.phase === 'feedback'
 							? view.current.is_correct
-								? 'Верно!'
-								: 'Ошибка — правильный узор'
-							: `Выберите ${stimulus?.target_count} клетки. Уровень ${stimulus?.level}`}
+								? m.pr_mm_correct()
+								: m.pr_mm_wrong_pattern()
+							: `${m.pr_mm_select_cells({ count: String(stimulus?.target_count) })} ${m.trial_level({ level: String(stimulus?.level) })}`}
 				</p>
 			{/if}
 			<div class="w-full overflow-auto p-1">
@@ -410,8 +415,12 @@
 							class={['cell', { selected, target, locked }]}
 							disabled={view.phase !== 'answer' || locked}
 							aria-label={type === 'memory_matrix'
-								? `Клетка ${id + 1}`
-								: `${value}, строка ${Math.floor(id / gridSize) + 1}, столбец ${(id % gridSize) + 1}`}
+								? m.pr_mm_cell_aria({ n: String(id + 1) })
+								: m.pr_cell_aria({
+										value: String(value),
+										row: String(Math.floor(id / gridSize) + 1),
+										col: String((id % gridSize) + 1)
+									})}
 							aria-pressed={selected}
 							data-cell={id}
 							onclick={() => clickCell(id)}>{value}</button
@@ -421,7 +430,7 @@
 			</div>
 		{/if}
 		{#if saveError}<p role="alert">{saveError}</p>
-			<Button color="blue" onclick={retrySave}>Сохранить снова</Button>{/if}
+			<Button color="blue" onclick={retrySave}>{m.pr_save_retry()}</Button>{/if}
 	{/if}
 </section>
 

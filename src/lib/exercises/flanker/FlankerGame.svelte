@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Button from '$lib/components/ui/Button.svelte';
 	import { onDestroy, onMount } from 'svelte';
+	import * as m from '$lib/paraglide/messages.js';
 	import type { FlankerTrialRow } from './types';
 
 	let {
@@ -160,13 +161,13 @@
 	<div bind:this={elem} class="flex flex-col items-center justify-center gap-4">
 		<div class="grid max-w-4xl grid-cols-[repeat(3,auto)] justify-center gap-4 text-lg">
 			<p class=" ">
-				Время: {elapsedTime} сек
+				{m.flk_status_time({ value: String(elapsedTime) })}
 			</p>
 			<p class="font-semibold text-[#4caf50]">
-				Испытание: {trialIndex} / {TOTAL_TRIALS}
+				{m.flk_status_trial({ index: String(trialIndex), total: String(TOTAL_TRIALS) })}
 			</p>
 			<p class="font-semibold text-[#4caf50]">
-				Верно: {correctAnswers}
+				{m.flk_status_correct({ count: String(correctAnswers) })}
 			</p>
 		</div>
 
@@ -184,15 +185,16 @@
 		{/key}
 
 		<div class="flex flex-row flex-wrap items-center justify-center gap-3">
-			<Button color="blue" onclick={() => answer('left')}>← Влево</Button>
-			<Button id="rightButton" color="orange" onclick={() => answer('right')}>Вправо →</Button
+			<Button color="blue" onclick={() => answer('left')}>{m.flk_btn_left()}</Button>
+			<Button id="rightButton" color="orange" onclick={() => answer('right')}
+				>{m.flk_btn_right()}</Button
 			>
 		</div>
 	</div>
 {:else if testFinished}
 	<div class="flex flex-col items-center justify-center gap-3">
-		<p class="text-lg font-semibold">Тест завершён</p>
+		<p class="text-lg font-semibold">{m.flk_finished()}</p>
 	</div>
 {:else}
-	<Button color="green" onclick={startTest}>Старт</Button>
+	<Button color="green" onclick={startTest}>{m.flk_btn_start()}</Button>
 {/if}

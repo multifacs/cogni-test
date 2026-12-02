@@ -24,6 +24,12 @@ vite.config.ts.timestamp-*
 # Playwright
 test-results
 .vitest/
+# Backups
+/backups/
+
+# Paraglide plugin cache
+/project.inlang/cache/
+
 # SQLite
 drizzle
 *.db

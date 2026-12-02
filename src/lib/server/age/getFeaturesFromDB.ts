@@ -1,45 +1,53 @@
+import { isVersionedResult } from '$lib/cognitive/versions';
+import type { StreamTrial } from '$lib/cognitive/stream';
 import { getLastResult } from '$lib/server/db/controllers/result';
+import type { SessionResult } from '$lib/shared/metrics';
 
 export async function getFeaturesFromDB(userId: string) {
-	console.log('➡️ getFeaturesFromDB: получаю признаки для пользователя', userId);
-
+	const [munsterberg, stroop, swallow] = await Promise.all([
+		getLastResult('munsterberg', userId),
+		getLastResult('stroop', userId),
+		getLastResult('swallow', userId)
+	]);
 	const testMetrics: Record<string, number | null> = {};
 
-	// 4. Munkres
-	const mun = await getLastResult('munsterberg', userId);
-	if (mun?.attempts?.length) {
-		const times = mun.attempts.map((a) => (a.time ?? 0) / 1000);
-		testMetrics.munster_mean_attempt_time = avg(times);
-	}
+	const munsterTimes = reactionTimes(munsterberg, (trial) => {
+		const findings = JSON.parse(trial.response ?? '[]') as { target: number; time: number }[];
+		// 2.0 stores timestamps since the board appeared; the model uses intervals.
+		return findings.map(({ time }, i) => time - (findings[i - 1]?.time ?? 0));
+	});
+	if (munsterTimes.length) testMetrics.munster_mean_attempt_time = avg(munsterTimes);
 
-	// 5. Stroop
-	const str = await getLastResult('stroop', userId);
-	if (str?.attempts?.length) {
-		const times = str.attempts.map((a) => (a.time ?? 0) / 1000);
-		testMetrics.stroop_var_attempt_time = variance(times);
-	}
+	const stroopTimes = reactionTimes(stroop);
+	if (stroopTimes.length) testMetrics.stroop_var_attempt_time = variance(stroopTimes);
 
-	// 6. Switching
-	const swa = await getLastResult('swallow', userId);
-	if (swa?.attempts?.length) {
-		const red = swa.attempts.filter((a) => a.background === 'red'); // <-- из JSON
-		if (red.length) {
-			const times = red.map((a) => (a.time ?? 0) / 1000);
-			testMetrics.swallow_time_red = avg(times);
-		}
-	}
+	const swallowTimes = reactionTimes(
+		swallow,
+		(trial) => (trial.stimulus.reverse && trial.rt !== null ? [trial.rt] : []),
+		(attempt) => attempt.background === 'red'
+	);
+	if (swallowTimes.length) testMetrics.swallow_time_red = avg(swallowTimes);
 
-	console.log('📊 Метрики для модели:', testMetrics);
 	return testMetrics;
 }
 
-function avg(arr: number[]) {
-	if (!arr || arr.length === 0) return null;
-	return arr.reduce((a, b) => a + b, 0) / arr.length;
+function reactionTimes(
+	run: SessionResult | null,
+	trialTimes: (trial: StreamTrial) => number[] = (trial) => (trial.rt === null ? [] : [trial.rt]),
+	includeLegacy: (attempt: SessionResult['attempts'][number]) => boolean = () => true
+): number[] {
+	if (!run) return [];
+	const ms = isVersionedResult(run)
+		? (run.attempts as unknown as StreamTrial[]).flatMap(trialTimes)
+		: run.attempts.filter(includeLegacy).map((attempt) => attempt.time ?? 0);
+	return ms.map((time) => time / 1000);
 }
 
-function variance(arr: number[]) {
-	if (!arr || arr.length < 2) return 0;
-	const m = avg(arr);
-	return m ? arr.reduce((s, x) => s + (x - m) ** 2, 0) / arr.length : 0;
+function avg(values: number[]) {
+	return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function variance(values: number[]) {
+	const mean = avg(values);
+	return avg(values.map((value) => (value - mean) ** 2));
 }

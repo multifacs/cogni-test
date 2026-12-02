@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import * as m from '$lib/paraglide/messages.js';
 	import type { PathnameWithSearchOrHash, ResolvedPathname } from '$app/types';
 
 	// resolve() has a variadic conditional signature (ResolveArgs<T>) that
@@ -13,7 +14,7 @@
 		goto,
 		icon,
 		variant = 'row',
-		button_text = 'Читать',
+		button_text = '',
 		onclick
 	}: {
 		title: string;
@@ -64,7 +65,7 @@
 		<p class="card-text">{text}</p>
 		<span class="card-foot">
 			<span class="card-link">
-				{button_text}
+				{button_text || m.action_read()}
 				<svg
 					viewBox="0 0 24 24"
 					fill="none"

@@ -1,44 +1,53 @@
+import * as m from '$lib/paraglide/messages.js';
+
+// i18n (Фаза 2): перевод внутренних EN-ключей (id цветов/скиллов/этапов) через
+// типизированные сообщения Paraglide. Контракт прежний: известный ключ →
+// локализованное значение, неизвестный → ключ как есть, пусто → ''.
+// Локаль разрешается в момент вызова (request-scoped на сервере), поэтому
+// в карте лежат функции, а не строки.
+const MESSAGES: Record<string, () => string> = {
+	red: m.color_red,
+	cyan: m.color_cyan,
+	green: m.color_green,
+	magenta: m.color_magenta,
+	blue: m.color_blue,
+	yellow: m.color_yellow,
+
+	black: m.color_black,
+	white: m.color_white,
+	'dark-magenta': m.color_dark_magenta,
+	'light-magenta': m.color_light_magenta,
+	'dark-blue': m.color_dark_blue,
+	'light-blue': m.color_light_blue,
+	'dark-green': m.color_dark_green,
+	'light-green': m.color_light_green,
+	'dark-red': m.color_dark_red,
+	'light-red': m.color_light_red,
+	'dark-yellow': m.color_dark_yellow,
+	'light-yellow': m.color_light_yellow,
+
+	stage: m.stage_label,
+	'stage 0': m.stage_attempts,
+	'stage 1': () => m.stage_n({ n: 1 }),
+	'stage 2': () => m.stage_n({ n: 2 }),
+	'stage 3': () => m.stage_n({ n: 3 }),
+
+	executive_function: m.skill_executive_function,
+	memory: m.skill_memory,
+	attention: m.skill_attention,
+	thinking: m.skill_thinking,
+	reaction_speed: m.skill_reaction_speed,
+	verbal_function: m.skill_verbal_function,
+	spacial_perception: m.skill_spacial_perception,
+	short_memory: m.skill_short_memory,
+	working_memory: m.skill_working_memory,
+	long_memory: m.skill_long_memory,
+	color_perception: m.skill_color_perception
+};
+
 export function translate(word: string): string {
-	const dict: Record<string, string> = {
-		red: 'Красный',
-		cyan: 'Голубой',
-		green: 'Зеленый',
-		magenta: 'Розовый',
-		blue: 'Синий',
-		yellow: 'Желтый',
-		stage: 'Этап',
-		'stage 0': 'Попытки',
-		'stage 1': 'Этап 1',
-		'stage 2': 'Этап 2',
-		'stage 3': 'Этап 3',
-
-		black: 'чёрный',
-		white: 'белый',
-		'dark-magenta': 'тёмно-розовый',
-		'light-magenta': 'светло-розовый',
-		'dark-blue': 'тёмно-синий',
-		'light-blue': 'светло-синий',
-		'dark-green': 'тёмно-зелёный',
-		'light-green': 'светло-зелёный',
-		'dark-red': 'тёмно-красный',
-		'light-red': 'светло-красный',
-		'dark-yellow': 'тёмно-жёлтый',
-		'light-yellow': 'светло-жёлтый',
-
-		executive_function: 'Исполнительные функции',
-		memory: 'Память',
-		attention: 'Внимание',
-		thinking: 'Мышление',
-		reaction_speed: 'Скорость реакции',
-		verbal_function: 'Вербальные функции',
-		spacial_perception: 'Пространственное восприятие',
-		short_memory: 'Кратковременная память',
-		working_memory: 'Рабочая память',
-		long_memory: 'Долговременная память',
-		color_perception: 'Цветовое восприятие'
-	};
-	if (word && word in dict) return dict[word];
-	if (word && !(word in dict)) return word;
+	if (word && word in MESSAGES) return MESSAGES[word]();
+	if (word && !(word in MESSAGES)) return word;
 	return '';
 }
 

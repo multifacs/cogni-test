@@ -1,4 +1,5 @@
 <script lang="ts">
+	import * as m from '$lib/paraglide/messages.js';
 	import { formatTime } from '$lib/components/charts/result-metrics';
 	type PerStage = {
 		stage: number;
@@ -84,20 +85,21 @@
 			{/each}
 
 			<text x={PAD_LEFT + plotW / 2} y={PAD_TOP - 6} class="title" text-anchor="middle"
-				>Открытия / карточки*</text
+				>{m.mmx_flips_per_card()}</text
 			>
-			<text x={PAD_LEFT + plotW / 2} y={VBY - 2} class="title" text-anchor="middle">Этап</text
+			<text x={PAD_LEFT + plotW / 2} y={VBY - 2} class="title" text-anchor="middle"
+				>{m.stage_label()}</text
 			>
 		</svg>
 		<div class="overflow-x-auto rounded-xl border border-slate-200">
 			<table class="w-full border-collapse text-center text-sm tabular-nums">
 				<thead class="bg-slate-100 text-slate-700">
 					<tr>
-						<th scope="col" class="px-2 py-2.5">Этап</th>
-						<th scope="col" class="px-2 py-2.5">Поле</th>
-						<th scope="col" class="px-2 py-2.5">Пары</th>
-						<th scope="col" class="px-2 py-2.5">Несовпадения</th>
-						<th scope="col" class="px-2 py-2.5">Время</th>
+						<th scope="col" class="px-2 py-2.5">{m.stage_label()}</th>
+						<th scope="col" class="px-2 py-2.5">{m.mmx_col_field()}</th>
+						<th scope="col" class="px-2 py-2.5">{m.mmx_col_pairs()}</th>
+						<th scope="col" class="px-2 py-2.5">{m.mmx_col_mismatches()}</th>
+						<th scope="col" class="px-2 py-2.5">{m.nr_col_time()}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -110,18 +112,16 @@
 							<td class="px-2 py-2">{row.pairs}</td>
 							<td class="px-2 py-2">{row.mistakes}</td>
 							<td class="px-2 py-2 whitespace-nowrap"
-								>{formatTime(row.durationSec, 'с')}</td
+								>{formatTime(row.durationSec, m.chart_unit_sec())}</td
 							>
 						</tr>
 					{/each}
 				</tbody>
 			</table>
 		</div>
-		<p class="text-center text-xs text-slate-600">
-			* Число открытий, делённое на количество карточек на этапе.
-		</p>
+		<p class="text-center text-xs text-slate-600">{m.mmx_flips_note()}</p>
 	{:else}
-		<div class="muted">Нет данных для отображения.</div>
+		<div class="muted">{m.mmx_no_data()}</div>
 	{/if}
 </div>
 

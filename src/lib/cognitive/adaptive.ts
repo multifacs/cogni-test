@@ -1,3 +1,4 @@
+import * as m from '$lib/paraglide/messages.js';
 import { randomFromSeed, integer, shuffle } from '$lib/exercises/protocol/generators';
 import { generateBoard, generateSequence } from '$lib/exercises/corsi-block/logic/engine';
 import type { StreamTrial, StreamPayload } from './stream';
@@ -185,11 +186,14 @@ export function evaluateAdaptive(type: AdaptiveType, trials: StreamTrial[], comp
 	const invalidReason =
 		!completed || trials.length !== 10
 			? type === 'corsi-block'
-				? 'Пройдены не все десять заданий.'
-				: 'Пройдены не все десять проб.'
+				? m.adaptive_tasks_incomplete()
+				: m.adaptive_trials_incomplete()
 			: [start, start + 1].every((n) => lengths.includes(n))
 				? null
-				: `Нужен хотя бы один правильный ответ на каждой из двух начальных длин ряда (${start} и ${start + 1}).`;
+				: m.adaptive_start_lengths({
+						start: String(start),
+						start2: String(start + 1)
+					});
 	const valid = invalidReason === null;
 	const span = Math.max(0, ...lengths);
 	return {

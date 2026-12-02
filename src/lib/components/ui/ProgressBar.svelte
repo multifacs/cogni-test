@@ -1,4 +1,5 @@
 <script lang="ts">
+	import * as m from '$lib/paraglide/messages.js';
 	let {
 		min,
 		max,
@@ -16,7 +17,7 @@
 		aria-valuemax={max}
 		aria-valuetext={remainingSeconds === undefined
 			? undefined
-			: `${Math.max(0, Math.ceil(remainingSeconds))} с`}
+			: `${Math.max(0, Math.ceil(remainingSeconds))} ${m.chart_unit_sec()}`}
 	>
 		<div
 			class="text-primary-foreground flex flex-col justify-center overflow-hidden rounded-full bg-(--main-accent-color) text-center text-xs whitespace-nowrap"
@@ -27,7 +28,7 @@
 	{#if remainingSeconds !== undefined}
 		<span
 			class="w-12 shrink-0 text-right text-sm leading-6 whitespace-nowrap text-slate-700 tabular-nums"
-			>{Math.max(0, Math.ceil(remainingSeconds))} с</span
+			>{Math.max(0, Math.ceil(remainingSeconds))} {m.chart_unit_sec()}</span
 		>
 	{/if}
 </div>

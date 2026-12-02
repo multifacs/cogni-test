@@ -9,6 +9,8 @@ import { webpush } from '$lib/server/webpush';
 import { eq, and, lte } from 'drizzle-orm';
 import { formatDateLog } from '$lib/utils';
 import { WebPushError } from 'web-push';
+import { paraglideMiddleware } from '$lib/paraglide/server';
+import { getTextDirection } from '$lib/paraglide/runtime';
 
 declare global {
 	var __notification_worker__: NodeJS.Timeout | null;
@@ -236,8 +238,16 @@ if (process.env.NODE_ENV !== 'test') startWorker();
 void seedDefaultUserOnStartup();
 
 // SvelteKit handle hook
-export const handle: Handle = async ({ event, resolve }) => {
-	// You can add request-specific logic here
-	const response = await resolve(event);
-	return response;
-};
+// i18n (Paraglide): middleware определяет локаль запроса (url → cookie → baseLocale)
+// и подставляет lang/dir в html. Прочая логика хуков не меняется — здесь только проходной resolve.
+export const handle: Handle = ({ event, resolve }) =>
+	paraglideMiddleware(event.request, ({ request: localizedRequest, locale }) => {
+		return resolve(
+			{ ...event, request: localizedRequest },
+			{
+				transformPageChunk: ({ html }) => {
+					return html.replaceAll('%lang%', locale).replaceAll('%dir%', getTextDirection(locale));
+				}
+			}
+		);
+	});

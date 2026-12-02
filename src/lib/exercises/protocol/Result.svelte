@@ -1,4 +1,5 @@
 <script lang="ts">
+	import * as m from '$lib/paraglide/messages.js';
 	import { median } from '$lib/cognitive/quality';
 	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
 	import {
@@ -43,35 +44,48 @@
 				.filter((t) => t.stimulus.is_real_word === real && t.response_time_ms !== null)
 				.map((t) => t.response_time_ms!)}
 			<p>
-				{real ? 'Слова' : 'Псевдослова'} · медиана верных ответов: {rt.length
-					? median(rt) + ' мс (' + rt.length + ')'
-					: '—'}
+				{real ? m.pt_col_words() : m.pr_pseudowords()} · {m.pr_lexical_median_label()}
+				{rt.length ? median(rt) + ' ' + m.chart_unit_ms() + ' (' + rt.length + ')' : '—'}
 			</p>
 		{/each}
 	{/if}
 	{#if meta?.end_reason === 'aborted' || meta?.end_reason === 'technical_error'}<p>
-			Прохождение не завершено. Доступная история сохранена.
+			{m.pr_aborted_note()}
 		</p>{/if}
 	{#if exerciseType === 'motor_button'}
 		<p class="text-center text-xl">
 			{results[0]?.is_false_start
-				? 'Фальстарт'
+				? m.pr_false_start()
 				: results[0]?.is_timeout
-					? 'Время вышло'
+					? m.res_timeout()
 					: format(results[0]?.response_time_ms ?? null)}
 		</p>
 	{:else if exerciseType === 'anti_munsterberg'}
 		<ResultMetrics
 			metrics={[
 				{
-					label: 'Всего найдено',
-					value: `${results.reduce((n, trial) => n + found(trial), 0)} из ${results.reduce((n, trial) => n + (trial.stimulus.expected_paths?.length ?? 0), 0)}`
+					label: m.pr_am_found_total(),
+					value: m.x_of_y({
+						x: String(results.reduce((n, trial) => n + found(trial), 0)),
+						y: String(
+							results.reduce(
+								(n, trial) => n + (trial.stimulus.expected_paths?.length ?? 0),
+								0
+							)
+						)
+					})
 				}
 			]}
 		/>
 		<div class="overflow-x-auto">
 			<table class="w-full text-left text-sm">
-				<thead><tr><th>Поле</th><th>Слово</th><th>Результат</th><th>Время</th></tr></thead>
+				<thead
+					><tr
+						><th>{m.pr_col_field()}</th><th>{m.pr_col_word()}</th><th
+							>{m.res_col_result()}</th
+						><th>{m.nr_col_time()}</th></tr
+					></thead
+				>
 				<tbody>
 					{#each results as trial (trial.trial_index)}
 						{@const total = trial.stimulus.expected_paths?.length ?? 0}
@@ -81,12 +95,17 @@
 							<td>{trial.stimulus.target_word}</td>
 							<td class={hits === total ? 'text-emerald-800' : 'text-rose-800'}>
 								{trial.trial_index === 3
-									? `${hits} из ${total}`
+									? m.x_of_y({ x: String(hits), y: String(total) })
 									: hits === total
-										? 'Найдено'
-										: 'Не найдено'}
+										? m.res_found()
+										: m.res_not_found()}
 							</td>
-							<td>{formatTime(trial.response_elapsed_ms / 1000, 'с')}</td>
+							<td
+								>{formatTime(
+									trial.response_elapsed_ms / 1000,
+									m.chart_unit_sec()
+								)}</td
+							>
 						</tr>
 					{/each}
 				</tbody>
@@ -95,7 +114,7 @@
 	{:else if exerciseType === 'sum_matrix'}
 		<ResultMetrics
 			metrics={[
-				{ label: 'Собрано сумм', value: solved.length },
+				{ label: m.pr_sm_solved_total(), value: solved.length },
 				accuracyMetric(
 					solved.filter((round) => !hasOvershoot(round)).length,
 					solved.length
@@ -110,9 +129,9 @@
 			]}
 		/>
 		<TrialChart
-			label="Время подбора сумм"
-			yLabel="Время подбора суммы (мс)"
-			statusLabels={{ correct: 'Без превышения', error: 'С превышением' }}
+			label={m.pr_sm_chart_label()}
+			yLabel={m.pr_sm_chart_yaxis()}
+			statusLabels={{ correct: m.pr_sm_no_overshoot(), error: m.pr_sm_overshoot() }}
 			errorColor="#f97316"
 			points={solved.map((round, index) => ({
 				x: index + 1,
@@ -127,27 +146,30 @@
 			metrics={exerciseType === 'memory_matrix'
 				? [
 						{
-							label: 'Максимальный пройденный уровень',
+							label: m.pr_mm_max_level(),
 							value:
 								Math.max(0, ...correct.map((trial) => trial.difficulty_level)) ||
 								'—'
 						},
-						{ label: 'Верные пробы', value: `${correct.length} из 10` },
+						{
+							label: m.pr_mm_correct_trials(),
+							value: m.res_correct_tasks_value({ count: String(correct.length) })
+						},
 						timeMetric(
 							results.reduce(
 								(n, trial) =>
 									n + (trial.is_timeout ? 30000 : trial.response_elapsed_ms),
 								0
 							),
-							'Общее время воспроизведения'
+							m.res_total_reproduction()
 						)
 					]
 				: [accuracyMetric(correct.length, results.length), timeMetric(mean)]}
 		/>
 		{#if exerciseType !== 'verbal_classification'}
 			<TrialChart
-				label="Время ответов в миллисекундах"
-				yLabel={exerciseType === 'memory_matrix' ? 'Время воспроизведения (мс)' : undefined}
+				label={m.pr_answer_time_ms()}
+				yLabel={exerciseType === 'memory_matrix' ? m.res_reproduction_ms_axis() : undefined}
 				points={results.map((trial) => ({
 					x: trial.trial_index,
 					y:
@@ -163,21 +185,23 @@
 					correct: trial.is_correct,
 					description:
 						exerciseType === 'memory_matrix'
-							? `Уровень ${trial.difficulty_level}`
+							? m.trial_level({ level: String(trial.difficulty_level) })
 							: undefined
 				}))}
 				reference={mean === null || exerciseType === 'memory_matrix'
 					? undefined
-					: { value: mean, label: 'Среднее время реакции' }}
+					: { value: mean, label: m.rc_avg_reaction() }}
 			/>
 		{:else}
 			<div class="overflow-x-auto">
 				<table class="w-full text-left text-sm">
 					<thead
 						><tr
-							><th>№</th><th>Тройка</th><th>Ответ</th><th>Эталон</th><th
-								>Принятый синоним</th
-							><th>Результат</th><th>Время</th></tr
+							><th>{m.pr_col_num()}</th><th>{m.pr_col_triad()}</th><th
+								>{m.res_col_answer()}</th
+							><th>{m.pr_col_reference()}</th><th>{m.pr_col_synonym()}</th><th
+								>{m.res_col_result()}</th
+							><th>{m.nr_col_time()}</th></tr
 						></thead
 					><tbody>
 						{#each results as trial (trial.trial_index)}<tr class="border-t"
@@ -193,7 +217,7 @@
 									>{trial.is_correct
 										? String(trial.stimulus.normalized_answer ?? trial.response)
 										: '—'}</td
-								><td>{trial.is_correct ? 'Верно' : 'Ошибка'}</td><td
+								><td>{trial.is_correct ? m.rc_correct() : m.status_error()}</td><td
 									class={trial.response_time_ms !== null &&
 									trial.response_time_ms < 2000
 										? 'text-red-700'

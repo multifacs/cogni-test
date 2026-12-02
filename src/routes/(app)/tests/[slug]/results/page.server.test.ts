@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { getResults } from '$lib/server/db/controllers/result.js';
 import { getTestSessionCounts } from '$lib/server/db/controllers/test.js';
-import { tests } from '$lib/tests';
+import { ageTests } from '$lib/tests';
 import type { PageServerLoad } from './$types';
 
 const makeCookies = (opts: { userId?: string; aiFlow?: string; aiFlowDone?: string } = {}) => {
@@ -34,9 +34,7 @@ function asRedirect(e: unknown): RedirectLike {
 const allSessionsDone = () =>
 	vi
 		.mocked(getTestSessionCounts)
-		.mockResolvedValue(
-			Object.fromEntries(tests.filter((test) => !test.hidden).map((test) => [test.name, 1]))
-		);
+		.mockResolvedValue(Object.fromEntries(ageTests.map((test) => [test.name, 1])));
 
 // ─── Mock setup ────────────────────────────────────────────────────────
 

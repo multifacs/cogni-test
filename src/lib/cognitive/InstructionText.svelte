@@ -1,9 +1,9 @@
 <script lang="ts">
-	let { title, text }: { title?: string; text: string } = $props();
+	import * as m from '$lib/paraglide/messages.js';
+	let { text }: { text: string } = $props();
 </script>
 
-<h1>{title}</h1>
 <p class="text-left leading-relaxed sm:text-xl">
-	<strong>Задание</strong><br />
+	<strong>{m.task_word()}</strong><br />
 	{text}
 </p>

@@ -2,6 +2,7 @@ import {
 	isRecallCorrect,
 	normalizePhrase
 } from '$lib/exercises/syllable-formation/logic/validation';
+import * as m from '$lib/paraglide/messages.js';
 import { PAIRS_PER_SESSION } from '$lib/exercises/syllable-formation/logic/generation';
 import { pictureAnswers } from '$lib/exercises/pictures/answers';
 import { clampScore, timingInvalidReason } from './quality';
@@ -31,7 +32,7 @@ export function nativePayload(type: NativeType, input: unknown): StreamPayload {
 			trial: i + 1,
 			part: 1,
 			stimulus: {
-				text: String(row.phrase ?? row.expectedCombo ?? row.color ?? `Проба ${i + 1}`),
+				text: String(row.phrase ?? row.expectedCombo ?? row.color ?? m.native_trial({ n: String(i + 1) })),
 				rule: type,
 				options: [],
 				expected: '',
@@ -88,7 +89,7 @@ export function evaluateNative(
 	const rows = trials.map((t) => t.stimulus.nativeRow as Record<string, unknown>);
 	const num = (r: Record<string, unknown>, k: string) =>
 		typeof r[k] === 'number' ? (r[k] as number) : NaN;
-	let invalidReason = meta.completed === 'true' ? null : 'Попытка не завершена.';
+	let invalidReason: string | null = meta.completed === 'true' ? null : m.attempt_incomplete();
 	let score: number | null;
 	if (type === 'pictures') {
 		for (const [i, row] of rows.entries()) {
@@ -106,7 +107,7 @@ export function evaluateNative(
 			rows.length !== PAIRS_PER_SESSION ||
 			!Array.from({ length: PAIRS_PER_SESSION }, (_, i) => pairs.has(i + 1)).every(Boolean)
 		)
-			invalidReason ??= 'Пройдены не все пять сочетаний.';
+			invalidReason ??= m.native_missing_combos();
 		for (const [index, row] of rows.entries()) {
 			const phrase = String(row.phrase ?? '');
 			const correct =
@@ -125,7 +126,7 @@ export function evaluateNative(
 					num(r, 'durationSeconds') * 1000
 			)
 				? null
-				: 'Пройдены не все три задания или воспроизведение началось до окончания ожидания.';
+				: m.native_tapping_incomplete();
 		score =
 			(100 *
 				rows.filter(
@@ -145,7 +146,7 @@ export function evaluateNative(
 				!Array.isArray(flips) ||
 				flips.length % 2 !== 0
 			) {
-				invalidReason ??= 'Некорректная история поля.';
+				invalidReason ??= m.native_bad_history();
 				continue;
 			}
 			const matched = new Set<number>();
@@ -163,14 +164,14 @@ export function evaluateNative(
 					flip.elapsedMs < elapsed ||
 					flip.elapsedMs > num(row, 'durationMs')
 				) {
-					invalidReason ??= 'Некорректное открытие карточки.';
+					invalidReason ??= m.native_bad_reveal();
 					break;
 				}
 				elapsed = flip.elapsedMs;
 				if (i % 2 === 0) continue;
 				const first = flips[i - 1].position;
 				if (first === flip.position) {
-					invalidReason ??= 'Одна карточка выбрана дважды в паре.';
+					invalidReason ??= m.native_duplicate_card();
 					break;
 				}
 				if (board[first] === board[flip.position]) {
@@ -178,18 +179,18 @@ export function evaluateNative(
 					matched.add(flip.position);
 				} else mistakes++;
 			}
-			if (matched.size !== board.length) invalidReason ??= 'Найдены не все пары.';
+			if (matched.size !== board.length) invalidReason ??= m.native_pairs_missing();
 			row.flipsCount = flips.length;
 			row.efficiency = flips.length ? (100 * board.length) / flips.length : 0;
 			row.mistakes = mistakes;
 		}
 		const first = rows.find((row) => row.stage === 1);
 		if (rows.length !== 3 || new Set(rows.map((row) => row.stage)).size !== 3 || !first)
-			invalidReason ??= 'Пройдены не все три этапа.';
+			invalidReason ??= m.native_stages_missing();
 		else if (!(num(first, 'flipsCount') / num(first, 'cardsCount') <= 5))
-			invalidReason ??= 'На первом этапе было больше пяти открытий на карточку.';
+			invalidReason ??= m.native_first_stage_presses();
 		else if (!(rows.reduce((n, row) => n + num(row, 'durationMs'), 0) <= 600000))
-			invalidReason ??= 'Общее время прохождения превысило 10 минут.';
+			invalidReason ??= m.native_time_exceeded();
 		score =
 			(100 * rows.reduce((n, r) => n + num(r, 'cardsCount') / num(r, 'flipsCount'), 0)) / 3;
 	} else if (type === 'dot-position') {
@@ -197,7 +198,7 @@ export function evaluateNative(
 			rows.length === 9 &&
 			rows.filter((r) => r.distance === null || num(r, 'distance') > 0.5).length < 5
 				? null
-				: 'Пройдены не все девять проб или в пяти и более пробах ответ пропущен либо отклонение больше половины стороны поля.';
+				: m.native_tapping_field_incomplete();
 		score =
 			rows.reduce(
 				(n, r) =>
@@ -210,7 +211,7 @@ export function evaluateNative(
 		try {
 			repetitions = JSON.parse(meta.rhythm_repetitions ?? '[]');
 		} catch {
-			invalidReason ??= 'Данные повторений ритма повреждены.';
+			invalidReason ??= m.native_rhythm_data();
 		}
 		invalidReason ??=
 			meta.cycles === '8' &&
@@ -220,7 +221,7 @@ export function evaluateNative(
 				(r) => r.notes.length > 0 && [...r.notes, ...r.taps].every(Number.isFinite)
 			)
 				? null
-				: 'Не завершены все четыре повторения ритма или отсутствуют пригодные для оценки нажатия.';
+				: m.native_rhythm_incomplete();
 		const count = repetitions.reduce((n, r) => n + r.notes.length, 0);
 		score = count
 			? 100 *

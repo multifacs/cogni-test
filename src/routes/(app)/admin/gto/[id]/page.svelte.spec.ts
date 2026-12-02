@@ -115,6 +115,7 @@ function makeMetric(): PageProps['data']['metrics'][number] {
 		userId: 'u1',
 		firstname: 'Иван',
 		lastname: 'Иванов',
+		email: null,
 		sex: 'male',
 		age: 30,
 		missingSurveyFields: [],

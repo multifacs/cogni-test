@@ -92,6 +92,12 @@ export function buildCertificateSvg(data: CertificateData): string {
 
 	const orgLineY = verdictStartY + verdictLines.length * verdictLineHeight + 18;
 
+	// EN-черновик: мелкий дисклеймер машинного перевода под строкой организации
+	const disclaimerBlock =
+		data.disclaimer !== undefined && data.disclaimer.length > 0
+			? `<text x="${px(cx)}" y="${px(orgLineY + 34)}" text-anchor="middle" font-family="${FONT_SERIF}" font-size="11" fill="${INK}" fill-opacity="0.6">${escapeXml(data.disclaimer)}</text>`
+			: '';
+
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${px(w)}" height="${px(h)}" viewBox="0 0 ${px(w)} ${px(h)}">
 <rect x="0" y="0" width="${px(w)}" height="${px(h)}" fill="${PAPER}"/>
 <rect x="16" y="16" width="${px(w - 32)}" height="${px(h - 32)}" fill="none" stroke="${GOLD}" stroke-width="1.5"/>
@@ -107,6 +113,7 @@ ${cornerOrnament(30, 30)}${cornerOrnament(w - 30, 30)}${cornerOrnament(30, h - 3
 <rect x="${px(cx - 7)}" y="313" width="14" height="14" transform="rotate(45 ${px(cx)} 320)" fill="${GOLD}"/>
 ${verdictBlock}
 <text x="${px(cx)}" y="${px(orgLineY)}" text-anchor="middle" font-family="${FONT_SERIF}" font-size="24" letter-spacing="2" fill="${INK}" fill-opacity="0.85">${escapeXml(data.orgLine)}</text>
+${disclaimerBlock}
 </svg>`;
 }
 

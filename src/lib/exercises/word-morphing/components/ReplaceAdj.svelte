@@ -1,18 +1,19 @@
 <script lang="ts">
 	import Button from '$lib/components/ui/Button.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 
 	let { category, adjectiveChoices, setAdjective, shapeChoices, originalColor } = $props();
 </script>
 
 {#if category === 'words'}
-	<h2 class="text-center">Выберите новое прилагательное:</h2>
+	<h2 class="text-center">{m.wm_pick_adj()}</h2>
 	<div class="grid max-w-lg grid-cols-2 gap-4">
 		{#each adjectiveChoices as adj (adj)}
 			<Button color="green" onclick={() => setAdjective(adj)}>{adj}</Button>
 		{/each}
 	</div>
 {:else}
-	<h2 class="text-center">Выберите новую фигуру:</h2>
+	<h2 class="text-center">{m.wm_pick_shape()}</h2>
 	<div class="grid grid-cols-3 gap-4">
 		{#each shapeChoices as shape (shape)}
 			<button

@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { isStreamingActive } from '$lib/stores/streaming.svelte';
 	import StreamingBadge from './StreamingBadge.svelte';
+	import LocaleSwitcher from './LocaleSwitcher.svelte';
 	import type { DevAction } from '$lib/types/header-action';
 
 	let {
@@ -37,7 +38,7 @@
 </script>
 
 <div class="banner">
-	<div class="flex items-center justify-between" class:w-full={action}>
+	<div class="flex w-full items-center justify-between">
 		<div class="flex items-center gap-4">
 			<img src="/logo.svg" alt="Icon" class="icon" />
 		<h2
@@ -47,23 +48,26 @@
 			{text}
 		</h2>
 		</div>
-		
-		{#if action}
-			<button
-				type="button"
-				class="dev-action"
-				aria-label={action.label}
-				onclick={handleActionClick}
-				disabled={pending}
-			>
-				{#if pending}
-					<span class="dev-action-spinner" aria-hidden="true"></span>
-				{:else}
-					<span aria-hidden="true">⚡</span>
-				{/if}
-				<span class="dev-action-label">{action.label}</span>
-			</button>
-		{/if}
+
+		<div class="flex items-center gap-2">
+			{#if action}
+				<button
+					type="button"
+					class="dev-action"
+					aria-label={action.label}
+					onclick={handleActionClick}
+					disabled={pending}
+				>
+					{#if pending}
+						<span class="dev-action-spinner" aria-hidden="true"></span>
+					{:else}
+						<span aria-hidden="true">⚡</span>
+					{/if}
+					<span class="dev-action-label">{action.label}</span>
+				</button>
+			{/if}
+			<LocaleSwitcher />
+		</div>
 	</div>
 	{#if showPill}
 		<div class="streaming-pill">

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { interactionFeedback } from '$lib/cognitive/interaction-feedback';
 	import { trainerTestType } from '$lib/cognitive/versions';
+	import { withFromAi } from '$lib/ai/flow';
+	import { completeTest } from '$lib/stores/streaming.svelte';
+	import { GTO_TEST_ORDER } from '$lib/tests';
 	import AttemptExit from '$lib/components/ui/AttemptExit.svelte';
 	import {
 		readRequiredAttempt,
@@ -13,6 +16,7 @@
 	import type { MetaResult, ExerciseResults } from '$lib/exercises/types.js';
 	import { getContext, onDestroy, type Component as ComponentType } from 'svelte';
 	import { exerciseRegistry, EXERCISE_SLUG_TO_TEST_TYPE } from '$lib/exercises';
+	import { exerciseTitle } from '$lib/i18n/task-titles';
 	import type { DevAction } from '$lib/types/header-action';
 	import { generate } from 'short-uuid';
 	import { enqueueAttempt, flushQueue } from '$lib/client/offline-queue';
@@ -44,17 +48,26 @@
 	const gtoSessionId = $derived(page.url.searchParams.get('gtoSessionId') ?? undefined);
 
 	const daily = $derived(page.url.searchParams.get('daily'));
+	const ageTest = $derived(
+		(page.route?.id?.includes('[slug=diagnostic]') || page.url.searchParams.get('age') === '1') && !gtoSessionId && !daily
+			? GTO_TEST_ORDER.find(({ route }) => route === `/exercises/${slug}`)?.type
+			: undefined
+	);
 	const required = $derived(
-		Boolean(gtoSessionId || daily || recovered || slug === 'word-morphing')
+		Boolean(gtoSessionId || daily || ageTest || recovered || slug === 'word-morphing')
 	);
 	const canLeaveDuringWait = $derived(waitingForRecall && !gtoSessionId && !daily);
 	const attemptKey = $derived(
-		`pending-required:${data.user?.id ?? ''}:exercises:${gtoSessionId ?? daily ?? ''}:${slug}`
+		`pending-required:${data.user?.id ?? ''}:exercises:${gtoSessionId ?? daily ?? (ageTest ? 'age' : '')}:${slug}`
 	);
 	import type { PathnameWithSearchOrHash } from '$app/types';
 	import { resolve } from '$app/paths';
 	const backUrl = $derived(
-		resolve(`/exercises/${slug}/about` satisfies PathnameWithSearchOrHash)
+		resolve(
+			(ageTest
+				? withFromAi(`/tests/${ageTest}2/about`, page.url)
+				: `/exercises/${slug}/about`) satisfies PathnameWithSearchOrHash
+		)
 	);
 
 	function resetAttempt() {
@@ -110,12 +123,13 @@
 	// the same save path as a real game run. onSendResults owns the navigation;
 	// onGameEnd only switches to the local end-screen.
 	async function runAutoplay() {
-		const response = await fetch(`/exercises/${slug}/playground`, {
+		const testType = EXERCISE_SLUG_TO_TEST_TYPE[slug] ?? slug;
+		const response = await fetch(gtoSessionId ? `/gto/session/${gtoSessionId}/play` : `/exercises/${slug}/playground`, {
 			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json'
 			},
-			body: JSON.stringify({ action: 'generate-random' })
+			body: JSON.stringify(gtoSessionId || ageTest ? { action: 'generate-autoplay', testType } : { action: 'generate-random' })
 		});
 
 		if (!response.ok) {
@@ -131,12 +145,15 @@
 		}
 	}
 
+	const supportsAutoplay = $derived(
+		gtoSessionId
+			? GTO_TEST_ORDER.some(({ type }) => type === (EXERCISE_SLUG_TO_TEST_TYPE[slug] ?? slug))
+			: !!ageTest || slug === 'raven-matrices'
+	);
+
 	$effect(() => {
-		// Register the "Автопрохождение" banner button only for raven-matrices
-		// (the 7th GTO test) in DEV mode. The cleanup resets it on unmount/slug
-		// change so the button never leaks to other pages. Offline tolerance:
-		// isDevMode undefined → no registration, no errors.
-		if (data.isDevMode && !gtoSessionId && slug === 'raven-matrices') {
+		// Clear the action when leaving the test or changing its mode.
+		if (data.isDevMode && supportsAutoplay) {
 			if (headerContext) {
 				headerContext.devAction = { label: 'Автопрохождение', onclick: runAutoplay };
 			}
@@ -196,6 +213,23 @@
 					// All tests done — go to words page
 					goto(resolve(`/gto/session/${gtoSessionId}/words`));
 				}
+			} else if (ageTest) {
+				const response = await fetch(`/tests/${ageTest}/playground`, {
+					method: 'POST',
+					body: JSON.stringify({
+						action: 'save-age-result',
+						results,
+						sessionId: pendingSessionId
+					}),
+					headers: { 'Content-Type': 'application/json' }
+				});
+				if (!response.ok) {
+					saveError = true;
+					return;
+				}
+				allowExit();
+				completeTest(ageTest);
+				goto(resolve(withFromAi(`/tests/${ageTest}/results${page.route?.id?.includes('[slug=diagnostic]') ? '?v=2' : ''}`, page.url)));
 			} else {
 				let response: Response | undefined;
 				try {
@@ -249,7 +283,7 @@
 		{#if Component && !recovered}
 			{#if ['campimetry', 'campimetry-v2', 'dot-position', 'pictures'].includes(slug) && !ready}
 				<div class="flex flex-col items-center gap-4">
-					<h1 class="text-center">{exercise.title}</h1>
+					<h1 class="text-center">{exerciseTitle(slug)}</h1>
 					<Button color="green" onclick={() => (ready = true)}>Готов</Button>
 				</div>
 			{:else}
