@@ -190,6 +190,31 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 		expect(findButtonByText(container, 'Заполнить анкету')).toBeTruthy();
 	});
 
+	it('filters sessions by the current ID by default and shows all after unchecking', async () => {
+		const { container } = await render(Page, {
+			props: {
+				data: makeData({
+					completedSessions: [
+						{ gtoSessionId: 'current', gtoId: 'GTO-123', name: 'Текущая', status: 'completed',
+							createdAt: '2026-09-01 10:00:00', hasCompletedTests: true,
+							hasSubmittedWords: true, currentTestIndex: 7, wordScore: 4 },
+						{ gtoSessionId: 'previous', gtoId: 'OLD', name: 'Предыдущая', status: 'completed',
+							createdAt: '2026-08-01 10:00:00', hasCompletedTests: true,
+							hasSubmittedWords: true, currentTestIndex: 7, wordScore: 3 }
+					]
+				}),
+				form: null
+			}
+		});
+		const filter = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+		expect(filter.checked).toBe(true);
+		expect(container.textContent).toContain('Текущая');
+		expect(container.textContent).not.toContain('Предыдущая');
+		filter.click();
+		await flushUpdate();
+		expect(container.textContent).toContain('Предыдущая');
+	});
+
 	it('opens the ID editor with the current ID and saved options', async () => {
 		const { container } = await render(Page, {
 			props: {

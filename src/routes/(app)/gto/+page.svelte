@@ -19,6 +19,7 @@
 
 	let { data, form } = $props();
 	let editingId = $state(false);
+	let filterCurrentId = $state(true);
 	let nowMs = $state(Date.now());
 	let windowFocused = $state(true);
 	let documentVisible = $state(true);
@@ -29,6 +30,13 @@
 		...data.activeSessions.map((session) => ({ kind: 'active' as const, session })),
 		...data.completedSessions.map((session) => ({ kind: 'completed' as const, session }))
 	]);
+	const visibleSessions = $derived(
+		filterCurrentId
+			? sessions.filter(({ session }) =>
+					(session.gtoId ?? (data.profileSurvey?.gtoIds == null ? data.profileSurvey?.gtoId : null)) === data.profileSurvey?.gtoId
+				)
+			: sessions
+	);
 
 	const headerContext = getContext<{ value: string; devAction: DevAction }>('headerText');
 	let timerError = $state(false);
@@ -210,7 +218,11 @@
 					</div>
 				{/if}
 			</div>
-			{#if data.activeSessions.length === 0 && data.completedSessions.length === 0}
+			<label class="mx-auto flex w-full max-w-3xl cursor-pointer items-center gap-2 text-sm">
+				<input type="checkbox" bind:checked={filterCurrentId} class="h-4 w-4 accent-(--main-accent-color)" />
+				{m.gto_filter_current_id()}
+			</label>
+			{#if sessions.length === 0}
 				<div class="flex flex-col items-center gap-3 py-10 text-(--main-text-color)/80">
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
@@ -231,9 +243,11 @@
 						{m.gto_no_sessions_hint()}
 					</p>
 				</div>
+			{:else if visibleSessions.length === 0}
+				<p class="text-center text-sm text-(--main-text-color)/80">{m.gto_filter_no_sessions()}</p>
 			{:else}
 				<div class="mx-auto flex w-full max-w-3xl flex-col gap-4">
-					{#each sessions as item (item.session.gtoSessionId)}
+					{#each visibleSessions as item (item.session.gtoSessionId)}
 						{#if item.kind === 'completed'}
 							{@const session = item.session}
 							{@const ss = getStatusStyle(session.status)}
