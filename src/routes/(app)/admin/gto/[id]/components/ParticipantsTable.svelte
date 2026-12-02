@@ -11,6 +11,7 @@
 	import type { MetricsDraft } from '../table-helpers';
 	import { GTO_VERDICTS, type GtoVerdict } from '$lib/gto/norms';
 	import { verdictLabel } from '$lib/i18n/gto-verdict';
+	import * as msg from '$lib/paraglide/messages.js';
 
 	function verdictClass(verdict: GtoVerdict): string {
 		switch (verdict) {
@@ -35,6 +36,14 @@
 	}
 
 	const balanceTestOptions = ['0-15', '15-30', '30-45', '45-60', '60+'] as const;
+
+	/** Локализованная подпись «N полей» для анкеты (acc/few/many — паттерн проекта) */
+	function missingFieldsLabel(n: number): string {
+		if (n === 1) return msg.pt_fields_missing_one({ n: String(n) });
+		if ([2, 3, 4].includes(n)) return msg.pt_fields_missing_few({ n: String(n) });
+		return msg.pt_fields_missing_many({ n: String(n) });
+	}
+
 
 	let {
 		metrics,
@@ -107,12 +116,12 @@
 				d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
 			/>
 		</svg>
-		<p>Нет участников в этой сессии</p>
+		<p>{msg.pt_no_participants()}</p>
 	</div>
 {:else}
 	{#if metrics.length === 0}
 		<div class="flex flex-1 flex-col items-center justify-center gap-2 text-gray-400">
-			<p class="text-sm">Участники не найдены</p>
+			<p class="text-sm">{msg.pt_not_found()}</p>
 		</div>
 	{:else}
 		<div class="min-h-0 flex-1 overflow-auto rounded-xl border border-gray-700 bg-white">
@@ -125,63 +134,63 @@
 						>
 						<th
 							class="px-3 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
-							>ГТО-ID</th
+							>{msg.pt_col_gto_id()}</th
 						>
 						<th
 							class="px-3 py-2 text-center text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Вердикт</th
+							>{msg.pt_col_verdict()}</th
 						>
 						<th
 							class="px-3 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
-							>ФИО / возраст</th
+							>{msg.pt_col_name_age()}</th
 						>
 						<th
 							class="w-28 px-3 py-2 text-center text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Анкета</th
+							>{msg.pt_col_survey()}</th
 						>
 						<th
 							class="px-3 py-2 text-center text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Слова</th
+							>{msg.pt_col_words()}</th
 						>
 						<th
 							class="px-3 py-2 text-center text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Счёт</th
+							>{msg.pt_col_score()}</th
 						>
 						<th
 							class="px-3 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Баланс</th
+							>{msg.pt_col_balance()}</th
 						>
 						<th
 							class="w-20 px-2 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Лаб Q1</th
+							>{msg.pt_col_maze_q({ n: '1' })}</th
 						>
 						<th
 							class="w-20 px-2 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Лаб Q2</th
+							>{msg.pt_col_maze_q({ n: '2' })}</th
 						>
 						<th
 							class="w-20 px-2 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Лаб Q3</th
+							>{msg.pt_col_maze_q({ n: '3' })}</th
 						>
 						<th
 							class="w-32 px-2 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Кноп. файл</th
+							>{msg.pt_col_button_file()}</th
 						>
 						<th
 							class="w-20 px-2 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Кноп. №</th
+							>{msg.pt_col_button_num()}</th
 						>
 						<th
 							class="w-16 px-2 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Логика</th
+							>{msg.pt_col_logic()}</th
 						>
 						<th
 							class="w-28 px-2 py-2 text-left text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Сет слов</th
+							>{msg.pt_col_wordset()}</th
 						>
 						<th
 							class="px-3 py-2 text-center text-xs font-semibold whitespace-nowrap text-gray-600"
-							>Действия</th
+							>{msg.pt_col_actions()}</th
 						>
 					</tr>
 				</thead>
@@ -216,7 +225,7 @@
 										{m.lastname}
 									</span>
 									<span class="text-xs text-gray-400">
-										{m.sex === 'male' ? 'М' : 'Ж'} · {m.age} лет
+										{m.sex === 'male' ? msg.sex_short_male() : msg.sex_short_female()} · {msg.age_years({ age: String(m.age) })}
 									</span>
 								</div>
 							</td>
@@ -225,7 +234,7 @@
 									<span
 										class="rounded-full bg-red-300 px-2 py-0.5 text-xs whitespace-nowrap text-white"
 										title={missingFieldLabels(m.missingSurveyFields)}
-										>{m.missingSurveyFields.length} полей</span
+										>{missingFieldsLabel(m.missingSurveyFields.length)}</span
 									>
 								{:else}
 									<span class="text-xs text-green-600">✓</span>
@@ -237,7 +246,7 @@
 								{:else if m.submittedWords}
 									<span
 										class="text-xs text-yellow-600"
-										title={m.submittedWords.join(', ')}>ожидает сета</span
+										title={m.submittedWords.join(', ')}>{msg.pt_awaiting_set()}</span
 									>
 								{:else}
 									<span class="text-xs text-gray-300">—</span>
@@ -399,7 +408,7 @@
 								>
 									<option value="">—</option>
 									{#each wordSets as ws (ws.id)}
-										<option value={ws.id}>Сет {ws.setNumber}</option>
+										<option value={ws.id}>{msg.gto_wordset_n({ number: String(ws.setNumber) })}</option>
 									{/each}
 								</select>
 							</td>
@@ -410,7 +419,7 @@
 										disabled={isSaving || !draft}
 										onclick={() => onSaveRow(m.participantId)}
 									>
-										{#if isSaving}Сохр…{:else}Сохр.{/if}
+										{#if isSaving}{msg.pt_saving_short()}{:else}{msg.pt_save_short()}{/if}
 									</Button>
 									{#if sessionStatus === 'completed'}
 										{@const isGeneratingCertificate =
@@ -419,17 +428,17 @@
 											class="rounded px-2 py-0.5 text-xs text-amber-700 transition-colors hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50"
 											disabled={isGeneratingCertificate || !em.verdict}
 											title={em.verdict
-												? 'Скачать PDF-сертификат участника'
-												: 'Сначала рассчитайте вердикты'}
+												? msg.pt_certificate_title()
+												: msg.admg_compute_verdicts_first()}
 											onclick={() => onDownloadCertificate(m)}
 										>
-											{#if isGeneratingCertificate}Ген…{:else}Сертификат{/if}
+											{#if isGeneratingCertificate}{msg.pt_generating()}{:else}{msg.pt_certificate()}{/if}
 										</button>
 									{/if}
 									<button
 										class="rounded p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
 										onclick={() => onToggleExpand(m.participantId)}
-										aria-label="Подробнее"
+										aria-label={msg.pt_details_aria()}
 									>
 										<svg
 											xmlns="http://www.w3.org/2000/svg"
@@ -451,19 +460,19 @@
 											class="rounded px-2 py-0.5 text-xs text-red-600 transition-colors hover:bg-red-50"
 											onclick={() => onRemoveParticipant(m.participantId)}
 										>
-											Удалить
+											{msg.action_delete()}
 										</button>
 										<button
 											class="rounded px-2 py-0.5 text-xs text-gray-500 transition-colors hover:bg-gray-100"
 											onclick={onCancelRemoving}
 										>
-											Отмена
+											{msg.action_cancel()}
 										</button>
 									{:else}
 										<button
 											class="rounded p-1 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
 											onclick={() => onStartRemoving(m.participantId)}
-											aria-label="Удалить участника"
+											aria-label={msg.pt_delete_aria()}
 										>
 											<svg
 												xmlns="http://www.w3.org/2000/svg"
@@ -493,7 +502,7 @@
 											<h4
 												class="mb-2 text-center text-xs font-semibold tracking-wider text-gray-600 uppercase"
 											>
-												Итоговый вердикт
+												{msg.pt_final_verdict()}
 											</h4>
 											<select
 												class="w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm focus:border-blue-400 focus:outline-none"
@@ -506,14 +515,13 @@
 														(e.currentTarget as HTMLSelectElement).value
 													)}
 											>
-												<option value="">— не выставлен —</option>
+												<option value="">{msg.pt_verdict_none()}</option>
 												{#each GTO_VERDICTS as verdict (verdict)}
 													<option value={verdict}>{verdictLabel(verdict)}</option>
 												{/each}
 											</select>
 											<p class="mt-2 text-xs text-gray-500">
-												Рассчитывается кнопкой «Рассчитать вердикты», здесь
-												можно исправить вручную.
+												{msg.pt_verdict_hint()}
 											</p>
 										</div>
 
@@ -522,16 +530,16 @@
 											<h4
 												class="mb-2 text-center text-xs font-semibold tracking-wider text-blue-400 uppercase"
 											>
-												Струп
+												{msg.gres_stroop()}
 											</h4>
 											<div class="flex flex-col gap-1.5 text-sm">
-												{#each [{ label: 'Этап 1', data: m.stroop.stage1 }, { label: 'Этап 2', data: m.stroop.stage2 }, { label: 'Этап 3', data: m.stroop.stage3 }] as stage (stage.label)}
+												{#each [{ label: msg.gres_stage_n({ n: '1' }), data: m.stroop.stage1 }, { label: msg.gres_stage_n({ n: '2' }), data: m.stroop.stage2 }, { label: msg.gres_stage_n({ n: '3' }), data: m.stroop.stage3 }] as stage (stage.label)}
 													<div class="flex items-center gap-2">
 														<span class="w-16 shrink-0 text-xs"
 															>{stage.label}</span
 														>
 														<span class="tabular-nums"
-															>{fmt(stage.data.meanTime)}с</span
+															>{fmt(stage.data.meanTime)}{msg.chart_unit_sec()}</span
 														>
 														<span class="text-xs"
 															>σ{fmt(stage.data.stdDevTime)}</span
@@ -556,14 +564,14 @@
 											<h4
 												class="mb-2 text-center text-xs font-semibold tracking-wider text-emerald-400 uppercase"
 											>
-												Арифметика
+												{msg.gres_test_arithmetic()}
 											</h4>
 											<div class="flex flex-col gap-1 text-sm">
 												<div class="flex items-center gap-2">
 													<span class="w-16 shrink-0 text-xs"
-														>Среднее</span
+														>{msg.pt_avg()}</span
 													><span class="tabular-nums"
-														>{fmt(m.math.meanTime)}с</span
+														>{fmt(m.math.meanTime)}{msg.chart_unit_sec()}</span
 													>
 												</div>
 												<div class="flex items-center gap-2">
@@ -574,7 +582,7 @@
 												</div>
 												<div class="flex items-center gap-2">
 													<span class="w-16 shrink-0 text-xs"
-														>Точность</span
+														>{msg.metric_accuracy()}</span
 													><span
 														class="tabular-nums {m.math.accuracy >= 0.8
 															? 'text-green-400'
@@ -592,14 +600,14 @@
 											<h4
 												class="mb-2 text-center text-xs font-semibold tracking-wider text-amber-400 uppercase"
 											>
-												Мюнстерберг
+												{msg.pt_munsterberg()}
 											</h4>
 											<div class="flex flex-col gap-1 text-sm">
 												<div class="flex items-center gap-2">
 													<span class="w-16 shrink-0 text-xs"
-														>Среднее</span
+														>{msg.pt_avg()}</span
 													><span class="tabular-nums"
-														>{fmt(m.munsterberg.meanTime)}с</span
+														>{fmt(m.munsterberg.meanTime)}{msg.chart_unit_sec()}</span
 													>
 												</div>
 												<div class="flex items-center gap-2">
@@ -609,13 +617,13 @@
 													>
 												</div>
 												<div class="flex items-center gap-2">
-													<span class="w-16 shrink-0 text-xs">Доля</span
+													<span class="w-16 shrink-0 text-xs">{msg.pt_share()}</span
 													><span class="tabular-nums"
 														>{pct(m.munsterberg.fractionGuessed)}</span
 													>
 												</div>
 												<div class="flex items-center gap-2">
-													<span class="w-16 shrink-0 text-xs">Кол-во</span
+													<span class="w-16 shrink-0 text-xs">{msg.pt_count()}</span
 													><span class="tabular-nums"
 														>{m.munsterberg.totalWordsHidden}</span
 													>
@@ -628,15 +636,15 @@
 											<h4
 												class="mb-2 text-center text-xs font-semibold tracking-wider text-rose-400 uppercase"
 											>
-												Кампиметрия
+												{msg.gres_campimetry()}
 											</h4>
 											<div class="flex flex-col gap-1.5 text-sm">
-												{#each [{ label: 'Этап 1', data: m.campimetry.stage1 }, { label: 'Этап 2', data: m.campimetry.stage2 }] as stage (stage.label)}
+												{#each [{ label: msg.gres_stage_n({ n: '1' }), data: m.campimetry.stage1 }, { label: msg.gres_stage_n({ n: '2' }), data: m.campimetry.stage2 }] as stage (stage.label)}
 													<div class="flex flex-col gap-1">
 														<span class="text-xs">{stage.label}</span>
 														<div class="flex items-center gap-2 pl-2">
 															<span class="tabular-nums"
-																>{fmt(stage.data.meanTime)}с</span
+																>{fmt(stage.data.meanTime)}{msg.chart_unit_sec()}</span
 															>
 															<span class="text-xs"
 																>σ{fmt(stage.data.stdDevTime)}</span
@@ -648,18 +656,18 @@
 													</div>
 												{/each}
 												<div class="mt-1 border-t bg-[#E5E7EB] pt-1">
-													<span class="text-xs">Разброс (эт. 2)</span>
+													<span class="text-xs">{msg.pt_spread_stage2()}</span>
 													<div class="flex gap-3 pl-2 text-xs">
 														<span class="text-yellow-400"
-															>Недож: {m.campimetry.stage2Breakdown
+															>{msg.pt_under_short()} {m.campimetry.stage2Breakdown
 																.underPress}</span
 														>
 														<span class="text-green-400"
-															>Точно: {m.campimetry.stage2Breakdown
+															>{msg.pt_exact_short()} {m.campimetry.stage2Breakdown
 																.exact}</span
 														>
 														<span class="text-red-400"
-															>Переж: {m.campimetry.stage2Breakdown
+															>{msg.pt_over_short()} {m.campimetry.stage2Breakdown
 																.overPress}</span
 														>
 													</div>
@@ -672,14 +680,14 @@
 											<h4
 												class="mb-2 text-center text-xs font-semibold tracking-wider text-cyan-400 uppercase"
 											>
-												Память
+												{msg.gres_test_memory()}
 											</h4>
 											<div class="flex flex-col gap-1 text-sm">
 												<div class="flex items-center gap-2">
 													<span class="w-16 shrink-0 text-xs"
-														>Среднее</span
+														>{msg.pt_avg()}</span
 													><span class="tabular-nums"
-														>{fmt(m.memory.meanTime)}с</span
+														>{fmt(m.memory.meanTime)}{msg.chart_unit_sec()}</span
 													>
 												</div>
 												<div class="flex items-center gap-2">
@@ -690,7 +698,7 @@
 												</div>
 												<div class="flex items-center gap-2">
 													<span class="w-16 shrink-0 text-xs"
-														>Точность</span
+														>{msg.metric_accuracy()}</span
 													><span
 														class="tabular-nums {m.memory.accuracy >=
 														0.8
@@ -709,14 +717,14 @@
 											<h4
 												class="mb-2 text-center text-xs font-semibold tracking-wider text-teal-400 uppercase"
 											>
-												Ласточка
+												{msg.gres_test_swallow()}
 											</h4>
 											<div class="flex flex-col gap-1 text-sm">
 												<div class="flex items-center gap-2">
 													<span class="w-16 shrink-0 text-xs"
-														>Среднее</span
+														>{msg.pt_avg()}</span
 													><span class="tabular-nums"
-														>{fmt(m.swallow.meanTime)}с</span
+														>{fmt(m.swallow.meanTime)}{msg.chart_unit_sec()}</span
 													>
 												</div>
 												<div class="flex items-center gap-2">
@@ -727,7 +735,7 @@
 												</div>
 												<div class="flex items-center gap-2">
 													<span class="w-16 shrink-0 text-xs"
-														>Точность</span
+														>{msg.metric_accuracy()}</span
 													><span
 														class="tabular-nums {m.swallow.accuracy >=
 														0.8
@@ -746,11 +754,11 @@
 											<h4
 												class="mb-2 text-center text-xs font-semibold tracking-wider text-violet-400 uppercase"
 											>
-												Матрицы Равена
+												{msg.gres_raven()}
 											</h4>
 											<div class="flex flex-col gap-1 text-sm">
 												<div class="flex items-center gap-2">
-													<span class="w-20 shrink-0 text-xs">Всего</span
+													<span class="w-20 shrink-0 text-xs">{msg.pt_total()}</span
 													><span class="tabular-nums"
 														>{m.raven.correctCount}/{m.raven
 															.totalQuestions}</span
@@ -758,7 +766,7 @@
 												</div>
 												<div class="flex items-center gap-2">
 													<span class="w-20 shrink-0 text-xs"
-														>Точность</span
+														>{msg.metric_accuracy()}</span
 													><span
 														class="tabular-nums {m.raven.accuracy >= 0.8
 															? 'text-green-400'
@@ -770,33 +778,33 @@
 												</div>
 												<div class="flex items-center gap-2">
 													<span class="w-20 shrink-0 text-xs"
-														>Среднее</span
+														>{msg.pt_avg()}</span
 													><span class="tabular-nums"
 														>{fmt(
 															m.raven.averageResponseTimeMs / 1000
-														)}с</span
+														)}{msg.chart_unit_sec()}</span
 													>
 												</div>
 											</div>
 											<div class="mt-2 border-t border-gray-700 pt-2">
-												<span class="text-xs">По сложности</span>
+												<span class="text-xs">{msg.pt_by_difficulty()}</span>
 												<div class="mt-1 grid grid-cols-3 gap-2 text-xs">
 													<div>
-														<span>Легкие</span>
+														<span>{msg.gres_difficulty_easy()}</span>
 														<div class="tabular-nums">
 															{m.raven.byDifficulty.level1.correct}/{m
 																.raven.byDifficulty.level1.total}
 														</div>
 													</div>
 													<div>
-														<span>Средние</span>
+														<span>{msg.gres_difficulty_medium()}</span>
 														<div class="tabular-nums">
 															{m.raven.byDifficulty.level2.correct}/{m
 																.raven.byDifficulty.level2.total}
 														</div>
 													</div>
 													<div>
-														<span>Сложные</span>
+														<span>{msg.gres_difficulty_hard()}</span>
 														<div class="tabular-nums">
 															{m.raven.byDifficulty.level3.correct}/{m
 																.raven.byDifficulty.level3.total}
@@ -806,7 +814,7 @@
 											</div>
 											{#if Object.keys(m.raven.byTaskClass).length > 0}
 												<div class="mt-2 border-t border-gray-700 pt-2">
-													<span class="text-xs">По классу задач</span>
+													<span class="text-xs">{msg.pt_by_task_class()}</span>
 													<div class="mt-1 flex flex-col gap-0.5 text-xs">
 														{#each Object.entries(m.raven.byTaskClass) as [tc, info] (tc)}
 															<div
@@ -831,7 +839,7 @@
 											<h4
 												class="mb-1 text-center text-xs font-semibold tracking-wider uppercase"
 											>
-												Выбранные слова
+												{msg.pt_selected_words()}
 											</h4>
 											<p class="text-center text-sm">
 												{m.submittedWords.join(', ')}

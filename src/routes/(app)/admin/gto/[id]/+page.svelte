@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Button from '$lib/components/ui/Button.svelte';
+	import * as msg from '$lib/paraglide/messages.js';
 	import Toast from '$lib/components/ui/Toast.svelte';
 	import { invalidateAll, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -95,9 +96,9 @@
 			for (const fn of availableFileNumbers) {
 				await loadButtonIdsForFile(fn);
 			}
-			showToast(`Загружено файлов: ${files.length}`, 'success');
+			showToast(msg.admg_files_uploaded({ count: String(files.length) }), 'success');
 		} catch {
-			showToast('Ошибка загрузки файлов');
+			showToast(msg.admg_upload_failed());
 		} finally {
 			uploadingFiles = false;
 		}
@@ -108,7 +109,7 @@
 		fileNumbersWithStatus = [];
 		buttonDataLoaded.clear();
 		participantButtonIds.clear();
-		showToast('Файлы очищены', 'info');
+		showToast(msg.admg_files_cleared(), 'info');
 	}
 
 	onMount(async () => {
@@ -120,10 +121,7 @@
 		}
 		// Check for old format data
 		if (await hasOldFormatData()) {
-			showToast(
-				'Некоторые файлы кнопочного теста в старом формате — перезагрузите их',
-				'info'
-			);
+			showToast(msg.admg_old_format_warning(), 'info');
 		}
 	});
 
@@ -137,7 +135,7 @@
 		fd.set('name', sessionName);
 		const response = await fetch('', { method: 'PATCH', body: fd });
 		if (!response.ok) {
-			showToast('Ошибка переименования');
+			showToast(msg.admg_rename_failed());
 			return;
 		}
 		editingName = false;
@@ -149,7 +147,7 @@
 		fd.set('action', 'complete');
 		const response = await fetch('', { method: 'PATCH', body: fd });
 		if (!response.ok) {
-			showToast('Ошибка завершения сессии');
+			showToast(msg.admg_complete_failed());
 			return;
 		}
 		menuOpen = false;
@@ -161,7 +159,7 @@
 		fd.set('action', 'pause');
 		const response = await fetch('', { method: 'PATCH', body: fd });
 		if (!response.ok) {
-			showToast('Ошибка приостановки сессии');
+			showToast(msg.admg_pause_failed());
 			return;
 		}
 		menuOpen = false;
@@ -173,7 +171,7 @@
 		fd.set('action', 'resume');
 		const response = await fetch('', { method: 'PATCH', body: fd });
 		if (!response.ok) {
-			showToast('Ошибка возобновления сессии');
+			showToast(msg.admg_resume_failed());
 			return;
 		}
 		menuOpen = false;
@@ -185,19 +183,19 @@
 		fd.set('action', 'resume');
 		const response = await fetch('', { method: 'PATCH', body: fd });
 		if (!response.ok) {
-			showToast('Ошибка восстановления сессии');
+			showToast(msg.admg_restore_failed());
 			return;
 		}
-		showToast('Сессия восстановлена', 'success');
+		showToast(msg.admg_session_restored(), 'success');
 		menuOpen = false;
 		await refreshData();
 	}
 
 	async function handleDelete() {
-		if (!window.confirm('Удалить завершённую сессию? Действие необратимо.')) return;
+		if (!window.confirm(msg.admg_delete_confirm())) return;
 		const response = await fetch('', { method: 'DELETE' });
 		if (!response.ok) {
-			let message = 'Ошибка удаления сессии';
+			let message: string = msg.admg_delete_failed();
 			try {
 				const data = await response.json();
 				if (data?.error) message = data.error;
@@ -219,9 +217,9 @@
 		fd.set('wordSetId', wordSetId);
 		const response = await fetch('', { method: 'PATCH', body: fd });
 		if (!response.ok) {
-			showToast('Ошибка назначения сета слов');
+			showToast(msg.admg_wordset_assign_failed());
 		} else {
-			showToast('Сет слов назначен', 'success');
+			showToast(msg.admg_wordset_assigned(), 'success');
 			await refreshData();
 		}
 	}
@@ -232,9 +230,9 @@
 		fd.set('userId', userId);
 		const response = await fetch('', { method: 'PATCH', body: fd });
 		if (!response.ok) {
-			showToast('Ошибка добавления участника');
+			showToast(msg.admg_participant_add_failed());
 		} else {
-			showToast('Участник добавлен', 'success');
+			showToast(msg.admg_participant_added(), 'success');
 			await refreshData();
 		}
 	}
@@ -245,9 +243,9 @@
 		fd.set('participantId', participantId);
 		const response = await fetch('', { method: 'PATCH', body: fd });
 		if (!response.ok) {
-			showToast('Ошибка удаления участника');
+			showToast(msg.admg_participant_remove_failed());
 		} else {
-			showToast('Участник удалён', 'success');
+			showToast(msg.admg_participant_removed(), 'success');
 			removingParticipant = null;
 			expandedParticipant = null;
 			await refreshData();
@@ -265,14 +263,14 @@
 		try {
 			const response = await fetch('', { method: 'PATCH', body: fd });
 			if (!response.ok) {
-				showToast('Ошибка сохранения метрик');
+				showToast(msg.admg_metrics_save_failed());
 			} else {
-				showToast('Метрики сохранены', 'success');
+				showToast(msg.admg_metrics_saved(), 'success');
 				await refreshData();
 				selectedButtonFile.delete(participantId);
 			}
 		} catch {
-			showToast('Ошибка сохранения метрик');
+			showToast(msg.admg_metrics_save_failed());
 		} finally {
 			savingMetrics.delete(participantId);
 		}
@@ -282,28 +280,28 @@
 		try {
 			const HEADERS = [
 				[
-					'ГТО-М ID',
-					'Имя',
-					'Возраст',
-					'Средняя скорость Струпа Часть 2',
-					'Корректность Струпа Часть 2',
-					'Средняя скорость моторной реакции правая рука',
-					'Корректность моторной реакции правая рука',
-					'Средняя скорость моторной реакции левая рука',
-					'Корректность моторной реакции левая рука',
-					'Средняя скорость теста на память',
-					'Корректность теста на память',
-					'Средняя скорость теста «Ласточка»',
-					'Время прохождения теста «Ласточка»',
-					'Количество верных слов',
-					'Метрика «Равновесие»',
-					'Метрика «Лабиринт»',
-					'Метрика Мюнстерберга',
-					'Средняя скорость Струпа Часть 3',
-					'Корректность Струпа Часть 3',
-					'Средняя скорость теста «Матрица Равена»',
-					'Корректность «Матриц Равена»',
-					'Метрика «Логика»'
+					msg.xlsx_gto_id(),
+					msg.xlsx_name(),
+					msg.xlsx_age(),
+					msg.xlsx_stroop2_speed(),
+					msg.xlsx_stroop2_acc(),
+					msg.xlsx_motor_right_speed(),
+					msg.xlsx_motor_right_acc(),
+					msg.xlsx_motor_left_speed(),
+					msg.xlsx_motor_left_acc(),
+					msg.xlsx_memory_speed(),
+					msg.xlsx_memory_acc(),
+					msg.xlsx_swallow_speed(),
+					msg.xlsx_swallow_time(),
+					msg.xlsx_words_correct(),
+					msg.xlsx_balance(),
+					msg.xlsx_maze(),
+					msg.xlsx_munsterberg(),
+					msg.xlsx_stroop3_speed(),
+					msg.xlsx_stroop3_acc(),
+					msg.xlsx_raven_speed(),
+					msg.xlsx_raven_acc(),
+					msg.xlsx_logic()
 				]
 			];
 
@@ -321,10 +319,10 @@
 						buttonTestFileName,
 						buttonTestNumber
 					);
-					avgReactionLeft = result.left?.avgReaction ?? 'файл не загружен';
-					accuracyLeft = result.left?.accuracy ?? 'файл не загружен';
-					avgReactionRight = result.right?.avgReaction ?? 'файл не загружен';
-					accuracyRight = result.right?.accuracy ?? 'файл не загружен';
+					avgReactionLeft = result.left?.avgReaction ?? msg.xlsx_file_not_loaded();
+					accuracyLeft = result.left?.accuracy ?? msg.xlsx_file_not_loaded();
+					avgReactionRight = result.right?.avgReaction ?? msg.xlsx_file_not_loaded();
+					accuracyRight = result.right?.accuracy ?? msg.xlsx_file_not_loaded();
 				}
 
 				rows.push({
@@ -359,28 +357,28 @@
 			const worksheet = XLSX.utils.json_to_sheet(rows);
 			const workbook = XLSX.utils.book_new();
 			XLSX.utils.sheet_add_aoa(worksheet, HEADERS, { origin: 'A1' });
-			XLSX.utils.book_append_sheet(workbook, worksheet, 'Результаты ГТО-М');
+			XLSX.utils.book_append_sheet(workbook, worksheet, msg.xlsx_sheet_name());
 			XLSX.writeFile(workbook, `${outputName}.xlsx`, { compression: true });
 		} catch {
-			showToast('Ошибка экспорта результатов');
+			showToast(msg.admg_export_failed());
 		}
 	}
 
 	const statusConfig = {
 		active: {
-			label: 'Активна',
+			label: msg.gto_status_active(),
 			bg: 'bg-green-800/60',
 			text: 'text-green-200',
 			dot: 'bg-green-400'
 		},
 		paused: {
-			label: 'На паузе',
+			label: msg.gto_status_paused(),
 			bg: 'bg-yellow-800/60',
 			text: 'text-yellow-200',
 			dot: 'bg-yellow-400'
 		},
 		completed: {
-			label: 'Завершена',
+			label: msg.gto_status_completed(),
 			bg: 'bg-gray-600/60',
 			text: 'text-gray-300',
 			dot: 'bg-gray-400'
@@ -475,7 +473,7 @@
 			);
 			const response = await fetch('', { method: 'PATCH', body: fd });
 			if (!response.ok) {
-				showToast('Ошибка расчёта вердиктов');
+				showToast(msg.admg_verdicts_compute_failed());
 				return;
 			}
 
@@ -486,16 +484,16 @@
 				(result) => result.warning === NO_MEDALS_WARNING
 			).length;
 			const notes: string[] = [];
-			if (withoutMedals > 0) notes.push(`без выполненных нормативов: ${withoutMedals}`);
-			if (withoutNorms > 0) notes.push(`без нормативов по возрасту/полу: ${withoutNorms}`);
+			if (withoutMedals > 0) notes.push(msg.admg_note_no_medals({ count: String(withoutMedals) }));
+			if (withoutNorms > 0) notes.push(msg.admg_note_no_norms({ count: String(withoutNorms) }));
 			if (notes.length > 0) {
-				showToast(`Вердикты рассчитаны (${notes.join(', ')})`, 'info');
+				showToast(msg.admg_verdicts_computed_notes({ notes: notes.join(', ') }), 'info');
 			} else {
-				showToast('Вердикты рассчитаны', 'success');
+				showToast(msg.admg_verdicts_computed(), 'success');
 			}
 			await refreshData();
 		} catch {
-			showToast('Ошибка расчёта вердиктов');
+			showToast(msg.admg_verdicts_compute_failed());
 		} finally {
 			computingVerdicts = false;
 		}
@@ -504,7 +502,7 @@
 	async function handleDownloadCertificate(m: ParticipantMetrics) {
 		const verdict = m.editableMetrics.verdict;
 		if (!verdict) {
-			showToast('Сначала рассчитайте вердикты', 'info');
+			showToast(msg.admg_compute_verdicts_first(), 'info');
 			return;
 		}
 		generatingCertificateId = m.participantId;
@@ -516,7 +514,7 @@
 			});
 			await downloadCertificatePdf(certificateData);
 		} catch {
-			showToast('Ошибка генерации сертификата');
+			showToast(msg.admg_certificate_failed());
 		} finally {
 			generatingCertificateId = null;
 		}
@@ -543,14 +541,14 @@
 						class="rounded-lg bg-gray-700 px-3 py-1.5 text-sm text-white"
 						onkeydown={(e) => e.key === 'Enter' && handleRename()}
 					/>
-					<Button color="green" onclick={handleRename}>Сохранить</Button>
-					<Button color="gray" onclick={() => (editingName = false)}>Отмена</Button>
+					<Button color="green" onclick={handleRename}>{msg.action_save()}</Button>
+					<Button color="gray" onclick={() => (editingName = false)}>{msg.action_cancel()}</Button>
 				</div>
 			{:else}
 				<button
 					class="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-700 hover:text-white"
 					onclick={() => (editingName = true)}
-					aria-label="Переименовать"
+					aria-label={msg.admg_rename_aria()}
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"
@@ -570,10 +568,10 @@
 				disabled={computingVerdicts || data.metrics.length === 0}
 				onclick={handleComputeVerdicts}
 			>
-				{#if computingVerdicts}Расчёт…{:else}Рассчитать вердикты{/if}
+				{#if computingVerdicts}{msg.admg_computing()}{:else}{msg.admg_compute_verdicts()}{/if}
 			</Button>
 			<Button color="green" onclick={() => exportMetrics(data.metrics, sessionName)}>
-				Экспорт результатов
+				{msg.admg_export()}
 			</Button>
 			<!-- Session control menu -->
 			{#if data.session.status !== 'completed'}
@@ -581,7 +579,7 @@
 					<button
 						class="rounded-lg p-2 text-gray-400 transition-colors hover:bg-gray-700 hover:text-white"
 						onclick={() => (menuOpen = !menuOpen)}
-						aria-label="Действия с сессией"
+						aria-label={msg.admg_session_actions_aria()}
 					>
 						<svg
 							xmlns="http://www.w3.org/2000/svg"
@@ -615,7 +613,7 @@
 											clip-rule="evenodd"
 										/>
 									</svg>
-									Приостановить
+									{msg.admg_pause()}
 								</button>
 								<button
 									class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-300 transition-colors hover:bg-gray-700"
@@ -633,7 +631,7 @@
 											clip-rule="evenodd"
 										/>
 									</svg>
-									Завершить сессию
+									{msg.admg_complete_session()}
 								</button>
 							{:else if data.session.status === 'paused'}
 								<button
@@ -652,7 +650,7 @@
 											clip-rule="evenodd"
 										/>
 									</svg>
-									Возобновить
+									{msg.admg_resume()}
 								</button>
 								<button
 									class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-300 transition-colors hover:bg-gray-700"
@@ -670,7 +668,7 @@
 											clip-rule="evenodd"
 										/>
 									</svg>
-									Завершить сессию
+									{msg.admg_complete_session()}
 								</button>
 							{/if}
 						</div>
@@ -681,7 +679,7 @@
 					<button
 						class="rounded-lg p-2 text-gray-400 transition-colors hover:bg-gray-700 hover:text-white"
 						onclick={() => (menuOpen = !menuOpen)}
-						aria-label="Действия с сессией"
+						aria-label={msg.admg_session_actions_aria()}
 					>
 						<svg
 							xmlns="http://www.w3.org/2000/svg"
@@ -714,7 +712,7 @@
 										clip-rule="evenodd"
 									/>
 								</svg>
-								Восстановить сессию
+								{msg.admg_restore_session()}
 							</button>
 							<button
 								class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-300 transition-colors hover:bg-gray-700"
@@ -732,7 +730,7 @@
 										clip-rule="evenodd"
 									/>
 								</svg>
-								Удалить сессию
+								{msg.admg_delete_session()}
 							</button>
 						</div>
 					{/if}
@@ -744,10 +742,10 @@
 		<button
 			class="flex w-full items-center justify-between rounded-xl border border-gray-700 bg-white p-4 font-semibold"
 			onclick={() => (topCardsOpen = !topCardsOpen)}
-			aria-label="Карточки управления сессией"
+			aria-label={msg.admg_session_cards_aria()}
 			aria-expanded={topCardsOpen}
 		>
-			<span>Управление: участники и файлы кнопочных тестов</span>
+			<span>{msg.admg_management_toggle()}</span>
 			<svg
 				xmlns="http://www.w3.org/2000/svg"
 				class="h-5 w-5 shrink-0 transition-transform {topCardsOpen ? 'rotate-180' : ''}"
@@ -783,7 +781,7 @@
 		<section class="flex min-h-0 flex-1 flex-col gap-2">
 			{#if data.metrics.length > 0}
 				<div class="flex items-center gap-3">
-					<h2 class="text-center text-lg font-semibold">Участники</h2>
+					<h2 class="text-center text-lg font-semibold">{msg.admg_participants()}</h2>
 					<span class="text-sm text-gray-400"
 						>({filteredMetrics.length}/{data.metrics.length})</span
 					>
@@ -803,7 +801,7 @@
 						</svg>
 						<input
 							type="text"
-							placeholder="Поиск участников..."
+							placeholder={msg.admg_search_participants()}
 							bind:value={metricsSearch}
 							class="rounded-lg bg-[#E5E7EB] py-2 pr-3 pl-8 text-sm"
 						/>
@@ -841,7 +839,7 @@
 </main>
 
 <section class="low-content flex items-center justify-center p-4!">
-	<Button color="red" goto="/admin/gto">Сессии ГТО-М</Button>
+	<Button color="red" goto="/admin/gto">{msg.admg_back_to_sessions()}</Button>
 </section>
 
 {#if toastMessage}

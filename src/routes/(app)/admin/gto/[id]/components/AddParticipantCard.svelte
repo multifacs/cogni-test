@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { PageProps } from '../$types';
+	import * as msg from '$lib/paraglide/messages.js';
 
 	let {
 		authorizedUsers,
@@ -38,13 +39,13 @@
 <div class="rounded-xl border border-gray-700 bg-white p-4">
 	<div class="flex flex-col gap-3">
 		<div class="flex items-center gap-3">
-			<h3 class="text-center text-lg font-semibold">Добавить участника</h3>
+			<h3 class="text-center text-lg font-semibold">{msg.adp_add_participant()}</h3>
 			<div class="flex flex-1 items-center gap-3">
 				<input
 					type="text"
 					name="searchParticipants"
 					bind:value={participantSearch}
-					placeholder="Поиск по имени или ГТО-М ID..."
+					placeholder={msg.adp_search_placeholder()}
 					class="rounded-lg bg-[#E5E7EB] px-3 py-2 text-sm"
 				/>
 				<label class="flex items-center gap-1.5 text-sm whitespace-nowrap">
@@ -53,15 +54,15 @@
 						bind:checked={filterRecent}
 						class="rounded"
 					/>
-					Недавно вошедшие
+					{msg.adp_recent()}
 				</label>
 			</div>
 		</div>
 		{#if availableUsers.length === 0}
 			<p class="py-2 text-center text-sm text-gray-500">
 				{participantSearch
-					? 'Ничего не найдено'
-					: 'Все авторизованные пользователи уже в сессии'}
+					? msg.nothing_found()
+					: msg.adp_all_added()}
 			</p>
 		{:else}
 			<div class="max-h-100 overflow-y-auto rounded-lg border border-gray-300">
@@ -80,9 +81,9 @@
 								>{u.firstname} {u.lastname}</span
 							>
 							<span class="text-xs">
-								{u.sex === 'male' ? 'М' : 'Ж'} · {u.age} лет
+								{u.sex === 'male' ? msg.sex_short_male() : msg.sex_short_female()} · {msg.age_years({ age: String(u.age) })}
 								{#if u.gtoId}
-									· ГТО-М: {u.gtoId}
+									· {msg.adp_gto_id({ id: u.gtoId })}
 								{/if}
 							</span>
 						</div>
