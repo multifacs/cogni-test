@@ -21,7 +21,7 @@ const makeEvent = (
 ): LoadEvent =>
 	({
 		cookies: makeCookies(opts),
-		url: { pathname } as URL
+		url: new URL(pathname, 'https://local.invalid')
 	}) as LoadEvent;
 
 type RedirectLike = { status: number; location: string };
@@ -73,13 +73,13 @@ describe('(app) layout server load', () => {
 		vi.mocked(getProfileSurvey).mockResolvedValue(null);
 	});
 
-	it('does NOT redirect undiagnosed user to / when accessing /gto', async () => {
+	it.each(['/gto', '/en/gto'])('allows undiagnosed users to access %s', async (path) => {
 		const { load } = await import('./+layout.server');
 
 		// no test sessions = unfinished tests
 		vi.mocked(getTestSessionCounts).mockResolvedValue({});
 
-		const result = (await load(makeEvent('/gto', { userId: 'user-1' }))) as LayoutServerData;
+		const result = (await load(makeEvent(path, { userId: 'user-1' }))) as LayoutServerData;
 		expect(result).toBeDefined();
 		expect(result.undiagnosed).toBe(true);
 		expect(result.allowedPaths).toContain('/gto');
@@ -137,6 +137,7 @@ describe('(app) layout server load', () => {
 			campimetry: 1,
 			memory: 1,
 			swallow: 1,
+			ravenMatrices: 1,
 			numericStroop: 1
 		});
 
@@ -206,6 +207,7 @@ describe('(app) layout server load', () => {
 				campimetry: 1,
 				memory: 1,
 				swallow: 1,
+				ravenMatrices: 1,
 				numericStroop: 1
 			});
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '$lib/paraglide/messages.js';
 	import { trainerTestType } from '$lib/cognitive/versions';
 	import InstructionText from '$lib/cognitive/InstructionText.svelte';
 	import { instructions } from '$lib/cognitive/instructions';
@@ -59,16 +60,16 @@
 				{#if !exercise?.playground}
 					<section class="low-content grid grid-cols-3 gap-4">
 						<div></div>
-						<Button color="red" goto="/exercises">Назад</Button>
+						<Button color="red" goto="/exercises">{m.action_back()}</Button>
 						<div></div>
 					</section>
 				{:else if ageTest || (exercise?.result && !gtoSessionId && !daily)}
 					<section class="low-content grid grid-cols-2 gap-4 sm:grid-cols-3">
 						<Button color="red" goto={ageTest ? withFromAi('/tests', page.url) : '/exercises'}>
-							Назад
+							{m.action_back()}
 						</Button>
 						<Button class="max-sm:order-first max-sm:col-span-2" color="green" goto={playgroundUrl}>
-							Перейти к прохождению
+							{m.action_start_testing()}
 						</Button>
 						<Button
 							color="blue"
@@ -76,25 +77,25 @@
 								? withFromAi(`/tests/${ageTest}/results?v=2`, page.url)
 								: `/exercises/${slug}/results`}
 						>
-							История
+							{m.exercise_history()}
 						</Button>
 					</section>
 				{:else}
 					<section class="low-content grid grid-cols-1 gap-4 sm:grid-cols-2">
 						<Button color="red" goto={gtoSessionId ? '/gto' : '/exercises'}
-							>{daily ? 'Выйти из тренировки' : 'Назад'}</Button
+							>{daily ? m.training_exit() : m.action_back()}</Button
 						>
-						<Button class="max-sm:order-first" color="green" goto={playgroundUrl}>Перейти к прохождению</Button>
+						<Button class="max-sm:order-first" color="green" goto={playgroundUrl}>{m.action_start_testing()}</Button>
 					</section>
 				{/if}
 			{:else}
 				<main class="main flex flex-col items-center justify-center gap-4">
 					<Spinner></Spinner>
-					<p>Загрузка упражнения {slug}...</p>
+					<p>{m.loading()}</p>
 				</main>
 
 				<section class="low-content flex justify-center gap-2 align-middle">
-					<Button color="red" goto="/exercises">Назад</Button>
+					<Button color="red" goto="/exercises">{m.action_back()}</Button>
 				</section>
 			{/if}
 		{/snippet}</AsyncView

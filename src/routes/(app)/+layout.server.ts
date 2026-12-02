@@ -1,3 +1,4 @@
+import { deLocalizeUrl } from '$lib/paraglide/runtime';
 import { loginUrl } from '$lib/gto/login-return';
 import { getUserById } from '$lib/server/db';
 import type { User } from '$lib/types/index.js';
@@ -45,13 +46,14 @@ export const load: LayoutServerLoad = async ({ cookies, url }) => {
 		'/ai'
 	];
 	if (undiagnosed) {
+		const { pathname } = deLocalizeUrl(url);
 		let allowed = false;
 		for (const allowedPath of allowedPaths) {
 			// '/ai' требует точного match: голый startsWith('/ai') пропускал бы /aiX.
 			const isMatch =
 				allowedPath === '/ai'
-					? url.pathname === '/ai' || url.pathname.startsWith('/ai/')
-					: url.pathname.startsWith(allowedPath);
+					? pathname === '/ai' || pathname.startsWith('/ai/')
+					: pathname.startsWith(allowedPath);
 			if (isMatch) {
 				allowed = true;
 				break;

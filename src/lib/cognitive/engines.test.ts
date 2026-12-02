@@ -10,6 +10,7 @@ import { timingQuality } from './quality';
 import { trainingDay, selectDaily } from './daily';
 import rawWords from '../../../static/words?raw';
 import { filterWords } from '$lib/words';
+import { paraglideMiddleware } from '$lib/paraglide/server';
 describe('catalog protocols', () => {
 	it.each(streamTypes)('validates seeded %s responses', (type) => {
 		const e = new StreamEngine(type, 'seed');
@@ -31,6 +32,37 @@ describe('catalog protocols', () => {
 		expect(p.meta.eligible_for_profile).toBe('true');
 		expect(Number(p.meta.score)).toBeGreaterThan(0);
 	});
+	it('validates English word-search and memory attempts under a Russian request', async () => {
+		const request = (locale: 'ru' | 'en') =>
+			new Request('https://local.invalid/', {
+				headers: { cookie: `PARAGLIDE_LOCALE=${locale}` }
+			});
+		let engine!: SearchEngine;
+		let memory!: StreamEngine;
+		await paraglideMiddleware(request('en'), () => {
+			engine = new SearchEngine('munsterberg', 'locale-replay');
+			engine.start(0);
+			memory = new StreamEngine('memory', 'locale-replay');
+			memory.start(0);
+			return new Response();
+		});
+		await paraglideMiddleware(request('ru'), () => {
+			engine.tick(60000);
+			engine.tick(120000);
+			engine.tick(180000);
+			const payload = engine.payload();
+			expect(payload.meta.lexiconVersion).toMatch(/^en-/);
+			expect(validateStream('munsterberg', payload).results).toHaveLength(3);
+			memory.tick(20000);
+			memory.tick(23000);
+			memory.answer(memory.stimulus!.expected, 24000);
+			const memoryPayload = memory.payload();
+			expect(memoryPayload.meta.lexiconVersion).toMatch(/^en-/);
+			expect(validateStream('memory', memoryPayload).results).toHaveLength(1);
+			return new Response();
+		});
+	});
+
 	it('validates offline memory and word-search attempts from the previous dictionary', () => {
 		const memory = new StreamEngine('memory', 'offline', 1, 'figures', {
 			legacyMemoryWords: true

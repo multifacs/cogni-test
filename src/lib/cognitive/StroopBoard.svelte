@@ -2,6 +2,7 @@
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import { stimulusFeedback } from './interaction-feedback';
 	import { stroopColors } from './stroop-colors';
+	import { translate } from '$lib/utils/common';
 
 	let {
 		word,
@@ -42,7 +43,7 @@
 				type="button"
 				class="aspect-square w-full cursor-pointer rounded-2xl shadow-md hover:shadow-lg disabled:cursor-default"
 				style:background-color={choice.color}
-				aria-label={choice.name}
+				aria-label={translate(choice.color)}
 				disabled={stimulusNumber === null}
 				onclick={() => onanswer(choice)}
 			></button>

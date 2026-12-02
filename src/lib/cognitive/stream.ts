@@ -341,18 +341,21 @@ export class StreamEngine {
 					? Object.values(BLOCK_DURATIONS_MS)
 					: [60000];
 	}
+	private memoryVersion?: string;
+
 	start(now: number) {
 		if (this.phase !== 'intro') return;
 		if (this.type === 'memory') {
 			// i18n: пул выбирается по локали в момент генерации; русские editions
 			// работают для replay-сессий через variants.memoryLexiconVersion.
+			this.memoryVersion = this.variants.memoryLexiconVersion ?? activeMemoryVersion();
 			let pool: string[];
 			if (this.variants.legacyMemoryWords) pool = legacyMemoryWords;
 			else if (this.variants.memoryLexiconVersion === previousLexiconVersion)
 				pool = firstEditionMemoryWords;
 			else if (this.variants.memoryLexiconVersion === secondLexiconVersion)
 				pool = secondEditionMemoryWords;
-			else pool = getLocale() === 'en' ? enMemoryWords : memoryWords;
+			else pool = this.memoryVersion === enLexiconVersion ? enMemoryWords : memoryWords;
 			const selected = shuffle(pool, this.rng);
 			this.memoryWords = selected.slice(0, 6);
 			this.memoryPlan = shuffle(
@@ -447,7 +450,7 @@ export class StreamEngine {
 				catalog_version: '1',
 				...(this.type === 'memory' &&
 					!this.variants.legacyMemoryWords && {
-						lexiconVersion: this.variants.memoryLexiconVersion ?? activeMemoryVersion()
+						lexiconVersion: this.memoryVersion ?? this.variants.memoryLexiconVersion ?? activeMemoryVersion()
 					}),
 				...(this.type === 'stroop' &&
 					this.variants.stroopPalette !== 'four' && { stroopPalette: 'six' as const }),

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '$lib/paraglide/messages.js';
 	import { interactionFeedback } from '$lib/cognitive/interaction-feedback';
 	import { trainerTestType } from '$lib/cognitive/versions';
 	import { withFromAi } from '$lib/ai/flow';
@@ -284,7 +285,7 @@
 			{#if ['campimetry', 'campimetry-v2', 'dot-position', 'pictures'].includes(slug) && !ready}
 				<div class="flex flex-col items-center gap-4">
 					<h1 class="text-center">{exerciseTitle(slug)}</h1>
-					<Button color="green" onclick={() => (ready = true)}>Готов</Button>
+					<Button color="green" onclick={() => (ready = true)}>{m.action_ready()}</Button>
 				</div>
 			{:else}
 				{#key attemptNumber}

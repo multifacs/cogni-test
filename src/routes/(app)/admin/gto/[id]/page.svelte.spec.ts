@@ -384,7 +384,7 @@ describe('/admin/gto/[id] — реструктурированная стран�
 		// Обе карточки файлов отрендерены в сетке
 		expect(container.textContent).toContain('101');
 		expect(container.textContent).toContain('202');
-		expect(container.textContent).toContain('2 файлов');
+		expect(container.textContent).toMatch(/2\s+файла/);
 
 		// Ищем «101» — карточка 202 исчезает
 		const search = container.querySelector<HTMLInputElement>(

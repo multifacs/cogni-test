@@ -137,14 +137,15 @@ function sharedWordBoard(
 	index: number,
 	rng: () => number,
 	usedWords: Set<string>,
-	pool: readonly string[]
+	pool: readonly string[],
+	en: boolean
 ): SearchBoard {
 	const rows = [9, 11, 15][index];
 	const columns = [11, 13, 15][index];
 	const count = integer(rng, [7, 9, 13][index], [9, 13, 26][index]);
-	// i18n: заполняющие буквы — по локали (генерация происходит в request-контексте).
+	// i18n: Заполняющие буквы должны совпадать при воспроизведении сохранённого поля.
 	const alphabet =
-		getLocale() === 'en' ? 'abcdefghijklmnopqrstuvwxyz' : 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя';
+		en ? 'abcdefghijklmnopqrstuvwxyz' : 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя';
 	const cells = Array.from(
 		{ length: rows * columns },
 		() => alphabet[integer(rng, 0, alphabet.length - 1)]
@@ -225,18 +226,18 @@ export function searchBoard(
 			).slice(0, count)
 		};
 	}
+	const en = dictionaryVersion !== false && dictionaryVersion.startsWith(EN_LEXICON_VERSION_PREFIX);
 	if (usedWords)
-		return sharedWordBoard(index, rng, usedWords, poolForVersion(dictionaryVersion));
+		return sharedWordBoard(index, rng, usedWords, poolForVersion(dictionaryVersion), en);
 	const rows = [9, 11, 15][index],
 		columns = [11, 13, 15][index];
 	const count = integer(rng, [7, 9, 13][index], [9, 13, 26][index]);
-	// i18n: короткий банк и заполняющие буквы — по локали.
-	const en = getLocale() === 'en';
+	// i18n: короткий банк и заполняющие буквы — по версии словаря.
 	const cells = Array.from(
 		{ length: rows * columns },
 		() =>
 			(en ? 'abcdefghijklmnopqrstuvwxyz' : 'абвгдежзиклмнопрстуфхцчшэюя')[
-				integer(rng, 0, en ? 25 : 25)
+				integer(rng, 0, 25)
 			] ?? 'а'
 	);
 	const targets: SearchTarget[] = [];
@@ -269,7 +270,7 @@ export function searchBoard(
 			offset += word.length + 1;
 		}
 	}
-	if (targets.length !== count) return searchBoard(type, index, rng);
+	if (targets.length !== count) return searchBoard(type, index, rng, usedWords, dictionaryVersion);
 	return { rows, columns, cells, targets };
 }
 export class SearchEngine {
@@ -284,6 +285,7 @@ export class SearchEngine {
 	private rng: () => number;
 	private extraPresses = 0;
 	private usedWords = new Set<string>();
+	private dictionaryVersion = activeLexiconVersion();
 	constructor(
 		public type: SearchType,
 		public seed: string = crypto.randomUUID(),
@@ -299,7 +301,8 @@ export class SearchEngine {
 			this.type,
 			this.index,
 			this.rng,
-			this.type === 'munsterberg' && this.useSharedWords ? this.usedWords : undefined
+			this.type === 'munsterberg' && this.useSharedWords ? this.usedWords : undefined,
+			this.dictionaryVersion
 		);
 		this.found = [];
 		this.extraPresses = 0;
@@ -357,8 +360,10 @@ export class SearchEngine {
 			meta: {
 				finished_at: new Date().toISOString(),
 				catalog_version: '1',
-				...(this.type === 'munsterberg' &&
-					this.useSharedWords && { wordSource: 'shared' as const, lexiconVersion: activeLexiconVersion() }),
+				...(this.type === 'munsterberg' && {
+					...(this.useSharedWords && { wordSource: 'shared' as const }),
+					lexiconVersion: this.dictionaryVersion
+				}),
 				task: this.type,
 				seed: this.seed,
 				completed: String(this.completed),

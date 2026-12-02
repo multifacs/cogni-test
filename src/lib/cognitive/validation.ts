@@ -1,3 +1,4 @@
+import { enLexiconVersion } from '$lib/lexicon-en';
 import { measuresSpeed, splitVersion } from './speed';
 import { lexiconVersion, previousLexiconVersion, secondLexiconVersion } from '$lib/lexicon';
 import { createTrialSource } from '$lib/exercises/simon/logic/engine';
@@ -45,7 +46,8 @@ function validatePayload(type: string, input: unknown): StreamPayload {
 		m.lexiconVersion !== undefined &&
 		m.lexiconVersion !== lexiconVersion &&
 		m.lexiconVersion !== previousLexiconVersion &&
-		m.lexiconVersion !== secondLexiconVersion
+		m.lexiconVersion !== secondLexiconVersion &&
+		m.lexiconVersion !== enLexiconVersion
 	)
 		return fail('Unknown word dictionary version');
 	const completed = m.completed === 'true';

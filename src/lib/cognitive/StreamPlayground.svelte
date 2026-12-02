@@ -3,6 +3,8 @@
 	import SimonBoard from '$lib/exercises/simon/SimonBoard.svelte';
 	import { BLOCK_DURATIONS_MS } from '$lib/exercises/simon/logic/engine';
 	import StroopBoard from './StroopBoard.svelte';
+	import { stroopColors } from './stroop-colors';
+	import { translate } from '$lib/utils/common';
 	import * as m from '$lib/paraglide/messages.js';
 	import { stimulusFeedback } from '$lib/cognitive/interaction-feedback';
 	import { onMount } from 'svelte';
@@ -68,6 +70,17 @@
 		engine.start(performance.now());
 		update();
 	}
+	function stroopWord(word: string) {
+		const choice = stroopColors.find(({ name }) => name === word);
+		return choice ? translate(choice.color) : word;
+	}
+
+	function responseLabel(option: string) {
+		if (type === 'math') return option === 'Да' ? m.qtype_yes() : m.qtype_no();
+		if (type === 'memory') return option === 'Было' ? m.stream_memory_seen() : m.stream_memory_unseen();
+		return option;
+	}
+
 	function answer(response: string) {
 		inputModes.add(lastInput);
 		engine?.answer(response, performance.now());
@@ -105,9 +118,9 @@
 	/>
 {:else if type === 'stroop' && view?.phase === 'answer' && view.stimulus}
 	<StroopBoard
-		word={view.stimulus.text}
+		word={stroopWord(view.stimulus.text)}
 		color={view.stimulus.color ?? 'var(--main-text-color)'}
-		instruction={view.stimulus.rule}
+		instruction={view.part === 2 ? m.stroop_rule_word() : m.stroop_rule_color()}
 		stimulusNumber={Number(view.stimulus.historyIndex ?? 0) + 1}
 		duration={view.duration}
 		progress={view.duration - Math.max(0, view.deadline - now)}
@@ -190,7 +203,13 @@
 					<p>{m.res_timeout()}</p>
 				{/if}
 			</div>
-			<p>{view.stimulus.rule}</p>
+			<p>
+				{type === 'math'
+					? m.stream_math_prompt()
+					: type === 'memory'
+						? m.stream_memory_prompt()
+						: view.stimulus.rule}
+			</p>
 			<div
 				class="relative flex min-h-52 w-full items-center justify-center rounded-xl"
 				use:stimulusFeedback={stimulusNumber}
@@ -200,7 +219,7 @@
 						{#each view.stimulus.options as option, i (option)}<button
 								class="min-h-24 min-w-20"
 								style:font-size={`${view.stimulus.sizes?.[i]}px`}
-								onclick={() => answer(option)}>{option}</button
+								onclick={() => answer(option)}>{responseLabel(option)}</button
 							>{/each}
 					</div>
 				{:else}<p
@@ -222,7 +241,7 @@
 			<div class="grid w-full grid-cols-2 gap-3">
 				{#each view.stimulus.options as option (option)}<button
 						class="min-h-16 rounded-xl bg-slate-700 p-4 text-lg text-white"
-						onclick={() => answer(option)}>{option}</button
+						onclick={() => answer(option)}>{responseLabel(option)}</button
 					>{/each}
 			</div>
 		{:else if view.phase === 'finished'}<p>{m.flow_finished()}</p>{/if}
