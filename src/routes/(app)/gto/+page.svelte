@@ -4,6 +4,7 @@
 	import { GTO_TEST_ORDER, testRegistry } from '$lib/tests';
 	import { exerciseRegistry } from '$lib/exercises';
 	import { testTitle, exerciseTitle } from '$lib/i18n/task-titles';
+	import * as m from '$lib/paraglide/messages.js';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { PathnameWithSearchOrHash } from '$app/types';
@@ -28,7 +29,7 @@
 		windowFocused = document.hasFocus();
 		documentVisible = !document.hidden;
 		if (headerContext) {
-			headerContext.value = 'Сессии ГТО-М';
+			headerContext.value = m.gto_sessions_header();
 		}
 		const timer = setInterval(() => (nowMs = Date.now()), 1000);
 		return () => {
@@ -83,19 +84,19 @@
 
 	const statusConfig = {
 		active: {
-			label: 'Активна',
+			label: m.gto_status_active(),
 			bg: 'bg-(--button-green)/50',
 			text: 'text-(--button-green-text)',
 			dot: 'bg-(--button-green-text)'
 		},
 		paused: {
-			label: 'На паузе',
+			label: m.gto_status_paused(),
 			bg: 'bg-(--button-red)/45',
 			text: 'text-(--button-red-text)',
 			dot: 'bg-(--button-red-text)'
 		},
 		completed: {
-			label: 'Завершена',
+			label: m.gto_status_completed(),
 			bg: 'bg-(--main-bg-color)',
 			text: 'text-(--main-accent-color)',
 			dot: 'bg-(--main-accent-color)'
@@ -138,22 +139,22 @@
 				class="glass-card mx-auto flex w-full max-w-md flex-col gap-4 border border-(--main-accent-color)/15 p-4 sm:p-6"
 			>
 				<h2 class="text-center text-lg font-semibold text-(--main-accent-color)">
-					Введите ваш ГТО-М ID
+					{m.gto_id_required()}
 				</h2>
 				<p class="text-center text-sm text-(--main-text-color)/80">
-					ГТО-М ID выдаёт организатор исследования. После ввода вы попадёте в анкету.
+					{m.gto_id_hint()}
 				</p>
 				<form method="POST" action="?/saveGtoId" use:enhance class="flex flex-col gap-3">
 					<input
 						name="gtoId"
 						type="text"
-						placeholder="Ваш ГТО-М ID"
+						placeholder={m.gto_id_placeholder()}
 						class="rounded-lg border border-(--main-accent-color)/20 px-3 py-2 text-sm text-(--main-accent-color) placeholder-gray-400 focus:border-(--main-accent-color) focus:ring-1 focus:ring-(--main-accent-color) focus:outline-hidden"
 					/>
 					{#if form?.error}
 						<p class="text-sm text-(--error-color)">{form.error}</p>
 					{/if}
-					<Button color="green" type="submit" class="w-full">Продолжить</Button>
+					<Button color="green" type="submit" class="w-full">{m.action_continue()}</Button>
 				</form>
 			</div>
 		{:else}
@@ -163,11 +164,11 @@
 						class="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-(--button-green) px-4 py-3 text-center text-sm font-medium text-(--button-green-text)"
 					>
 						<span aria-hidden="true">✓</span>
-						Анкета заполнена
+						{m.gto_survey_done()}
 					</p>
 				{:else}
 					<Button color="green" class="w-full" goto={questionaryUrl}
-						>Заполнить анкету</Button
+						>{m.gto_fill_survey()}</Button
 					>
 				{/if}
 			</div>
@@ -187,9 +188,9 @@
 							d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
 						/>
 					</svg>
-					<p class="text-center text-lg">У вас нет сессий ГТО-М</p>
+					<p class="text-center text-lg">{m.gto_no_sessions()}</p>
 					<p class="text-center text-sm text-(--main-text-color)/80">
-						Когда вам назначат сессию, она появится здесь
+						{m.gto_no_sessions_hint()}
 					</p>
 				</div>
 			{:else}
@@ -219,7 +220,7 @@
 								</p>
 								{#if session.wordScore !== null}
 									<div class="flex items-center gap-2 text-sm">
-										<span class="text-(--main-text-color)">Слова:</span>
+										<span class="text-(--main-text-color)">{m.gto_words_label()}</span>
 										<span class="font-medium text-(--main-accent-color)"
 											>{session.wordScore}/5</span
 										>
@@ -230,7 +231,7 @@
 									class="mt-auto w-full"
 									goto="/gto/session/{session.gtoSessionId}/results"
 								>
-									Просмотр результатов
+									{m.gto_view_results()}
 								</Button>
 							</div>
 						{/each}
@@ -268,19 +269,19 @@
 										<div
 											class="rounded-lg bg-(--button-red)/35 px-3 py-2 text-sm text-(--button-red-text)"
 										>
-											⏸ Сессия приостановлена
+											{m.gto_paused_banner()}
 										</div>
 									{:else if !session.hasSubmittedWords}
 										<div
 											class="rounded-lg bg-(--button-green)/40 px-3 py-2 text-sm text-(--button-green-text)"
 										>
-											✓ Все тесты пройдены
+											{m.gto_all_tests_done()}
 										</div>
 									{:else}
 										<div
 											class="rounded-lg bg-(--main-bg-color) px-3 py-2 text-sm text-(--main-accent-color)"
 										>
-											Вы завершили электронную часть. Ожидайте результатов.
+											{m.gto_awaiting_results()}
 										</div>
 									{/if}
 								{:else if !session.hasCompletedTests}
@@ -291,8 +292,8 @@
 												class="flex flex-wrap items-center justify-between gap-2 text-sm"
 											>
 												<span class="text-(--main-text-color)/80"
-													>Пройдено тестов: <span class="font-medium"
-														>{progress} из {total}</span
+													>{m.gto_tests_done_label()} <span class="font-medium"
+															>{m.x_of_y({ x: String(progress), y: String(total) })}</span
 													></span
 												>
 												<span
@@ -356,7 +357,7 @@
 											</div>
 										{:else}
 											<p class="text-sm text-(--main-text-color)/80">
-												Вам предстоит пройти {total} когнитивных тестов подряд.
+												{m.gto_upcoming_tests({ total: String(total) })}
 											</p>
 										{/if}
 									</div>
@@ -364,13 +365,13 @@
 									<div
 										class="rounded-lg bg-(--button-green)/40 px-3 py-2 text-sm text-(--button-green-text)"
 									>
-										✓ Все тесты пройдены
+										{m.gto_all_tests_done()}
 									</div>
 								{:else}
 									<div
 										class="rounded-lg bg-(--main-bg-color) px-3 py-2 text-sm text-(--main-accent-color)"
 									>
-										Вы завершили электронную часть. Ожидайте результатов.
+										{m.gto_awaiting_results()}
 									</div>
 								{/if}
 
@@ -387,8 +388,8 @@
 												)}
 										>
 											{session.currentTestIndex > 0
-												? 'Продолжить тестирование'
-												: 'Начать тестирование'}
+												? m.action_continue_testing()
+												: m.action_start_testing()}
 										</Button>
 									{/if}
 								</div>
@@ -398,10 +399,10 @@
 									<h3
 										class="text-base font-semibold text-(--main-accent-color) sm:text-lg"
 									>
-										Последовательность слов
+										{m.gto_words_sequence()}
 									</h3>
 									{#if session.hasSubmittedWords}
-										<p>Слова отправлены</p>
+										<p>{m.gto_words_submitted()}</p>
 									{:else}
 										{@const remaining = Math.ceil(
 											computeRemainingMs(session.wordSetSelectedAt, nowMs) /
@@ -412,14 +413,14 @@
 												(set) => set.id === session.wordSetId
 											)?.number}
 											{#if number !== undefined}<p class="font-medium">
-													Набор №{number}
+													{m.gto_wordset_n({ number: String(number) })}
 												</p>{/if}
 											{#if remaining > 0}
 												<div
 													class="mx-auto flex flex-col items-center gap-1"
 												>
 													<p id={`words-timer-${session.gtoSessionId}`}>
-														До ввода слов
+														{m.gto_until_words_input()}
 													</p>
 													<div
 														role="timer"
@@ -435,7 +436,7 @@
 												</div>
 											{/if}
 										{:else if session.isMemorizingWords}
-											<p>Запомните слова из выбранного набора.</p>
+											<p>{m.gto_memo_hint()}</p>
 										{:else if data.wordSets.length}
 											<form
 												method="POST"
@@ -450,12 +451,12 @@
 												/>
 												<select
 													name="wordSetId"
-													aria-label="Номер набора слов"
+													aria-label={m.gto_wordset_number_aria()}
 													required
 													class="min-h-11 w-full min-w-0 rounded-lg border border-(--main-accent-color)/20 bg-white px-3 text-sm focus-visible:outline-(--main-accent-color) sm:flex-1"
 												>
 													<option value="" selected={!session.wordSetId}
-														>Выберите номер набора</option
+														>{m.gto_pick_wordset()}</option
 													>
 													{#each data.wordSets as set (set.id)}
 														<option
@@ -466,7 +467,7 @@
 													{/each}
 												</select>
 												<Button color="green" type="submit"
-													>Подтвердить выбор</Button
+													>{m.gto_confirm_choice()}</Button
 												>
 											</form>
 											{#if form?.sessionId === session.gtoSessionId && form.wordSetError}
@@ -475,7 +476,7 @@
 												</p>
 											{/if}
 										{:else}
-											<p>Наборы слов пока недоступны</p>
+											<p>{m.gto_wordsets_unavailable()}</p>
 										{/if}
 										<Button
 											color="blue"
@@ -484,7 +485,7 @@
 												remaining > 0}
 											onclick={() =>
 												showWordsDisclaimer(session.gtoSessionId)}
-											>Перейти к вводу слов</Button
+											>{m.gto_go_to_words()}</Button
 										>
 									{/if}
 								</section>
@@ -502,7 +503,7 @@
 		<Modal showModal={true} dismissible={false}>
 			{#snippet header()}
 				<h2 class="text-center text-xl text-(--main-accent-color) sm:text-2xl">
-					Запомните слова по порядку
+					{m.gto_memo_title()}
 				</h2>
 			{/snippet}
 			<ol
@@ -524,7 +525,7 @@
 						{form.memorizationError}
 					</p>
 				{/if}
-				<Button color="green" type="submit" class="w-full">Закрыть и начать отсчёт</Button>
+				<Button color="green" type="submit" class="w-full">{m.gto_close_start_countdown()}</Button>
 			</form>
 		</Modal>
 	{/key}
@@ -534,10 +535,10 @@
 			<h2 class="text-center text-xl text-(--main-accent-color) sm:text-2xl">
 				{#if disclaimerType === 'tests'}
 					{selectedSession.currentTestIndex > 0
-						? 'Продолжить тестирование?'
-						: 'Начать тестирование?'}
+						? m.gto_continue_testing_q()
+						: m.gto_start_testing_q()}
 				{:else}
-					Заполнить последовательность слов?
+					{m.gto_words_q()}
 				{/if}
 			</h2>
 		{/snippet}
@@ -545,28 +546,25 @@
 			<p class="">
 				{#if disclaimerType === 'tests'}
 					{#if selectedSession.currentTestIndex > 0}
-						Вы прошли {selectedSession.currentTestIndex} из {GTO_TEST_ORDER.length}
-						тестов.
+						{m.gto_you_passed({ x: String(selectedSession.currentTestIndex), y: String(GTO_TEST_ORDER.length) })}
 						<br /><br />
-						Следующий тест:
+						{m.gto_next_test()}
 						<span class="font-semibold text-(--main-accent-color)"
 							>{selectedSession.currentTestIndex + 1}.
 							{getProgressLabel(selectedSession.currentTestIndex)}</span
 						>
 						<br /><br />
-						Продолжить?
+						{m.gto_continue_q()}
 					{:else}
-						Вам предстоит пройти {GTO_TEST_ORDER.length} когнитивных тестов подряд. Убедитесь,
-						что у вас есть достаточно времени и вас ничего не отвлекает.
+						{m.gto_tests_disclaimer({ total: String(GTO_TEST_ORDER.length) })}
 					{/if}
 				{:else}
-					Советуем ввести слова после прохождения тестов. Отправить слова можно только
-					один раз. Второй попытки не будет. Убедитесь, что вы готовы.
+					{m.gto_words_disclaimer()}
 				{/if}
 			</p>
 			<div class="flex w-full flex-wrap justify-center gap-2 sm:gap-4">
-				<Button color="green" onclick={confirmAction}>Продолжить</Button>
-				<Button color="red" onclick={() => (showDisclaimer = false)}>Отмена</Button>
+				<Button color="green" onclick={confirmAction}>{m.action_continue()}</Button>
+				<Button color="red" onclick={() => (showDisclaimer = false)}>{m.action_cancel()}</Button>
 			</div>
 		</div>
 	</Modal>

@@ -2,6 +2,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import AttemptExit from '$lib/components/ui/AttemptExit.svelte';
 	import Toast from '$lib/components/ui/Toast.svelte';
+	import * as m from '$lib/paraglide/messages.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { PathnameWithSearchOrHash } from '$app/types';
@@ -49,7 +50,11 @@
 	);
 	const cooldownMinutes = $derived(Math.ceil(secondsRemaining / 60));
 	const cooldownMinutesLabel = $derived(
-		cooldownMinutes === 1 ? 'минуту' : [2, 3, 4].includes(cooldownMinutes) ? 'минуты' : 'минут'
+		cooldownMinutes === 1
+			? m.gtw_minute_acc()
+			: [2, 3, 4].includes(cooldownMinutes)
+				? m.gtw_minute_few()
+				: m.gtw_minute_many()
 	);
 	const countdownLabel = $derived(
 		`${String(Math.floor(secondsRemaining / 60)).padStart(2, '0')}:${String(secondsRemaining % 60).padStart(2, '0')}`
@@ -72,14 +77,14 @@
 			});
 			if (!response.ok) {
 				const err = await response.json().catch(() => null);
-				throw new Error(err?.error || 'Не удалось сохранить слова. Попробуйте снова.');
+				throw new Error(err?.error || m.gtw_save_failed());
 			}
 			saved = true;
 			await goto(resolve('/gto'), { invalidateAll: true });
 		} catch (error) {
 			toastMessage =
 				error instanceof TypeError || !(error instanceof Error)
-					? 'Не удалось сохранить слова. Попробуйте снова.'
+					? m.gtw_save_failed()
 					: error.message;
 			toastType = 'error';
 		} finally {
@@ -91,17 +96,17 @@
 
 	onMount(() => {
 		if (headerContext) {
-			headerContext.value = 'Последовательность слов';
+			headerContext.value = m.gto_words_sequence();
 		}
 	});
 </script>
 
 <!-- <section class="banner">
-	<h1 class="text-center text-2xl font-bold">Последовательность слов</h1>
+	<h1 class="text-center text-2xl font-bold">{m.gto_words_sequence()}</h1>
 	<p class="text-gray-400">{data.sessionName}</p>
 	{#if !data.hasWordSet}
 		<p class="text-sm text-yellow-400">
-			Сет слов ещё не назначен — введите слова, и результат будет посчитан после назначения
+			{m.gtw_wordset_unassigned()}
 		</p>
 	{/if}
 </section> -->
@@ -121,22 +126,23 @@
 			>
 				<p class="text-6xl font-bold tabular-nums sm:text-7xl">{countdownLabel}</p>
 				<p class="text-center text-sm text-gray-600">
-					Отдохните от тестов и займитесь другими делами — слова можно будет ввести через
-					{cooldownMinutes}
-					{cooldownMinutesLabel}, чтобы проверить долгосрочную память
+					{m.gtw_cooldown_text({
+						minutes: String(cooldownMinutes),
+						minutesLabel: cooldownMinutesLabel
+					})}
 				</p>
 				<Button color="green" goto={questionaryUrl}
-					>Пока отдыхаете — заполните анкету</Button
+					>{m.gtw_fill_survey_while_waiting()}</Button
 				>
 			</div>
 		{:else if !started}
-			<h1>Последовательность слов</h1>
-			<Button color="green" onclick={() => (started = true)}>Готов</Button>
+			<h1>{m.gto_words_sequence()}</h1>
+			<Button color="green" onclick={() => (started = true)}>{m.action_ready()}</Button>
 		{:else}
 			<div class="flex w-full max-w-xs flex-col gap-3">
 				{#each Array.from({ length: wordInputs.length }, (_, i) => i) as i (i)}
 					<div class="flex flex-col gap-1">
-						<label for="word-{i}" class="text-sm text-gray-600">{i + 1}-е слово</label>
+						<label for="word-{i}" class="text-sm text-gray-600">{m.gtw_word_n({ n: String(i + 1) })}</label>
 						<!-- <input
 						id="word-{i}"
 						type="text"
@@ -147,7 +153,7 @@
 						<TextInput
 							id="word-{i}"
 							bind:value={wordInputs[i]}
-							placeholder="Введите слово"
+							placeholder={m.gtw_word_placeholder()}
 						/>
 					</div>
 				{/each}
@@ -157,7 +163,7 @@
 					onclick={submitWords}
 					disabled={isSubmitting || wordInputs.some((w) => !w.trim())}
 				>
-					{isSubmitting ? 'Отправка...' : 'Отправить'}
+					{isSubmitting ? m.gtw_submitting() : m.gtw_send()}
 				</Button>
 			</div>
 		{/if}
