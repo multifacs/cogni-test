@@ -181,6 +181,8 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 		const active = cards.find((card) => card.querySelector('h2')?.textContent?.includes('Активная сессия'))!;
 		const completed = cards.find((card) => card.querySelector('h2')?.textContent?.includes('Завершённая сессия'))!;
 		expect(active.parentElement).toBe(completed.parentElement);
+		const filter = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+		expect(filter.closest('label')?.parentElement).toBe(active.parentElement);
 		expect(active.parentElement?.classList.contains('flex-col')).toBe(true);
 		const resultsButton = findButtonByText(container, 'Просмотр результатов');
 		expect(resultsButton).toBeTruthy();

@@ -218,7 +218,8 @@
 					</div>
 				{/if}
 			</div>
-			<label class="mx-auto flex w-full max-w-3xl cursor-pointer items-center gap-2 px-4 text-sm sm:px-6">
+			<div class="mx-auto flex w-full max-w-3xl flex-col gap-4">
+			<label class="flex cursor-pointer items-center gap-2 text-sm">
 				<input type="checkbox" bind:checked={filterCurrentId} class="h-4 w-4 accent-(--main-accent-color)" />
 				{m.gto_filter_current_id()}
 			</label>
@@ -246,7 +247,6 @@
 			{:else if visibleSessions.length === 0}
 				<p class="text-center text-sm text-(--main-text-color)/80">{m.gto_filter_no_sessions()}</p>
 			{:else}
-				<div class="mx-auto flex w-full max-w-3xl flex-col gap-4">
 					{#each visibleSessions as item (item.session.gtoSessionId)}
 						{#if item.kind === 'completed'}
 							{@const session = item.session}
@@ -545,8 +545,8 @@
 							</div>
 						{/if}
 					{/each}
-				</div>
 			{/if}
+			</div>
 		{/if}
 	</div>
 </main>
