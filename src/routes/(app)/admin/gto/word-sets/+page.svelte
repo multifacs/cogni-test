@@ -18,6 +18,7 @@
 
 	// Create state
 	let newWords = $state('');
+	let newWordsEn = $state('');
 	let isCreating = $state(false);
 	let createError = $state<string | null>(null);
 
@@ -29,6 +30,7 @@
 	// Edit state — track which set is being edited
 	let editingId = $state<string | null>(null);
 	let editWords = $state('');
+	let editWordsEn = $state('');
 	let isSaving = $state(false);
 	let editError = $state<string | null>(null);
 
@@ -36,25 +38,38 @@
 	let deletingId = $state<string | null>(null);
 	let deleteError = $state<string | null>(null);
 
-	function startEdit(id: string, words: string[]) {
+	/** Split по запятым/переносам → lower/trim, пустые отброшены. */
+	function parseList(raw: string): string[] {
+		return raw
+			.split(/[,\n]/)
+			.map((w) => w.trim().toLowerCase())
+			.filter(Boolean);
+	}
+
+	function startEdit(id: string, words: string[], wordsEn: (string | null)[]) {
 		editingId = id;
 		editWords = words.join(', ');
+		// EN-вариант: null-позиции остаются пустыми (осознанная очистка при сохранении)
+		editWordsEn = wordsEn.map((w) => w ?? '').join(', ');
 		editError = null;
 	}
 
 	function cancelEdit() {
 		editingId = null;
 		editWords = '';
+		editWordsEn = '';
 		editError = null;
 	}
 
 	async function handleCreate() {
-		const words = newWords
-			.split(/[,\n]/)
-			.map((w) => w.trim().toLowerCase())
-			.filter(Boolean);
+		const words = parseList(newWords);
 		if (words.length !== 5) {
 			createError = msg.ws_need_5_words_comma();
+			return;
+		}
+		const wordsEn = parseList(newWordsEn);
+		if (wordsEn.length !== 0 && wordsEn.length !== 5) {
+			createError = msg.ws_need_5_words_en();
 			return;
 		}
 		isCreating = true;
@@ -62,8 +77,10 @@
 		try {
 			const form = new FormData();
 			form.set('words', words.join(','));
+			if (wordsEn.length === 5) form.set('wordsEn', wordsEn.join(','));
 			await fetch('?/create', { method: 'POST', body: form });
 			newWords = '';
+			newWordsEn = '';
 			await invalidateAll();
 		} catch {
 			createError = msg.ws_create_failed();
@@ -89,12 +106,14 @@
 	}
 
 	async function handleSaveEdit(id: string) {
-		const words = editWords
-			.split(/[,\n]/)
-			.map((w) => w.trim().toLowerCase())
-			.filter(Boolean);
+		const words = parseList(editWords);
 		if (words.length !== 5) {
 			editError = msg.ws_need_5_words();
+			return;
+		}
+		const wordsEn = parseList(editWordsEn);
+		if (wordsEn.length !== 0 && wordsEn.length !== 5) {
+			editError = msg.ws_need_5_words_en();
 			return;
 		}
 		isSaving = true;
@@ -103,9 +122,11 @@
 			const form = new FormData();
 			form.set('id', id);
 			form.set('words', words.join(','));
+			if (wordsEn.length === 5) form.set('wordsEn', wordsEn.join(','));
 			await fetch('?/update', { method: 'POST', body: form });
 			editingId = null;
 			editWords = '';
+			editWordsEn = '';
 			await invalidateAll();
 		} catch {
 			editError = msg.ws_save_failed();
@@ -173,6 +194,15 @@
 						placeholder={msg.ws_words_placeholder()}
 					/>
 				</label>
+				<label class="flex flex-col gap-1">
+					<span class="text-xs">{msg.ws_words_en_hint()}</span>
+					<input
+						type="text"
+						bind:value={newWordsEn}
+						class="rounded-lg bg-[#E5E7EB] px-3 py-2 text-sm"
+						placeholder={msg.ws_words_en_placeholder()}
+					/>
+				</label>
 				<Button color="green" onclick={handleCreate} disabled={isCreating}>
 					{isCreating ? msg.ws_creating() : msg.ws_create()}
 				</Button>
@@ -215,7 +245,9 @@
 							class="flex flex-col gap-3 rounded-xl border border-gray-700 bg-white p-4"
 						>
 							<div class="flex items-center justify-between">
-								<span class="text-sm font-semibold">{msg.gto_wordset_n({ number: String(ws.setNumber) })}</span>
+								<span class="text-sm font-semibold"
+									>{msg.gto_wordset_n({ number: String(ws.setNumber) })}</span
+								>
 								<span class="text-xs text-gray-500">{formatDate(ws.createdAt)}</span
 								>
 							</div>
@@ -229,11 +261,22 @@
 										{editError}
 									</p>
 								{/if}
-								<input
-									type="text"
-									bind:value={editWords}
-									class="rounded-lg bg-[#E5E7EB] px-3 py-2 text-sm"
-								/>
+								<label class="flex flex-col gap-1">
+									<span class="text-xs">{msg.ws_words_hint()}</span>
+									<input
+										type="text"
+										bind:value={editWords}
+										class="rounded-lg bg-[#E5E7EB] px-3 py-2 text-sm"
+									/>
+								</label>
+								<label class="flex flex-col gap-1">
+									<span class="text-xs">{msg.ws_words_en_hint()}</span>
+									<input
+										type="text"
+										bind:value={editWordsEn}
+										class="rounded-lg bg-[#E5E7EB] px-3 py-2 text-sm"
+									/>
+								</label>
 								<div class="flex items-center gap-2">
 									<Button
 										color="green"
@@ -242,7 +285,9 @@
 									>
 										{isSaving ? msg.ws_saving() : msg.action_save()}
 									</Button>
-									<Button color="gray" onclick={cancelEdit}>{msg.action_cancel()}</Button>
+									<Button color="gray" onclick={cancelEdit}
+										>{msg.action_cancel()}</Button
+									>
 								</div>
 							{:else}
 								<!-- Display mode -->
@@ -255,10 +300,25 @@
 										</span>
 									{/each}
 								</div>
+								{#if ws.wordsEn.some((w) => w)}
+									<div class="flex flex-wrap gap-1.5">
+										{#each ws.wordsEn as word, i (i)}
+											{#if word}
+												<span
+													class="rounded-md bg-gray-400 px-2.5 py-1 text-sm font-medium text-white"
+												>
+													<span class="mr-1 text-xs">{i + 1}.</span>{word}
+												</span>
+											{/if}
+										{/each}
+									</div>
+								{:else}
+									<span class="text-xs text-gray-400">{msg.ws_no_en()}</span>
+								{/if}
 								<div class="flex items-center gap-2">
 									<button
 										class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-gray-300 transition hover:text-gray-700"
-										onclick={() => startEdit(ws.id, ws.words)}
+										onclick={() => startEdit(ws.id, ws.words, ws.wordsEn)}
 										aria-label={msg.ws_edit_aria({ n: String(ws.setNumber) })}
 									>
 										<svg

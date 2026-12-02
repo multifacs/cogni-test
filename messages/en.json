@@ -1266,5 +1266,10 @@
 	"attn_status_time": "Time: {value} s",
 	"attn_status_errors": "Errors: {count}",
 	"attn_status_found": "Found: {found} / {total}",
-	"attn_find_targets": "Find the numbers:"
+	"attn_find_targets": "Find the numbers:",
+	"ws_words_en_hint": "English words — optional",
+	"ws_words_en_placeholder": "word1, word2, word3, word4, word5",
+	"ws_need_5_words_en": "Enter exactly 5 English words or leave the field empty",
+	"ws_exactly_five_en": "English words must be exactly 5 (or leave the field empty)",
+	"ws_no_en": "No English variant yet"
 }

@@ -529,15 +529,20 @@ export async function saveSubmittedWords(
 
 	if (participant.wordSetId) {
 		// Word set already assigned — score now
-		const sessionWords = await getWordSetWords(participant.wordSetId);
+		const { words: sessionWords, wordsEn } = await getWordSetVariants(participant.wordSetId);
 		function normalize(w: string): string {
 			return w.toLowerCase().replace(/ё/g, 'е').trim();
 		}
 		let score = 0;
 		for (let i = 0; i < sessionWords.length; i++) {
-			const correct = normalize(sessionWords[i]);
 			const submitted = normalize(words[i] || '');
-			if (correct === submitted) score++;
+			// Участник запоминал в той локали, в которой играл: позиция
+			// засчитывается при совпадении с RU или EN вариантом слова.
+			if (normalize(sessionWords[i]) === submitted) score++;
+			else {
+				const en = wordsEn[i];
+				if (en && normalize(en) === submitted) score++;
+			}
 		}
 
 		await db
@@ -582,16 +587,19 @@ export async function rescoreSubmittedWords(
 	}
 
 	const words: string[] = JSON.parse(participant.submittedWords);
-	const sessionWords = await getWordSetWords(wordSetId);
+	const { words: sessionWords, wordsEn } = await getWordSetVariants(wordSetId);
 
 	function normalize(w: string): string {
 		return w.toLowerCase().replace(/ё/g, 'е').trim();
 	}
 	let score = 0;
 	for (let i = 0; i < sessionWords.length; i++) {
-		const correct = normalize(sessionWords[i]);
 		const submitted = normalize(words[i] || '');
-		if (correct === submitted) score++;
+		if (normalize(sessionWords[i]) === submitted) score++;
+		else {
+			const en = wordsEn[i];
+			if (en && normalize(en) === submitted) score++;
+		}
 	}
 
 	await db
@@ -1251,9 +1259,17 @@ export async function getAuthorizedUsers(): Promise<AuthorizedUser[]> {
 export type GtoWordSetListItem = {
 	id: string;
 	setNumber: number;
+	/** RU-слова (wire, обязательны). */
 	words: string[];
+	/** Параллельный EN-контент; null — перевод не задан (EN-локаль видит RU). */
+	wordsEn: (string | null)[];
 	createdAt: string;
 };
+
+/** EN-поля строки набора в порядке word1..word5. */
+function rowWordsEn(r: typeof gtoWordSet.$inferSelect): (string | null)[] {
+	return [r.word1En, r.word2En, r.word3En, r.word4En, r.word5En];
+}
 
 export async function getWordSets(): Promise<GtoWordSetListItem[]> {
 	const rows = await db.select().from(gtoWordSet).orderBy(desc(gtoWordSet.createdAt));
@@ -1261,6 +1277,7 @@ export async function getWordSets(): Promise<GtoWordSetListItem[]> {
 		id: r.id,
 		setNumber: r.setNumber,
 		words: [r.word1, r.word2, r.word3, r.word4, r.word5],
+		wordsEn: rowWordsEn(r),
 		createdAt: r.createdAt
 	}));
 }
@@ -1337,7 +1354,12 @@ export function canEnterGtoWords(
 	);
 }
 
-export async function generateWordSets(count: number, allWords: string[]): Promise<void> {
+export async function generateWordSets(
+	count: number,
+	allWords: string[],
+	/** EN-банк (static/words-en). NULL/пусто — наборы без EN-варианта. */
+	allWordsEn: string[] | null = null
+): Promise<void> {
 	function pickRandom(arr: string[], n: number): string[] {
 		const shuffled = [...arr].sort(() => 0.5 - Math.random());
 		return shuffled.slice(0, n);
@@ -1348,9 +1370,15 @@ export async function generateWordSets(count: number, allWords: string[]): Promi
 		.from(gtoWordSet);
 	const startNumber = (existing[0]?.max ?? 0) + 1;
 
+	// EN-банк обязателен для каждого варианта набора: частичный перевод
+	// снизит валидность теста — RU и EN внутри одного набора независимы
+	// (участник запоминает только «свой» язык).
+	const useEn = (allWordsEn?.length ?? 0) >= 5;
+
 	const toInsert = [];
 	for (let i = 0; i < count; i++) {
 		const words = pickRandom(allWords, 5);
+		const en = useEn ? pickRandom(allWordsEn!, 5) : null;
 		toInsert.push({
 			id: generate(),
 			setNumber: startNumber + i,
@@ -1358,7 +1386,12 @@ export async function generateWordSets(count: number, allWords: string[]): Promi
 			word2: words[1],
 			word3: words[2],
 			word4: words[3],
-			word5: words[4]
+			word5: words[4],
+			word1En: en?.[0] ?? null,
+			word2En: en?.[1] ?? null,
+			word3En: en?.[2] ?? null,
+			word4En: en?.[3] ?? null,
+			word5En: en?.[4] ?? null
 		});
 	}
 
@@ -1367,7 +1400,33 @@ export async function generateWordSets(count: number, allWords: string[]): Promi
 	}
 }
 
-export async function createWordSet(words: string[]): Promise<GtoWordSetListItem> {
+/** Нормализует EN-поля для insert/update: ровно 5 слов или все NULL. */
+function normalizeWordsEn(wordsEn: string[] | null): {
+	word1En: string | null;
+	word2En: string | null;
+	word3En: string | null;
+	word4En: string | null;
+	word5En: string | null;
+} {
+	const empty = {
+		word1En: null,
+		word2En: null,
+		word3En: null,
+		word4En: null,
+		word5En: null
+	};
+	if (!wordsEn || wordsEn.length === 0) return empty;
+	if (wordsEn.length !== 5 || wordsEn.some((w) => !w.trim())) {
+		throw new Error('English words must be exactly 5 non-empty words or empty');
+	}
+	const [a, b, c, d, e] = wordsEn.map((w) => w.trim().toLowerCase());
+	return { word1En: a, word2En: b, word3En: c, word4En: d, word5En: e };
+}
+
+export async function createWordSet(
+	words: string[],
+	wordsEn: string[] | null = null
+): Promise<GtoWordSetListItem> {
 	if (words.length !== 5 || words.some((w) => !w.trim())) {
 		throw new Error('Word set must have exactly 5 non-empty words');
 	}
@@ -1384,18 +1443,24 @@ export async function createWordSet(words: string[]): Promise<GtoWordSetListItem
 			word2: words[1].trim().toLowerCase(),
 			word3: words[2].trim().toLowerCase(),
 			word4: words[3].trim().toLowerCase(),
-			word5: words[4].trim().toLowerCase()
+			word5: words[4].trim().toLowerCase(),
+			...normalizeWordsEn(wordsEn)
 		})
 		.returning();
 	return {
 		id: row.id,
 		setNumber: row.setNumber,
 		words: [row.word1, row.word2, row.word3, row.word4, row.word5],
+		wordsEn: rowWordsEn(row),
 		createdAt: row.createdAt
 	};
 }
 
-export async function updateWordSet(id: string, words: string[]): Promise<GtoWordSetListItem> {
+export async function updateWordSet(
+	id: string,
+	words: string[],
+	wordsEn: string[] | null = null
+): Promise<GtoWordSetListItem> {
 	if (words.length !== 5 || words.some((w) => !w.trim())) {
 		throw new Error('Word set must have exactly 5 non-empty words');
 	}
@@ -1406,7 +1471,8 @@ export async function updateWordSet(id: string, words: string[]): Promise<GtoWor
 			word2: words[1].trim().toLowerCase(),
 			word3: words[2].trim().toLowerCase(),
 			word4: words[3].trim().toLowerCase(),
-			word5: words[4].trim().toLowerCase()
+			word5: words[4].trim().toLowerCase(),
+			...normalizeWordsEn(wordsEn)
 		})
 		.where(eq(gtoWordSet.id, id))
 		.returning();
@@ -1415,6 +1481,7 @@ export async function updateWordSet(id: string, words: string[]): Promise<GtoWor
 		id: row.id,
 		setNumber: row.setNumber,
 		words: [row.word1, row.word2, row.word3, row.word4, row.word5],
+		wordsEn: rowWordsEn(row),
 		createdAt: row.createdAt
 	};
 }
@@ -1528,10 +1595,29 @@ export async function getLatestActiveGtoSession(): Promise<{ id: string; name: s
 	return row ?? null;
 }
 
-export async function getWordSetWords(wordSetId: string): Promise<string[]> {
+export async function getWordSetVariants(
+	wordSetId: string
+): Promise<{ words: string[]; wordsEn: (string | null)[] }> {
 	const [set] = await db.select().from(gtoWordSet).where(eq(gtoWordSet.id, wordSetId));
-	if (!set) return [];
-	return [set.word1, set.word2, set.word3, set.word4, set.word5];
+	if (!set) return { words: [], wordsEn: [] };
+	return {
+		words: [set.word1, set.word2, set.word3, set.word4, set.word5],
+		wordsEn: rowWordsEn(set)
+	};
+}
+
+/**
+ * Слова набора для показа участнику. locale 'en' → EN-вариант там, где задан
+ * (пословный fallback на RU); иначе RU-слова (wire). Scoring использует
+ * getWordSetVariants и принимает совпадение с любым из вариантов.
+ */
+export async function getWordSetWords(
+	wordSetId: string,
+	locale: 'ru' | 'en' = 'ru'
+): Promise<string[]> {
+	const { words, wordsEn } = await getWordSetVariants(wordSetId);
+	if (locale !== 'en') return words;
+	return words.map((ru, i) => wordsEn[i] ?? ru);
 }
 
 // ─── autoAddToLatestActiveSession ─────────────────────────────────────

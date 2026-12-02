@@ -9,11 +9,25 @@ import {
 	deleteWordSet
 } from '$lib/server/db/controllers/gto';
 import { filterWords } from '$lib/words';
+import { enLexicon } from '$lib/lexicon-en';
 
 export const load: PageServerLoad = async () => {
 	const wordSets = await getWordSets();
 	return { wordSets };
 };
+
+/**
+ * Парсит поле со словами (RU или EN): split по запятым/переносам, lower, trim.
+ * EN-поле опционально: пустое → null (набор без EN-варианта).
+ */
+function parseWordsField(raw: FormDataEntryValue | null): string[] | null {
+	const text = typeof raw === 'string' ? raw : '';
+	if (!text.trim()) return null;
+	return text
+		.split(/[,\n]/)
+		.map((w) => w.trim().toLowerCase())
+		.filter(Boolean);
+}
 
 export const actions: Actions = {
 	create: async ({ request }) => {
@@ -21,17 +35,19 @@ export const actions: Actions = {
 		const wordsRaw = data.get('words') as string;
 		if (!wordsRaw) return fail(400, { error: m.ws_words_required() });
 
-		const words = wordsRaw
-			.split(/[,\n]/)
-			.map((w) => w.trim().toLowerCase())
-			.filter(Boolean);
+		const words = parseWordsField(wordsRaw)!;
 
 		if (words.length !== 5) {
 			return fail(400, { error: m.ws_exactly_five() });
 		}
 
+		const wordsEn = parseWordsField(data.get('wordsEn'));
+		if (wordsEn && wordsEn.length !== 5) {
+			return fail(400, { error: m.ws_exactly_five_en() });
+		}
+
 		try {
-			await createWordSet(words);
+			await createWordSet(words, wordsEn);
 			return { success: true };
 		} catch (e) {
 			return fail(500, { error: e instanceof Error ? e.message : m.ws_unknown_error() });
@@ -44,17 +60,19 @@ export const actions: Actions = {
 		const wordsRaw = data.get('words') as string;
 		if (!id || !wordsRaw) return fail(400, { error: m.ws_id_and_words_required() });
 
-		const words = wordsRaw
-			.split(/[,\n]/)
-			.map((w) => w.trim().toLowerCase())
-			.filter(Boolean);
+		const words = parseWordsField(wordsRaw)!;
 
 		if (words.length !== 5) {
 			return fail(400, { error: m.ws_exactly_five() });
 		}
 
+		const wordsEn = parseWordsField(data.get('wordsEn'));
+		if (wordsEn && wordsEn.length !== 5) {
+			return fail(400, { error: m.ws_exactly_five_en() });
+		}
+
 		try {
-			await updateWordSet(id, words);
+			await updateWordSet(id, words, wordsEn);
 			return { success: true };
 		} catch (e) {
 			return fail(500, { error: e instanceof Error ? e.message : m.ws_unknown_error() });
@@ -75,7 +93,9 @@ export const actions: Actions = {
 		}
 		const text = await response.text();
 		const allWords = filterWords(text);
-		await generateWordSets(count, allWords);
+		// EN-вариант заполняется из EN-лексикона (static/words-en) — тот же
+		// банк, что и в играх; если его нет, наборы создаются RU-only.
+		await generateWordSets(count, allWords, enLexicon);
 		return { success: true };
 	},
 

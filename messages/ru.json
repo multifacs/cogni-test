@@ -1266,5 +1266,10 @@
 	"attn_status_time": "Время: {value} сек",
 	"attn_status_errors": "Ошибки: {count}",
 	"attn_status_found": "Найдено: {found} / {total}",
-	"attn_find_targets": "Найди числа:"
+	"attn_find_targets": "Найди числа:",
+	"ws_words_en_hint": "Английские слова — необязательно",
+	"ws_words_en_placeholder": "word1, word2, word3, word4, word5",
+	"ws_need_5_words_en": "Введите 5 английских слов или оставьте поле пустым",
+	"ws_exactly_five_en": "Английских слов должно быть ровно 5 (или оставьте поле пустым)",
+	"ws_no_en": "Английский вариант не задан"
 }

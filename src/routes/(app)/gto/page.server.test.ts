@@ -70,7 +70,8 @@ it('shows the selected set while memorizing and loads history only without curre
 		completedSessions: []
 	});
 	expect(getCompletedGtoSessionsForUser).not.toHaveBeenCalled();
-	expect(getWordSetWords).toHaveBeenCalledWith('set-1');
+	// display-слова выбираются по локали запроса (ru в дефолтном окружении теста)
+	expect(getWordSetWords).toHaveBeenCalledWith('set-1', 'ru');
 
 	vi.mocked(getActiveGtoSessionsForUser).mockResolvedValueOnce([]);
 	vi.mocked(getCompletedGtoSessionsForUser).mockResolvedValue([]);

@@ -11,6 +11,7 @@ import {
 	setGtoIdAndAutoAdd
 } from '$lib/server/db/controllers/gto';
 import { redirect, fail } from '@sveltejs/kit';
+import { getLocale } from '$lib/paraglide/runtime';
 
 export const load: PageServerLoad = async ({ cookies, url }) => {
 	const userId = cookies.get('user_id');
@@ -23,7 +24,9 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 	const pending = activeSessions.find((entry) => entry.isMemorizingWords && entry.wordSetId);
 	const [completedSessions, words] = await Promise.all([
 		activeSessions.length ? [] : getCompletedGtoSessionsForUser(userId),
-		pending?.wordSetId ? getWordSetWords(pending.wordSetId) : []
+		pending?.wordSetId
+			? getWordSetWords(pending.wordSetId, getLocale() === 'en' ? 'en' : 'ru')
+			: []
 	]);
 	const memorization = pending ? { sessionId: pending.gtoSessionId, words } : null;
 	return { activeSessions, completedSessions, wordSets, memorization, userId };

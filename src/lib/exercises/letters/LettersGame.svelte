@@ -2,6 +2,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import * as m from '$lib/paraglide/messages.js';
+	import { getLocale } from '$lib/paraglide/runtime';
 	import type { LettersTrialRow, RoundEntry } from './types';
 	import { SvelteMap } from 'svelte/reactivity';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
@@ -14,7 +15,11 @@
 		sendResults: (results: LettersTrialRow[]) => void;
 	} = $props();
 
-	const LETTERS = 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'.split('');
+	// Стимул-алфавит (wire: target/submitted пишутся в результаты как есть,
+	// сервер значения не валидирует). EN-локаль — 26 латинских букв.
+	const LETTERS = (
+		getLocale() === 'en' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'
+	).split('');
 	const MAX_GAME_SECONDS = 60;
 	const SHOW_SECONDS = 3;
 	const START_LENGTH = 2;
@@ -61,7 +66,7 @@
 		const pool = shuffle([...LETTERS]);
 		const picked = pool.slice(0, numLetters);
 		lettersToShow = shuffle([...picked]).join('');
-		gridLetters = shuffle(LETTERS.slice(0, 33));
+		gridLetters = shuffle([...LETTERS]);
 		numLetters++;
 		showTime = SHOW_SECONDS;
 		showing = true;
@@ -146,9 +151,16 @@
 	}
 
 	function handleKeyDown(e: KeyboardEvent) {
-		// const input = e.target as HTMLInputElement;
-		// console.log(e);
+		// EN: физическая QWERTY-клавиатура — code KeyA..KeyZ совпадает с буквой.
+		if (getLocale() === 'en') {
+			if (e.code.startsWith('Key')) {
+				const letter = e.code.slice(3);
+				if (LETTERS.includes(letter)) pick(letter);
+			}
+			return;
+		}
 
+		// RU: маппинг физических позиций QWERTY на буквы ЙЦУКЕН.
 		const letterMap = new SvelteMap<string, string>();
 
 		letterMap.set('KeyQ', 'Й');
