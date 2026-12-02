@@ -177,6 +177,11 @@ describe('/gto — кнопка «Заполнить анкету»', () => {
 		});
 
 		expect(container.textContent).toContain('Активная сессия');
+		const cards = [...container.querySelectorAll('.glass-card')];
+		const active = cards.find((card) => card.querySelector('h2')?.textContent?.includes('Активная сессия'))!;
+		const completed = cards.find((card) => card.querySelector('h2')?.textContent?.includes('Завершённая сессия'))!;
+		expect(active.parentElement).toBe(completed.parentElement);
+		expect(active.parentElement?.classList.contains('flex-col')).toBe(true);
 		const resultsButton = findButtonByText(container, 'Просмотр результатов');
 		expect(resultsButton).toBeTruthy();
 		clickButton(resultsButton!);

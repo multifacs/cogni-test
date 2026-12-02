@@ -25,6 +25,10 @@
 	let printScreenPressed = $state(false);
 	let printScreenTimeout: ReturnType<typeof setTimeout> | undefined;
 	const surveyCompleted = $derived(flowProgress(fullFlow, data.profileSurvey ?? null).done);
+	const sessions = $derived([
+		...data.activeSessions.map((session) => ({ kind: 'active' as const, session })),
+		...data.completedSessions.map((session) => ({ kind: 'completed' as const, session }))
+	]);
 
 	const headerContext = getContext<{ value: string; devAction: DevAction }>('headerText');
 	let timerError = $state(false);
@@ -228,10 +232,10 @@
 					</p>
 				</div>
 			{:else}
-				<!-- Completed sessions -->
-				{#if data.completedSessions.length > 0}
-					<div class="grid w-full grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-						{#each data.completedSessions as session (session.gtoSessionId)}
+				<div class="mx-auto flex w-full max-w-3xl flex-col gap-4">
+					{#each sessions as item (item.session.gtoSessionId)}
+						{#if item.kind === 'completed'}
+							{@const session = item.session}
 							{@const ss = getStatusStyle(session.status)}
 							<div
 								class="glass-card flex min-w-0 flex-col gap-3 border border-(--main-accent-color)/15 p-4"
@@ -271,13 +275,8 @@
 									{m.gto_view_results()}
 								</Button>
 							</div>
-						{/each}
-					</div>
-				{/if}
-				<!-- Active sessions -->
-				{#if data.activeSessions.length > 0}
-					<div class="mx-auto grid w-full max-w-3xl grid-cols-1 gap-4">
-						{#each data.activeSessions as session (session.gtoSessionId)}
+						{:else}
+							{@const session = item.session}
 							{@const ss = getStatusStyle(session.status)}
 							{@const progress = session.currentTestIndex}
 							{@const total = GTO_TEST_ORDER.length}
@@ -530,9 +529,9 @@
 									{/if}
 								</section>
 							</div>
-						{/each}
-					</div>
-				{/if}
+						{/if}
+					{/each}
+				</div>
 			{/if}
 		{/if}
 	</div>
