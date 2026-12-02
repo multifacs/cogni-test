@@ -8,6 +8,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import DateInput from '$lib/components/ui/login-form/DateInput.svelte';
 	import TextInput from '$lib/components/ui/login-form/TextInput.svelte';
+	import LocaleSwitcher from '$lib/components/ui/LocaleSwitcher.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 
 	let { form, data } = $props();
@@ -47,6 +48,11 @@
 </script>
 
 <div class="login-wrapper">
+	<!-- Логин живёт вне группы (app), поэтому Header с LocaleSwitcher сюда не
+	     рендерится — ставим компактный свитчер в правый верхний угол. -->
+	<div class="locale-corner">
+		<LocaleSwitcher />
+	</div>
 	<div class="login-card">
 		<div class="flex items-center gap-4 text-center sm:flex-col">
 			<img src="/logo.svg" class="h-auto w-8 sm:w-14" alt="Cogni-Test logo" />
@@ -60,7 +66,11 @@
 
 		<form class="login-form" method="POST" action="?/login" use:enhance>
 			{#if page.url.searchParams.has('returnTo')}
-				<input type="hidden" name="returnTo" value={page.url.searchParams.get('returnTo')} />
+				<input
+					type="hidden"
+					name="returnTo"
+					value={page.url.searchParams.get('returnTo')}
+				/>
 			{/if}
 			{#if page.url.searchParams.has('ai')}
 				<!-- action="?/login" затирает query-строку: передаём ИИ-флаг через форму -->
@@ -135,7 +145,9 @@
 				<p class="server-error" role="alert">{form.message}</p>
 			{/if}
 
-			<Button type="submit" color="green" disabled={isSubmitDisabled()}>{m.login_submit()}</Button>
+			<Button type="submit" color="green" disabled={isSubmitDisabled()}
+				>{m.login_submit()}</Button
+			>
 		</form>
 	</div>
 </div>
@@ -150,6 +162,14 @@
 		align-items: center;
 		justify-content: center;
 		padding: 1rem;
+	}
+
+	.locale-corner {
+		position: absolute;
+		top: 0.75rem;
+		right: 0.75rem;
+		z-index: 2;
+		color: var(--main-text-color, inherit);
 	}
 
 	.login-card {
