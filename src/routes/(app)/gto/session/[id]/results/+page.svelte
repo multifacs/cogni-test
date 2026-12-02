@@ -2,11 +2,12 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import type { PageProps } from './$types';
 	import { getContext, onMount } from 'svelte';
-	import { buildCertificateData } from '$lib/certificate/certificate-data';
+	import { buildCertificateData, type CertificateLocale } from '$lib/certificate/certificate-data';
 	import { localeTag } from '$lib/i18n/format';
 	import { downloadCertificatePdf } from '$lib/certificate/generate';
 	import { certificateReadiness } from '$lib/certificate/readiness';
 	import { verdictLabel } from '$lib/i18n/gto-verdict';
+	import { getLocale } from '$lib/paraglide/runtime.js';
 	import * as msg from '$lib/paraglide/messages.js';
 	import type { SimpleTestMetrics } from '$lib/server/db/controllers/gto';
 
@@ -56,11 +57,16 @@
 		generatingCertificate = true;
 		certificateError = null;
 		try {
-			const certificateData = buildCertificateData({
-				gtoId: data.gtoId,
-				firstname: m.firstname,
-				verdict
-			});
+			// EN-локаль — машинный черновик с дисклеймером; RU — официальный бланк
+			const locale: CertificateLocale = getLocale() === 'en' ? 'en' : 'ru';
+			const certificateData = buildCertificateData(
+				{
+					gtoId: data.gtoId,
+					firstname: m.firstname,
+					verdict
+				},
+				locale
+			);
 			await downloadCertificatePdf(certificateData);
 		} catch {
 			certificateError = msg.gres_certificate_failed();

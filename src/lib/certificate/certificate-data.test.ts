@@ -61,6 +61,44 @@ describe('buildCertificateData', () => {
 	});
 });
 
+describe('buildCertificateData: EN-черновик (машинный перевод)', () => {
+	test('EN-бланк переводит тексты и добавляет дисклеймер', () => {
+		const data = buildCertificateData(makeInput(), 'en');
+		expect(data.headline).toBe('CERTIFICATE');
+		expect(data.number).toBe('No. 0006');
+		expect(data.name).toBe('Дмитрий');
+		expect(data.verdictLine).toContain('SILVER');
+		expect(data.verdictLine).not.toContain('СЕРЕБРЯНЫМ');
+		expect(data.orgLine).toBe('(GTO-M)');
+		expect(data.disclaimer).toMatch(/machine translation/i);
+	});
+
+	test('RU — официальный бланк, без дисклеймера', () => {
+		const data = buildCertificateData(makeInput());
+		expect(data.headline).toBe('СЕРТИФИКАТ');
+		expect(data.disclaimer).toBeUndefined();
+	});
+
+	test('все вердикты имеют EN-формулировку', () => {
+		for (const verdict of ['ЗОЛОТО', 'СЕРЕБРО', 'БРОНЗА', 'УЧАСТНИК'] as const) {
+			const line = buildCertificateData(makeInput({ verdict }), 'en').verdictLine;
+			expect(line.length).toBeGreaterThan(0);
+			expect(line).not.toMatch(/[А-Яа-яЁё]/);
+		}
+	});
+
+	test('SVG EN-бланка содержит дисклеймер мелким кеглем', () => {
+		const svg = buildCertificateSvg(buildCertificateData(makeInput(), 'en'));
+		expect(svg).toContain('Machine translation');
+		expect(svg).toContain('font-size="11"');
+	});
+
+	test('SVG RU-бланка не содержит дисклеймера', () => {
+		const svg = buildCertificateSvg(buildCertificateData(makeInput()));
+		expect(svg).not.toContain('Machine translation');
+	});
+});
+
 describe('buildCertificateSvg', () => {
 	test('A4 landscape в px: соотношение сторон 297/210', () => {
 		const svg = buildCertificateSvg(buildCertificateData(makeInput()));

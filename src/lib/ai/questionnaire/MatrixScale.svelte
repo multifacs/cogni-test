@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { MATRIX_SCALE } from '$lib/ai/questionnaire/questions';
+	import { aiSurveyLabel } from './i18n';
 	import type {
 		AiSurveyAnswerValue,
 		MatrixAnswer,
@@ -26,7 +27,7 @@
 
 	/** Короткая подпись опции: '1'..'5' и «Затрудняюсь» для развёрнутой. */
 	function scaleLabel(scale: string): string {
-		return scale.length === 1 ? scale : 'Затрудняюсь';
+		return scale.length === 1 ? scale : aiSurveyLabel('Затрудняюсь');
 	}
 
 	function choose(row: string, scale: string): void {
@@ -37,8 +38,8 @@
 <div class="matrix">
 	{#each question.rows as row (row)}
 		<div class="matrix-row">
-			<span class="row-text">{row}</span>
-			<div class="options" role="radiogroup" aria-label={row}>
+			<span class="row-text">{aiSurveyLabel(row)}</span>
+			<div class="options" role="radiogroup" aria-label={aiSurveyLabel(row)}>
 				{#each MATRIX_SCALE as scale (scale)}
 					<label class="option">
 						<input
@@ -46,7 +47,7 @@
 							name={`${question.id}: ${row}`}
 							checked={answer?.[row] === scale}
 							onchange={() => choose(row, scale)}
-							aria-label={`${row} — ${scale}`}
+							aria-label={`${aiSurveyLabel(row)} — ${aiSurveyLabel(scale)}`}
 						/>
 						<span class="option-label">{scaleLabel(scale)}</span>
 					</label>

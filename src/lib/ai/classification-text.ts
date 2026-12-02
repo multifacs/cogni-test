@@ -5,6 +5,7 @@
  * ВАЖНО: модуль импортируется и клиентом (задача 3.3 UI) — никаких
  * server-only импортов здесь быть не должно.
  */
+import { getLocale } from '$lib/paraglide/runtime.js';
 
 /**
  * Лимиты теста «Классификация» — единственный источник правды.
@@ -26,6 +27,43 @@ export const CLASSIFICATION_TEXT = `Облачным летним утром п�
 
 /** Инструкция к пересказу (экспортируется для единства источника с задачей 3.3 UI). */
 export const RETELLING_INSTRUCTION = 'Перескажите прочитанный текст, используя от 5 до 7 слов:';
+
+// ─── EN-черновики (МАШИННЫЙ ПЕРЕВОД, требует ревью методиста) ─────────
+//
+// RU-константы выше — исследовательский стимул и wire-источник (issue #105),
+// НЕ переформулируются. EN-варианты — display-only: подключаются геттерами
+// classificationText()/classificationInstruction()/retellingInstruction()
+// по текущей локали; в БД попадают слова участника как есть.
+
+/** EN-стимульный текст (машинный перевод). */
+export const CLASSIFICATION_TEXT_EN = `On a cloudy summer morning a shepherd was watching a flock of sheep. When the sun came out from behind the clouds, the shepherd's gaze fell on a malachite box, shimmering with rays of light, in the grass. Surprisingly, in such a heavy box there lay a small amber bead.`;
+
+/** EN-инструкция к заданию (машинный перевод). */
+export const CLASSIFICATION_INSTRUCTION_EN = `In the text below, find as many groups of words as possible that share a common feature. Write down the groups of words and the feature that unites them.
+For example: Under the bright sun, the children played with a ball.
+Answer: ball, sun — round.`;
+
+/** EN-инструкция к пересказу (машинный перевод). */
+export const RETELLING_INSTRUCTION_EN = 'Retell the text you have read using from 5 to 7 words:';
+
+/** Дисклеймер машинного перевода — рендерится рядом с EN-стимулом. */
+export const CLASSIFICATION_MACHINE_TRANSLATION_DISCLAIMER =
+	'This is a machine translation of the original Russian text; the Russian version is the authoritative one.';
+
+/** Стимульный текст текущей локали (EN — машинный черновик). */
+export function classificationText(): string {
+	return getLocale() === 'en' ? CLASSIFICATION_TEXT_EN : CLASSIFICATION_TEXT;
+}
+
+/** Инструкция к заданию текущей локали (EN — машинный черновик). */
+export function classificationInstruction(): string {
+	return getLocale() === 'en' ? CLASSIFICATION_INSTRUCTION_EN : CLASSIFICATION_INSTRUCTION;
+}
+
+/** Инструкция к пересказу текущей локали (EN — машинный черновик). */
+export function retellingInstruction(): string {
+	return getLocale() === 'en' ? RETELLING_INSTRUCTION_EN : RETELLING_INSTRUCTION;
+}
 
 /** Внешняя пунктуация, срезаемая с краёв токена. Дефис внутри слова — НЕ срезается. */
 const OUTER_PUNCTUATION = '.,!?;:«»"()\'—…';
