@@ -3,7 +3,7 @@ import { AI_SURVEY_PASSED_PERCENT } from '$lib/ai/questionnaire/types';
 import { getAiSurveyProgress } from '$lib/server/db/controllers/ai-survey';
 import { hasCompletedClassification } from '$lib/server/db/controllers/classification';
 import { getTestSessionCounts } from '$lib/server/db/controllers/test';
-import { tests } from '$lib/tests';
+import { ageTests } from '$lib/tests';
 import { fullFlow } from '../questionary/flows';
 import * as m from '$lib/paraglide/messages.js';
 import type { PageServerLoad } from './$types';
@@ -51,10 +51,9 @@ export const load: PageServerLoad = async ({ cookies, parent }) => {
 	const aiProgress = await getAiSurveyProgress(userId);
 	const aiDone = aiProgress.percent >= AI_SURVEY_PASSED_PERCENT;
 
-	// Этап «Тесты»: все 6 видимых диагностических тестов (НЕ TEST_ORDER)
-	const visibleTests = tests.filter((t) => !t.hidden);
+	// Этап «Тесты»: все тесты диагностической серии
 	const testSessionCounts = await getTestSessionCounts(userId);
-	const testsDone = visibleTests.every((t) => (testSessionCounts[t.name] ?? 0) > 0);
+	const testsDone = ageTests.every((t) => (testSessionCounts[t.name] ?? 0) > 0);
 
 	// Этап «Классификация»: выполнен при наличии пересказа в любой попытке
 	// (контракт hasCompletedClassification; страница теста при этом поддерживает

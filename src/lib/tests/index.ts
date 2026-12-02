@@ -134,7 +134,7 @@ export const testRegistry: Record<string, TestData & TestLoader> = Object.fromEn
  * even those that live under /exercises/ (e.g. ravenMatrices).
  * Maps each test type to its playground route prefix.
  */
-export const GTO_TEST_ORDER: { type: string; route: string }[] = [
+export const GTO_TEST_ORDER = [
 	{ type: 'stroop', route: `/exercises/${trainerTestSlug('stroop')}` },
 	{ type: 'math', route: `/exercises/${trainerTestSlug('math')}` },
 	{ type: 'munsterberg', route: `/exercises/${trainerTestSlug('munsterberg')}` },
@@ -142,7 +142,16 @@ export const GTO_TEST_ORDER: { type: string; route: string }[] = [
 	{ type: 'memory', route: `/exercises/${trainerTestSlug('memory')}` },
 	{ type: 'swallow', route: `/exercises/${trainerTestSlug('swallow')}` },
 	{ type: 'ravenMatrices', route: '/exercises/raven-matrices' }
-];
+] as const;
+
+export const ageTests: TestData[] = GTO_TEST_ORDER.map(
+	({ type }) =>
+		tests.find((test) => test.name === type) ?? {
+			name: type,
+			path: `/tests/${type}/about`,
+			img: '/exercises/raven-matrices.svg'
+		}
+);
 
 /**
  * Given a test type from the GTO battery, return the about page URL

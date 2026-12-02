@@ -3,11 +3,18 @@ import { filterWords } from '$lib/words';
 import { getLocale } from '$lib/paraglide/runtime';
 import { trainerTestSlug } from '$lib/cognitive/versions';
 import { error, redirect } from '@sveltejs/kit';
-import { testRegistry } from '$lib/tests';
+import { GTO_TEST_ORDER, testRegistry } from '$lib/tests';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, fetch, url }) => {
 	const slug = params.slug;
+	const diagnostic = GTO_TEST_ORDER.find(({ type }) => type === slug);
+	if (diagnostic) {
+		const query = new URLSearchParams(url?.searchParams);
+		if (!query.has('gtoSessionId')) query.set('age', '1');
+		const stage = query.has('gtoSessionId') ? 'about' : 'playground';
+		redirect(307, `${diagnostic.route}/${stage}?${query}`);
+	}
 	const test = testRegistry[slug];
 
 	if (!test) {

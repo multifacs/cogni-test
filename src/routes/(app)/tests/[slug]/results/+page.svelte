@@ -2,6 +2,9 @@
 	import AttemptScore from '$lib/components/charts/AttemptScore.svelte';
 	import { computeSessionScore, type AttemptLike } from '$lib/shared/session-score';
 	import AsyncView from '$lib/cognitive/AsyncView.svelte';
+	import CatalogResult from '$lib/cognitive/Result.svelte';
+	import { catalogInvalidReason } from '$lib/cognitive/tasks';
+	import type { StreamTrial } from '$lib/cognitive/stream';
 	import { isVersionedResult } from '$lib/cognitive/versions';
 	import Button from '$lib/components/ui/Button.svelte';
 	import type { TestResultMap } from '$lib/tests/types.js';
@@ -75,9 +78,11 @@
 				{:else if mergedResults.length != 0}
 					{#each mergedResults as result (result.sessionId)}
 						{@const skill = testRegistry[slug]?.user_metrics?.[0]}
-						{@const invalidReason = sessionInvalidReason(
-							result.attempts as Parameters<typeof sessionInvalidReason>[0]
-						)}
+						{@const catalogMeta = isVersionedResult(result) ? result.meta as Record<string, string> : null}
+						{@const catalogTrials = result.attempts as unknown as StreamTrial[]}
+						{@const invalidReason = catalogMeta
+							? catalogInvalidReason(catalogMeta.task, catalogTrials, catalogMeta)
+							: sessionInvalidReason(result.attempts as Parameters<typeof sessionInvalidReason>[0])}
 						<Card className="w-full p-1!">
 							<button
 								class={`flex w-full cursor-pointer items-center justify-between rounded-t-2xl px-4 py-3 transition-colors hover:bg-gray-100 ${openedSessionId != result.sessionId ? 'hover:rounded-b-2xl' : ''}`}
@@ -120,7 +125,9 @@
 								<AttemptScore
 									{skill}
 									score={!invalidReason && skill
-										? computeSessionScore(
+										? catalogMeta
+											? catalogMeta.score
+											: computeSessionScore(
 												slug,
 												result.attempts as AttemptLike[],
 												skill
@@ -144,7 +151,9 @@
 								</svg>
 							</button>
 
-							{#if openedSessionId === result.sessionId && Comp}
+							{#if openedSessionId === result.sessionId && catalogMeta}
+								<CatalogResult results={catalogTrials} meta={catalogMeta} />
+							{:else if openedSessionId === result.sessionId && Comp}
 								<div class="box-border flex flex-col items-center border-t p-2">
 									<Comp
 										testType={slug as keyof TestResultMap}

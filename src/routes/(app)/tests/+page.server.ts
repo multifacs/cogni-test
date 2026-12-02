@@ -1,4 +1,4 @@
-import { tests } from '$lib/tests';
+import { ageTests } from '$lib/tests';
 import { testTitle, testLabel } from '$lib/i18n/task-titles';
 
 // Import age-related helpers
@@ -27,12 +27,10 @@ export const load: PageServerLoad = async ({ cookies }) => {
 
 	// Default values for optional data
 	let predictedAge: number | null = null;
-	// Visible tests (exclude hidden ones like ravenMatrices which are only for GTO)
-	const visibleTests = tests.filter((t) => !t.hidden);
 
 	// If the user is not logged in, return minimal data
 	if (!userId) {
-		return { tests: visibleTests.map(withLocalizedText) };
+		return { tests: ageTests.map(withLocalizedText) };
 	}
 
 	// Fetch features used for age prediction
@@ -49,7 +47,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 
 	// Data returned here is available as `data` in +page.svelte
 	return {
-		tests: visibleTests.map(withLocalizedText),
+		tests: ageTests.map(withLocalizedText),
 		userId,
 		predictedAge,
 		testSessionCounts: await getTestSessionCounts(userId)

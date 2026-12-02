@@ -21,6 +21,7 @@ import { getLocale } from '$lib/paraglide/runtime';
 const NBSP = '\u00A0';
 
 const TEST_TITLES: Record<string, () => string> = {
+	ravenMatrices: m.exercise_title_raven_matrices,
 	stroop: m.test_title_stroop,
 	math: m.test_title_math,
 	munsterberg: m.test_title_munsterberg,

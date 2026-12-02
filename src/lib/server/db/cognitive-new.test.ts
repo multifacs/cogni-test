@@ -226,6 +226,30 @@ describe('versioned storage and daily training', () => {
 		expect(await getTestSessionCounts(u.id, undefined, 'trainer')).toEqual({ stroop: 1 });
 		expect(await getFeaturesFromDB(u.id)).toMatchObject({ stroop_var_attempt_time: 0.25 });
 	});
+	it('uses diagnostic 2.0 answers for the age model without counting training results', async () => {
+		const u = await newUser();
+		const engine = new StreamEngine('stroop', 'diagnostic-stroop');
+		let now = 0;
+		for (const duration of engine.durations) {
+			engine.start(now);
+			engine.answer(engine.stimulus!.expected, now + 500);
+			engine.answer(engine.stimulus!.expected, now + 2000);
+			now += duration;
+			engine.tick(now);
+		}
+		const payload = engine.payload();
+		expect(payload.meta.completed).toBe('true');
+		await postResult(payload, 'stroop', u.id, 'diagnostic-stroop', 'age');
+		await postResult(payload, 'stroop', u.id, 'diagnostic-stroop', 'age');
+		await postResult(payload, 'stroop', u.id, 'standalone-stroop');
+
+		expect(await getTestSessionCounts(u.id)).toEqual({ stroop: 1 });
+		expect(await getTestSessionCounts(u.id, undefined, 'trainer')).toEqual({ stroop: 1 });
+		expect((await getResults('stroop', u.id, 'age')).map((run) => run.sessionId)).toEqual([
+			'diagnostic-stroop'
+		]);
+		expect(await getFeaturesFromDB(u.id)).toMatchObject({ stroop_var_attempt_time: 0.25 });
+	});
 	it('writes to new tables and recomputes scores instead of trusting client metadata', async () => {
 		const u = await newUser();
 		const payload = mathRun();

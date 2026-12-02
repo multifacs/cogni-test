@@ -229,6 +229,27 @@ describe('exercises playground — await-before-navigate контракт onSend
 		expect(navMocks.goto).toHaveBeenCalledWith('/exercises/raven-matrices/results');
 	});
 
+	it('saves diagnostics before advancing the series and reuses the attempt ID on retry', async () => {
+		navMocks.url.searchParams = new URLSearchParams('age=1&from=ai');
+		fetchMock.mockImplementationOnce(async () => failedResponse());
+		await mountPage({ slug: 'raven-matrices' });
+
+		await userEvent.click(page.getByTestId('stub-full-run'));
+		const retry = page.getByRole('button', { name: 'Повторить сохранение' });
+		await expect.element(retry).toBeVisible();
+		const save = postCall(0);
+		expect(save.url).toBe('/tests/ravenMatrices/playground');
+		expect(save.body.action).toBe('save-age-result');
+		expect(navMocks.goto).not.toHaveBeenCalled();
+
+		await userEvent.click(retry);
+		await expect.poll(() => navMocks.goto.mock.calls[0]?.[0]).toBe(
+			'/tests/ravenMatrices/results?from=ai'
+		);
+		expect(postCall(1)).toEqual(save);
+		expect(enqueueAttempt).not.toHaveBeenCalled();
+	});
+
 	it('(b) rhythm: POST fail → enqueueAttempt(slug, {sessionId, results}) → goto(results)', async () => {
 		fetchMock.mockImplementation(async () => failedResponse());
 

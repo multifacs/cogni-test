@@ -1,6 +1,6 @@
 import { getResults } from '$lib/server/db/controllers/result.js';
 import { getTestSessionCounts } from '$lib/server/db/controllers/test.js';
-import { tests } from '$lib/tests';
+import { ageTests } from '$lib/tests';
 import { redirect } from '@sveltejs/kit';
 import type { TestResultMap } from '$lib/tests/types';
 import type { PageServerLoad } from './$types';
@@ -17,9 +17,8 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 		return { results };
 	}
 
-	const visibleTests = tests.filter((t) => !t.hidden);
 	const testSessionCounts = await getTestSessionCounts(userId);
-	const allTestsDone = visibleTests.every((t) => (testSessionCounts[t.name] ?? 0) > 0);
+	const allTestsDone = ageTests.every((t) => (testSessionCounts[t.name] ?? 0) > 0);
 
 	if (!allTestsDone || cookies.get('ai_flow_done') === '1') {
 		const results = await getResults(slug, userId, 'age');

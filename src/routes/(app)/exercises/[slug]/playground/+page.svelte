@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { interactionFeedback } from '$lib/cognitive/interaction-feedback';
 	import { trainerTestType } from '$lib/cognitive/versions';
+	import { withFromAi } from '$lib/ai/flow';
+	import { completeTest } from '$lib/stores/streaming.svelte';
+	import { GTO_TEST_ORDER } from '$lib/tests';
 	import AttemptExit from '$lib/components/ui/AttemptExit.svelte';
 	import {
 		readRequiredAttempt,
@@ -45,17 +48,26 @@
 	const gtoSessionId = $derived(page.url.searchParams.get('gtoSessionId') ?? undefined);
 
 	const daily = $derived(page.url.searchParams.get('daily'));
+	const ageTest = $derived(
+		page.url.searchParams.get('age') === '1' && !gtoSessionId && !daily
+			? GTO_TEST_ORDER.find(({ route }) => route === `/exercises/${slug}`)?.type
+			: undefined
+	);
 	const required = $derived(
-		Boolean(gtoSessionId || daily || recovered || slug === 'word-morphing')
+		Boolean(gtoSessionId || daily || ageTest || recovered || slug === 'word-morphing')
 	);
 	const canLeaveDuringWait = $derived(waitingForRecall && !gtoSessionId && !daily);
 	const attemptKey = $derived(
-		`pending-required:${data.user?.id ?? ''}:exercises:${gtoSessionId ?? daily ?? ''}:${slug}`
+		`pending-required:${data.user?.id ?? ''}:exercises:${gtoSessionId ?? daily ?? (ageTest ? 'age' : '')}:${slug}`
 	);
 	import type { PathnameWithSearchOrHash } from '$app/types';
 	import { resolve } from '$app/paths';
 	const backUrl = $derived(
-		resolve(`/exercises/${slug}/about` satisfies PathnameWithSearchOrHash)
+		resolve(
+			(ageTest
+				? withFromAi(`/tests/${ageTest}/about`, page.url)
+				: `/exercises/${slug}/about`) satisfies PathnameWithSearchOrHash
+		)
 	);
 
 	function resetAttempt() {
@@ -137,7 +149,7 @@
 		// (the 7th GTO test) in DEV mode. The cleanup resets it on unmount/slug
 		// change so the button never leaks to other pages. Offline tolerance:
 		// isDevMode undefined → no registration, no errors.
-		if (data.isDevMode && !gtoSessionId && slug === 'raven-matrices') {
+		if (data.isDevMode && !gtoSessionId && !ageTest && slug === 'raven-matrices') {
 			if (headerContext) {
 				headerContext.devAction = { label: 'Автопрохождение', onclick: runAutoplay };
 			}
@@ -197,6 +209,23 @@
 					// All tests done — go to words page
 					goto(resolve(`/gto/session/${gtoSessionId}/words`));
 				}
+			} else if (ageTest) {
+				const response = await fetch(`/tests/${ageTest}/playground`, {
+					method: 'POST',
+					body: JSON.stringify({
+						action: 'save-age-result',
+						results,
+						sessionId: pendingSessionId
+					}),
+					headers: { 'Content-Type': 'application/json' }
+				});
+				if (!response.ok) {
+					saveError = true;
+					return;
+				}
+				allowExit();
+				completeTest(ageTest);
+				goto(resolve(withFromAi(`/tests/${ageTest}/results`, page.url)));
 			} else {
 				let response: Response | undefined;
 				try {

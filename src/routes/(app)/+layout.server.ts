@@ -5,7 +5,7 @@ import { redirect } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
 import type { InsertProfileSurvey, SelectProfileSurvey } from '$lib/server/db/schema';
 import { getProfileSurvey } from '$lib/server/db/controllers/survey';
-import { tests } from '$lib/tests';
+import { ageTests } from '$lib/tests';
 import { getTestSessionCounts } from '$lib/server/db/controllers/test';
 import { env } from '$env/dynamic/private';
 
@@ -25,10 +25,9 @@ export const load: LayoutServerLoad = async ({ cookies, url }) => {
 
 	// Kinda repeats logic from the load in /tests route
 	// here we gonna use it to check if user has unfinished tests and disallow access to most of the pages
-	const visibleTests = tests.filter((t) => !t.hidden);
 	const testSessionCounts = await getTestSessionCounts(userId);
 
-	const hasUnfinishedTests = visibleTests.some((test) => !testSessionCounts[test.name]);
+	const hasUnfinishedTests = ageTests.some((test) => !testSessionCounts[test.name]);
 	const loggedInAdmin = cookies.get('logged_in_admin'); // logged in admins should be able to access all pages
 
 	const undiagnosed = hasUnfinishedTests && !loggedInAdmin;

@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { tests } from '$lib/tests';
+import { ageTests } from '$lib/tests';
 import { testTitle } from '$lib/i18n/task-titles';
 import { getCognitiveProfile } from '$lib/server/db/controllers/cognitive';
 import { getMetricScores, getRecommendations } from '$lib/shared/metrics';
@@ -14,10 +14,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		redirect(307, '/');
 	}
 
-	const visibleTests = tests.filter((t) => !t.hidden);
 	const testSessionCounts = await getTestSessionCounts(userId);
 
-	const hasUnfinishedTests = visibleTests.some((test) => !testSessionCounts[test.name]);
+	const hasUnfinishedTests = ageTests.some((test) => !testSessionCounts[test.name]);
 	const loggedInAdmin = cookies.get('logged_in_admin'); // logged in admins should be able to access all pages
 
 	const [adminScores, profile] = await Promise.all([
@@ -27,8 +26,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 	// Рекомендации — по АДМИНСКИМ скорам (полный профиль), как и /metrics.
 	let recommendations = getRecommendations(adminScores);
 	if (recommendations.length === 0) {
-		recommendations = tests
-			.filter((t) => !t.hidden)
+		recommendations = [...ageTests]
 			.sort(() => 0.5 - Math.random())
 			.slice(0, 3)
 			.map((t) => ({
