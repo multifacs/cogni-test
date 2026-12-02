@@ -132,7 +132,10 @@
 />
 <svelte:document onvisibilitychange={() => (documentVisible = !document.hidden)} />
 
-<main class="main flex flex-col items-center overflow-auto px-3 py-4 sm:p-6 lg:justify-center-safe">
+<main
+	class="main flex flex-col items-center overflow-auto px-3 py-4 sm:p-6 lg:justify-center-safe"
+	class:justify-center-safe={!data.profileSurvey?.gtoId}
+>
 	<div class="mx-auto flex w-full max-w-6xl flex-col gap-4 lg:shrink-0">
 		{#if !data.profileSurvey?.gtoId}
 			<div
