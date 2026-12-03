@@ -15,7 +15,7 @@
 
 	let { data } = $props();
 
-	let testSessionCounts: Record<string, number> = $state(data.testSessionCounts ?? {});
+	const testSessionCounts = $derived(data.testSessionCounts ?? {});
 	const headerContext = getContext<{ value: string }>('headerText');
 	const fromAi = $derived(page.url.searchParams.get('from') === 'ai');
 
@@ -75,19 +75,6 @@
 					{testSessionCounts}
 				/>
 			{/each}
-			{#each data.legacyTests ?? [] as { name, title, path, label, img } (name)}
-				{@const canonicalTitle = label?.trim()}
-				<ExerciseCard
-					showSpeedBadge={false}
-					{name}
-					title={canonicalTitle || title}
-					path={withFromAi(path, page.url)}
-					label={`${canonicalTitle ? title : ''} (Legacy)`.trim()}
-					{img}
-					{testSessionCounts}
-				/>
-			{/each}
-
 		</div>
 	</div>
 </main>

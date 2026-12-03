@@ -2,6 +2,8 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { getUserById } from '$lib/server/db';
 import { getProfileSurvey } from '$lib/server/db/controllers/survey';
 import { getTestSessionCounts } from '$lib/server/db/controllers/test';
+import { getActiveGtoSessionsForUser } from '$lib/server/db/controllers/gto';
+import { ageTests } from '$lib/tests';
 import { env } from '$env/dynamic/private';
 import type { LayoutServerData, LayoutServerLoad } from './$types';
 
@@ -44,6 +46,10 @@ vi.mock('$lib/server/db/controllers/test', () => ({
 	getTestSessionCounts: vi.fn()
 }));
 
+vi.mock('$lib/server/db/controllers/gto', () => ({
+	getActiveGtoSessionsForUser: vi.fn()
+}));
+
 vi.mock('$env/dynamic/private', () => ({
 	env: { MODE: 'PROD' }
 }));
@@ -71,6 +77,7 @@ describe('(app) layout server load', () => {
 			sex: 'male'
 		});
 		vi.mocked(getProfileSurvey).mockResolvedValue(null);
+		vi.mocked(getActiveGtoSessionsForUser).mockResolvedValue([]);
 	});
 
 	it.each(['/gto', '/en/gto'])('allows undiagnosed users to access %s', async (path) => {
@@ -83,6 +90,47 @@ describe('(app) layout server load', () => {
 		expect(result).toBeDefined();
 		expect(result.undiagnosed).toBe(true);
 		expect(result.allowedPaths).toContain('/gto');
+	});
+
+	it.each(['/exercises', '/en/exercises', '/exercises/math/about', '/materials', '/metrics'])(
+		'blocks %s until the last required 2.0 test is completed',
+		async (path) => {
+			const { load } = await import('./+layout.server');
+			const counts = Object.fromEntries(ageTests.map(({ name }) => [name, 1]));
+			vi.mocked(getTestSessionCounts).mockResolvedValue({ ...counts, ravenMatrices: 0 });
+			await expect(load(makeEvent(path, { userId: 'user-1' }))).rejects.toMatchObject({
+				status: 307,
+				location: '/'
+			});
+			vi.mocked(getTestSessionCounts).mockResolvedValue(counts);
+			await expect(load(makeEvent(path, { userId: 'user-1' }))).resolves.toMatchObject({
+				undiagnosed: false
+			});
+		}
+	);
+
+	it('allows the diagnostic flow and the participant’s GTO step while the trainer is locked', async () => {
+		const { load } = await import('./+layout.server');
+		vi.mocked(getTestSessionCounts).mockResolvedValue({});
+		vi.mocked(getActiveGtoSessionsForUser).mockResolvedValue([{
+			gtoSessionId: 'gto-1', currentTestIndex: 1, status: 'active', hasCompletedTests: false,
+			name: 'GTO', gtoId: null, hasSubmittedWords: false, wordSetId: null,
+			wordSetSelectedAt: null, isMemorizingWords: false
+		}]);
+		const visit = (path: string) => load(makeEvent(path, { userId: 'user-1' }));
+		await expect(visit('/tests/math2/playground')).resolves.toMatchObject({ undiagnosed: true });
+		const step = await visit('/en/exercises/math/about?gtoSessionId=gto-1') as LayoutServerData;
+		expect(step.allowedPaths).not.toContain('/exercises');
+		await expect(visit('/exercises/math/playground?gtoSessionId=gto-1')).resolves.toMatchObject({
+			undiagnosed: true
+		});
+		for (const path of [
+			'/exercises/math/about?gtoSessionId=other',
+			'/exercises/math/results?gtoSessionId=gto-1',
+			'/exercises/munsterberg/playground?gtoSessionId=gto-1'
+		]) {
+			await expect(visit(path)).rejects.toMatchObject({ status: 307, location: '/' });
+		}
 	});
 
 	it('does NOT redirect undiagnosed user to / when accessing /questionary', async () => {

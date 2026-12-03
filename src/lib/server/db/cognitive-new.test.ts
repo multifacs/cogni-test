@@ -143,8 +143,13 @@ describe('versioned storage and daily training', () => {
 			where: (fields, { eq }) => eq(fields.id, saved.sessionId)
 		});
 		expect(row?.gtoSessionId).toBe('gto-v2');
-		expect(await getResults('math', u.id, 'age')).toEqual([]);
-		expect(await getResults('math', u.id, 'trainer')).toHaveLength(1);
+		expect((await getResults('math', u.id, 'age')).map((run) => run.sessionId)).toEqual([
+			saved.sessionId
+		]);
+		expect((await getResults('math', u.id, 'trainer')).map((run) => run.sessionId)).toEqual([
+			saved.sessionId
+		]);
+		expect(await getTestSessionCounts(u.id)).toEqual({ math: 1 });
 		expect((await getGtoSessionMetrics('gto-v2'))[0]).toMatchObject({
 			email: null,
 			math: { accuracy: 1, meanTime: 700 }
@@ -185,6 +190,14 @@ describe('versioned storage and daily training', () => {
 			});
 			expect(participant?.hasCompletedTests).toBe(true);
 			expect(await db.select().from(session).where(eq(session.gtoSessionId, 'gto-autoplay'))).toHaveLength(7);
+			expect(await getTestSessionCounts(u.id)).toEqual(
+				Object.fromEntries(GTO_TEST_ORDER.map(({ type }) => [type, 1]))
+			);
+			expect(await getFeaturesFromDB(u.id)).toEqual({
+				munster_mean_attempt_time: expect.any(Number),
+				stroop_var_attempt_time: expect.any(Number),
+				swallow_time_red: expect.any(Number)
+			});
 			env.MODE = 'PROD';
 			expect((await post({ action: 'generate-autoplay', testType: 'stroop' })).status).toBe(403);
 		} finally {
@@ -233,7 +246,7 @@ describe('versioned storage and daily training', () => {
 			payload.results
 		);
 	});
-	it('keeps the original age features and histories separate from newer trainer and GTO runs', async () => {
+	it('keeps historical age results and excludes legacy and incomplete attempts from progress', async () => {
 		const u = await newUser();
 		const stroop = [500, 1500].map((time, attempt) => ({
 			stage: 1,
@@ -267,11 +280,11 @@ describe('versioned storage and daily training', () => {
 		expect((await getResults('stroop', u.id, 'trainer')).map((run) => run.sessionId)).toEqual([
 			'trainer-stroop'
 		]);
-		expect(await getTestSessionCounts(u.id)).toEqual({ stroop: 1 });
+		expect(await getTestSessionCounts(u.id)).toEqual({});
 		expect(await getTestSessionCounts(u.id, undefined, 'trainer')).toEqual({ stroop: 1 });
 		expect(await getFeaturesFromDB(u.id)).toMatchObject({ stroop_var_attempt_time: 0.25 });
 	});
-	it('uses diagnostic 2.0 answers for the age model without counting training results', async () => {
+	it('uses completed 2.0 answers from diagnosis and training in the shared histories', async () => {
 		const u = await newUser();
 		const engine = new StreamEngine('stroop', 'diagnostic-stroop');
 		let now = 0;
@@ -288,11 +301,14 @@ describe('versioned storage and daily training', () => {
 		await postResult(payload, 'stroop', u.id, 'diagnostic-stroop', 'age');
 		await postResult(payload, 'stroop', u.id, 'standalone-stroop');
 
-		expect(await getTestSessionCounts(u.id)).toEqual({ stroop: 1 });
-		expect(await getTestSessionCounts(u.id, undefined, 'trainer')).toEqual({ stroop: 1 });
-		expect((await getResults('stroop', u.id, 'age')).map((run) => run.sessionId)).toEqual([
-			'diagnostic-stroop'
-		]);
+		expect(await getTestSessionCounts(u.id)).toEqual({ stroop: 2 });
+		expect(await getTestSessionCounts(u.id, undefined, 'trainer')).toEqual({ stroop: 2 });
+		for (const battery of ['age', 'trainer'] as const) {
+			expect((await getResults('stroop', u.id, battery)).map((run) => run.sessionId).sort()).toEqual([
+				'diagnostic-stroop',
+				'standalone-stroop'
+			]);
+		}
 		expect(await getFeaturesFromDB(u.id)).toMatchObject({ stroop_var_attempt_time: 0.25 });
 	});
 	it('writes to new tables and recomputes scores instead of trusting client metadata', async () => {

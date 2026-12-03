@@ -6,8 +6,9 @@ import { redirect } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
 import type { InsertProfileSurvey, SelectProfileSurvey } from '$lib/server/db/schema';
 import { getProfileSurvey } from '$lib/server/db/controllers/survey';
-import { ageTests } from '$lib/tests';
+import { ageTests, GTO_TEST_ORDER } from '$lib/tests';
 import { getTestSessionCounts } from '$lib/server/db/controllers/test';
+import { getActiveGtoSessionsForUser } from '$lib/server/db/controllers/gto';
 import { env } from '$env/dynamic/private';
 
 export const load: LayoutServerLoad = async ({ cookies, url }) => {
@@ -38,7 +39,6 @@ export const load: LayoutServerLoad = async ({ cookies, url }) => {
 	const allowedPaths = [
 		'/home',
 		'/tests',
-		'/exercises',
 		'/profile',
 		'/admin',
 		'/gto',
@@ -47,20 +47,24 @@ export const load: LayoutServerLoad = async ({ cookies, url }) => {
 	];
 	if (undiagnosed) {
 		const { pathname } = deLocalizeUrl(url);
-		let allowed = false;
-		for (const allowedPath of allowedPaths) {
-			// '/ai' требует точного match: голый startsWith('/ai') пропускал бы /aiX.
-			const isMatch =
-				allowedPath === '/ai'
-					? pathname === '/ai' || pathname.startsWith('/ai/')
-					: pathname.startsWith(allowedPath);
-			if (isMatch) {
-				allowed = true;
-				break;
-			}
-		}
-
-		if (!allowed) {
+		const allowed = allowedPaths.some(
+			(path) => pathname === path || pathname.startsWith(`${path}/`)
+		);
+		const gtoSessionId = url.searchParams.get('gtoSessionId');
+		const gtoTestIndex = GTO_TEST_ORDER.findIndex(
+			({ route }) => pathname === `${route}/about` || pathname === `${route}/playground`
+		);
+		const canPlayGtoExercise =
+			gtoSessionId &&
+			gtoTestIndex >= 0 &&
+			(await getActiveGtoSessionsForUser(userId)).some(
+				(participant) =>
+					participant.gtoSessionId === gtoSessionId &&
+					participant.status === 'active' &&
+					!participant.hasCompletedTests &&
+					gtoTestIndex <= participant.currentTestIndex
+			);
+		if (!allowed && !canPlayGtoExercise) {
 			redirect(307, '/');
 		}
 	}

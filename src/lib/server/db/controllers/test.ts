@@ -10,11 +10,14 @@ import { eq, inArray, sql, and, or, notInArray, isNull } from 'drizzle-orm';
 import { trainerTests } from '$lib/cognitive/versions';
 
 const isVersioned = sql`coalesce(json_extract(${session.meta}, '$.catalog_version'), '') = '1'`;
-const isDiagnostic = sql`coalesce(json_extract(${session.meta}, '$.battery'), '') = 'age'`;
-export const isTrainerResult = and(isVersioned, sql`not (${isDiagnostic})`);
-export const isAgeResult = and(
-	isNull(session.gtoSessionId),
-	or(sql`not (${isVersioned})`, isDiagnostic)
+const isCompletedV2 = and(
+	isVersioned,
+	sql`json_extract(${session.meta}, '$.completed') = 'true'`
+);
+export const isTrainerResult = isVersioned;
+export const isAgeResult = or(
+	isCompletedV2,
+	and(sql`not (${isVersioned})`, isNull(session.gtoSessionId))
 );
 
 export type Battery = 'age' | 'trainer';
@@ -49,11 +52,8 @@ export async function getTestSessionCounts(
 			and(
 				whereCondition,
 				battery === 'age'
-					? isAgeResult
-					: and(
-							sql`not (${isDiagnostic})`,
-							or(notInArray(session.testType, [...trainerTests]), isVersioned)
-						)
+					? isCompletedV2
+					: or(notInArray(session.testType, [...trainerTests]), isVersioned)
 			)
 		)
 		// Group results by test type so count(*) works per type

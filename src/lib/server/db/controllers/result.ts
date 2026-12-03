@@ -5,7 +5,7 @@ import { isAgeResult, isTrainerResult, type Battery } from './test';
 import { isCatalogType, sessionToTask } from '$lib/cognitive/tasks';
 import { validateStream, historicalSplitMeta } from '$lib/cognitive/validation';
 import type { StreamPayload } from '$lib/cognitive/stream';
-import { isAgeCatalogResult, trainerTests } from '$lib/cognitive/versions';
+import { isVersionedResult, trainerTests } from '$lib/cognitive/versions';
 import { readTrainerTrials, writeTrainerV2 } from '../trainer-v2';
 import { cognitiveTrialNew } from '../models/cognitive-new';
 import { protocolTrialNew } from '../models/cognitive-new';
@@ -432,5 +432,5 @@ export async function getLastResult(
 	userId: string
 ): Promise<SessionResult | null> {
 	const all = await getResults(sessionType, userId, 'age');
-	return all.find(isAgeCatalogResult) ?? all[0] ?? null;
+	return all.find(isVersionedResult) ?? all[0] ?? null;
 }
