@@ -62,5 +62,5 @@ jobs:
                   NETWORK_NAME: ${{ vars.NETWORK_NAME }}
               run: |
                   # Теперь все docker команды выполняются на удаленном сервере
-                  docker compose --profile ${{ env.PROFILE }} up -d --pull always --remove-orphans --force-recreate --wait --wait-timeout 30
+                  docker compose --profile ${{ env.PROFILE }} up -d --pull always --remove-orphans --force-recreate --wait --wait-timeout 75
                   docker image prune -f

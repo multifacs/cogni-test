@@ -46,5 +46,8 @@ COPY --from=builder /app/index.js ./
 
 EXPOSE 80
 
+HEALTHCHECK --interval=10s --timeout=4s --start-period=30s --retries=3 \
+    CMD ["node", "-e", "fetch('http://127.0.0.1:80/api/health', { redirect: 'manual', signal: AbortSignal.timeout(2500) }).then(response => { if (response.status !== 200) throw new Error('HTTP ' + response.status); }).catch(error => { console.error(error.cause?.code ?? error.message); process.exitCode = 1; })"]
+
 # Запускаем сервер
 CMD ["sh", "-c", "node index.js"]
