@@ -24,6 +24,8 @@ import { eq, and, asc, desc, sql, inArray, isNull } from 'drizzle-orm';
 import { computeRemainingMs, GTO_WORDS_COOLDOWN_MS } from '$lib/gto/words-cooldown';
 import { missingFieldLabels } from '$lib/survey-field-labels';
 import type { GtoVerdict } from '$lib/gto/norms';
+import { randomFromSeed, shuffle } from '$lib/exercises/protocol/generators';
+import { enLexicon } from '$lib/lexicon-en';
 
 export { missingFieldLabels as computeMissingSurveyFieldLabels };
 
@@ -541,7 +543,7 @@ export async function saveSubmittedWords(
 
 	if (participant.wordSetId) {
 		// Word set already assigned — score now
-		const { words: sessionWords, wordsEn } = await getWordSetVariants(participant.wordSetId);
+		const { words: sessionWords, wordsEn } = await getScorableWordSet(participant.wordSetId);
 		function normalize(w: string): string {
 			return w.toLowerCase().replace(/ё/g, 'е').trim();
 		}
@@ -599,7 +601,7 @@ export async function rescoreSubmittedWords(
 	}
 
 	const words: string[] = JSON.parse(participant.submittedWords);
-	const { words: sessionWords, wordsEn } = await getWordSetVariants(wordSetId);
+	const { words: sessionWords, wordsEn } = await getScorableWordSet(wordSetId);
 
 	function normalize(w: string): string {
 		return w.toLowerCase().replace(/ё/g, 'е').trim();
@@ -1274,7 +1276,7 @@ export type GtoWordSetListItem = {
 	setNumber: number;
 	/** RU-слова (wire, обязательны). */
 	words: string[];
-	/** Параллельный EN-контент; null — перевод не задан (EN-локаль видит RU). */
+	/** Параллельный EN-контент, заданный администратором. */
 	wordsEn: (string | null)[];
 	createdAt: string;
 };
@@ -1634,18 +1636,27 @@ export async function getWordSetVariants(
 	};
 }
 
-/**
- * Слова набора для показа участнику. locale 'en' → EN-вариант там, где задан
- * (пословный fallback на RU); иначе RU-слова (wire). Scoring использует
- * getWordSetVariants и принимает совпадение с любым из вариантов.
- */
+async function getScorableWordSet(wordSetId: string) {
+	const { words, wordsEn } = await getWordSetVariants(wordSetId);
+	const configured = wordsEn.map((word) => {
+		const trimmed = word?.trim();
+		return trimmed && !/\p{Script=Cyrillic}/u.test(trimmed) ? trimmed : null;
+	});
+	// The set ID keeps older RU-only sets stable across reloads and scoring.
+	if (configured.every((word) => word !== null)) return { words, wordsEn: configured };
+
+	const used = new Set(configured.flatMap((word) => (word ? [word.toLowerCase()] : [])));
+	const fallback = shuffle(enLexicon, randomFromSeed(wordSetId)).filter((word) => !used.has(word));
+	let next = 0;
+	return { words, wordsEn: configured.map((word) => word ?? fallback[next++]) };
+}
+
 export async function getWordSetWords(
 	wordSetId: string,
 	locale: 'ru' | 'en' = 'ru'
 ): Promise<string[]> {
-	const { words, wordsEn } = await getWordSetVariants(wordSetId);
-	if (locale !== 'en') return words;
-	return words.map((ru, i) => wordsEn[i] ?? ru);
+	if (locale === 'en') return (await getScorableWordSet(wordSetId)).wordsEn;
+	return (await getWordSetVariants(wordSetId)).words;
 }
 
 export function resolveParticipantGtoId(

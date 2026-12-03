@@ -2,6 +2,7 @@ import { redirect, error } from '@sveltejs/kit';
 import { exerciseRegistry } from '$lib/exercises';
 import { getSessionList } from '$lib/server/db/controllers/result';
 import { dailyNBackDomain } from '$lib/exercises/nback-stream/logic/generator';
+import { getPageLocale } from '$lib/i18n/page-locale';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, cookies, url }) => {
@@ -18,6 +19,8 @@ export const load: PageServerLoad = async ({ params, cookies, url }) => {
 	} catch {
 		error(404, 'test not found');
 	}
+
+	if (slug === 'memory') return { memoryLocale: getPageLocale(url) };
 
 	if (slug === 'nback-stream') {
 		const day = url.searchParams.get('daily');

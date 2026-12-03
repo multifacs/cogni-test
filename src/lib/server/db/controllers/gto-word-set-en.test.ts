@@ -1,6 +1,6 @@
 /**
  * Тесты параллельного EN-контента наборов слов ГТО (gto_word_set):
- * пары полей word1..word5 / word1_en..word5_en, display-fallback,
+ * пары полей word1..word5 / word1_en..word5_en, подстановка из EN-банка,
  * scoring против обоих вариантов, generate с EN-банком.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -113,9 +113,22 @@ describe('getWordSetWords locale display', () => {
 		expect(await getWordSetWords(id)).toEqual(RU_WORDS);
 	});
 
-	it('falls back to RU per position when EN variant is missing', async () => {
+	it('uses a stable English sequence when EN fields are missing', async () => {
 		const { id } = await createWordSet(RU_WORDS);
-		expect(await getWordSetWords(id, 'en')).toEqual(RU_WORDS);
+		const words = await getWordSetWords(id, 'en');
+		expect(words).toHaveLength(5);
+		expect(new Set(words).size).toBe(5);
+		expect(words.every((word) => /^[a-z]+$/.test(word))).toBe(true);
+		expect(await getWordSetWords(id, 'en')).toEqual(words);
+		expect(await getWordSetWords(id, 'ru')).toEqual(RU_WORDS);
+	});
+
+	it('keeps configured English positions even if other fields contain Cyrillic or are missing', async () => {
+		const { id } = await createWordSet(RU_WORDS, EN_WORDS);
+		await db.update(gtoWordSet).set({ word2En: 'море', word3En: null }).where(eq(gtoWordSet.id, id));
+		const words = await getWordSetWords(id, 'en');
+		expect(words).toEqual(['winter', expect.stringMatching(/^[a-z]+$/), expect.stringMatching(/^[a-z]+$/), 'moon', 'wind']);
+		expect(new Set(words).size).toBe(5);
 	});
 
 	it('getWordSetVariants returns both arrays', async () => {
@@ -138,8 +151,7 @@ describe('updateWordSet EN variant', () => {
 		const { id } = await createWordSet(RU_WORDS, EN_WORDS);
 		const updated = await updateWordSet(id, RU_WORDS, []);
 		expect(updated.wordsEn).toEqual([null, null, null, null, null]);
-		// display-fallback снова RU
-		expect(await getWordSetWords(id, 'en')).toEqual(RU_WORDS);
+		expect((await getWordSetWords(id, 'en')).every((word) => /^[a-z]+$/.test(word))).toBe(true);
 	});
 });
 
@@ -193,6 +205,14 @@ describe('scoring accepts RU and EN submissions', () => {
 		const { session } = await seedParticipant(id);
 		const result = await saveSubmittedWords(session.id, 'user-en-1', EN_WORDS);
 		expect(result.score).toBe(0);
+	});
+
+	it('scores the generated English words shown for a historical set', async () => {
+		const { id } = await createWordSet(RU_WORDS);
+		const { session } = await seedParticipant(id);
+		const displayed = await getWordSetWords(id, 'en');
+		expect((await saveSubmittedWords(session.id, 'user-en-1', displayed)).score).toBe(5);
+		expect(await rescoreSubmittedWords('part-en-1', id)).toBe(5);
 	});
 
 	it('normalization still applies (ё→е, case)', async () => {

@@ -13,7 +13,7 @@ import {
 import { env } from '$env/dynamic/private';
 import { redirect, fail } from '@sveltejs/kit';
 import { saveGtoId } from '$lib/server/gto/save-id';
-import { getLocale } from '$lib/paraglide/runtime';
+import { getPageLocale, localizePageHref } from '$lib/i18n/page-locale';
 
 export const load: PageServerLoad = async ({ cookies, url }) => {
 	const userId = cookies.get('user_id');
@@ -26,14 +26,14 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 	]);
 	const pending = activeSessions.find((entry) => entry.isMemorizingWords && entry.wordSetId);
 	const words = pending?.wordSetId
-		? await getWordSetWords(pending.wordSetId, getLocale() === 'en' ? 'en' : 'ru')
+		? await getWordSetWords(pending.wordSetId, getPageLocale(url))
 		: [];
 	const memorization = pending ? { sessionId: pending.gtoSessionId, words } : null;
 	return { activeSessions, completedSessions, wordSets, memorization, userId };
 };
 
 export const actions = {
-	finishMemorizing: async ({ cookies, request }) => {
+	finishMemorizing: async ({ cookies, request, url }) => {
 		const userId = cookies.get('user_id');
 		if (!userId) redirect(307, '/');
 		const data = await request.formData();
@@ -43,9 +43,9 @@ export const actions = {
 				memorizationError: m.gto_memorization_start_failed()
 			});
 		}
-		redirect(303, '/gto');
+		redirect(303, localizePageHref('/gto', url));
 	},
-	selectWordSet: async ({ cookies, request }) => {
+	selectWordSet: async ({ cookies, request, url }) => {
 		const userId = cookies.get('user_id');
 		if (!userId) redirect(307, '/');
 		const data = await request.formData();
@@ -58,7 +58,7 @@ export const actions = {
 		) {
 			return fail(400, { wordSetError: m.gto_wordset_save_failed(), sessionId });
 		}
-		redirect(303, '/gto');
+		redirect(303, localizePageHref('/gto', url));
 	},
 	shortenTimers: async ({ cookies }) => {
 		const userId = cookies.get('user_id');

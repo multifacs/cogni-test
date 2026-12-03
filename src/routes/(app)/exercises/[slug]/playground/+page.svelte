@@ -18,6 +18,7 @@
 	import { getContext, onDestroy, type Component as ComponentType } from 'svelte';
 	import { exerciseRegistry, EXERCISE_SLUG_TO_TEST_TYPE } from '$lib/exercises';
 	import { exerciseTitle } from '$lib/i18n/task-titles';
+	import { localizePageHref } from '$lib/i18n/page-locale';
 	import type { DevAction } from '$lib/types/header-action';
 	import { generate } from 'short-uuid';
 	import { enqueueAttempt, flushQueue } from '$lib/client/offline-queue';
@@ -209,10 +210,10 @@
 
 				if (result.nextTestUrl) {
 					// Navigate to next test's about page in GTO sequence
-					goto(result.nextTestUrl);
+					goto(localizePageHref(result.nextTestUrl, page.url));
 				} else {
 					// All tests done — go to words page
-					goto(resolve(`/gto/session/${gtoSessionId}/words`));
+					goto(localizePageHref(resolve(`/gto/session/${gtoSessionId}/words`), page.url));
 				}
 			} else if (ageTest) {
 				const response = await fetch(`/tests/${ageTest}/playground`, {

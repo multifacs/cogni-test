@@ -11,19 +11,26 @@
 	import catalog from './catalog.json';
 	import { StreamEngine, isStreamType, type StreamPayload } from './stream';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
+	import { enLexiconVersion } from '$lib/lexicon-en';
+	import { lexiconVersion } from '$lib/lexicon';
 	let {
 		data,
 		gameEnd,
 		sendResults
 	}: {
-		data: { slug: string };
+		data: { slug: string; memoryLocale?: 'ru' | 'en' };
 		gameEnd: () => void;
 		sendResults: (payload: StreamPayload) => void | Promise<void>;
 	} = $props();
 	const type = $derived(
 		data.slug === 'emoji' ? 'nback-stream' : isStreamType(data.slug) ? data.slug : 'math'
 	);
-	const definition = $derived(catalog.tasks.find((t) => t.id === type));
+	const memoryMessages = $derived({ locale: data.memoryLocale });
+	const title = $derived(
+		type === 'memory'
+			? m.test_title_memory({}, memoryMessages)
+			: catalog.tasks.find((task) => task.id === type)?.title
+	);
 	let engine = $state.raw<StreamEngine | null>(null);
 	let revision = $state(0);
 	let now = $state(0);
@@ -61,11 +68,18 @@
 		}
 	}
 	function start() {
+		const memoryLexiconVersion =
+			data.memoryLocale === 'en'
+				? enLexiconVersion
+				: data.memoryLocale === 'ru'
+					? lexiconVersion
+					: undefined;
 		engine ??= new StreamEngine(
 			type,
 			Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
 			n,
-			material
+			material,
+			{ memoryLexiconVersion }
 		);
 		engine.start(performance.now());
 		update();
@@ -77,7 +91,11 @@
 
 	function responseLabel(option: string) {
 		if (type === 'math') return option === 'Да' ? m.qtype_yes() : m.qtype_no();
-		if (type === 'memory') return option === 'Было' ? m.stream_memory_seen() : m.stream_memory_unseen();
+		if (type === 'memory') {
+			return option === 'Было'
+				? m.stream_memory_seen({}, memoryMessages)
+				: m.stream_memory_unseen({}, memoryMessages);
+		}
 		return option;
 	}
 
@@ -140,10 +158,10 @@
 {:else}
 	<section
 		class="mx-auto flex w-full max-w-3xl flex-col items-center gap-5 p-4"
-		aria-label={definition?.title}
+		aria-label={title}
 	>
 		{#if !view || view.phase === 'intro'}
-			<h1 class="text-center text-2xl font-semibold">{definition?.title}</h1>
+			<h1 class="text-center text-2xl font-semibold">{title}</h1>
 			{#if type === 'stroop'}<p>
 					{m.stroop_part_line({
 						part: String(view?.part ?? 1),
@@ -163,7 +181,7 @@
 					></label
 				>{/if}
 			<button class="rounded-xl bg-green-700 px-6 py-3 text-white" onclick={start}
-				>{type === 'stroop' ? m.stroop_start_part() : m.action_ready()}</button
+				>{type === 'stroop' ? m.stroop_start_part() : m.action_ready({}, memoryMessages)}</button
 			>
 		{:else if view.phase === 'memorize'}
 			<ProgressBar
@@ -172,7 +190,7 @@
 				progress={Math.max(0, view.phaseUntil - now)}
 				remainingSeconds={(view.phaseUntil - now) / 1000}
 			/>
-			<p class="text-lg font-semibold">{m.memo_six_words()}</p>
+			<p class="text-lg font-semibold">{m.memo_six_words({}, memoryMessages)}</p>
 			<ul class="grid w-full max-w-lg grid-cols-2 gap-3 sm:grid-cols-3">
 				{#each engine?.memoryWords ?? [] as word (word)}
 					<li
@@ -184,7 +202,7 @@
 			</ul>
 		{:else if view.phase === 'countdown'}
 			<div class="flex flex-col items-center gap-4 py-10 text-center">
-				<p class="text-xl font-semibold">{m.prepare_answers()}</p>
+				<p class="text-xl font-semibold">{m.prepare_answers({}, memoryMessages)}</p>
 				<p class="text-7xl tabular-nums" aria-live="polite">
 					{Math.max(1, Math.ceil((view.phaseUntil - now) / 1000))}
 				</p>
@@ -207,7 +225,7 @@
 				{type === 'math'
 					? m.stream_math_prompt()
 					: type === 'memory'
-						? m.stream_memory_prompt()
+						? m.stream_memory_prompt({}, memoryMessages)
 						: view.stimulus.rule}
 			</p>
 			<div

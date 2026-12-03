@@ -51,7 +51,10 @@ vi.mock('@sveltejs/kit', async () => {
 
 it('shows the selected set while memorizing and loads history alongside current sessions', async () => {
 	const { load } = await import('./+page.server');
-	const event = { cookies: makeCookies('user-1') } as Parameters<PageServerLoad>[0];
+	const event = {
+		cookies: makeCookies('user-1'),
+		url: new URL('http://localhost/gto')
+	} as Parameters<PageServerLoad>[0];
 	vi.mocked(getWordSetOptions).mockResolvedValue([{ id: 'set-1', number: 1 }]);
 	vi.mocked(getWordSetWords).mockResolvedValue(['слово']);
 	vi.mocked(getActiveGtoSessionsForUser).mockResolvedValueOnce([

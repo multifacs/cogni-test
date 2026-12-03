@@ -10,6 +10,7 @@ import { timingQuality } from './quality';
 import { trainingDay, selectDaily } from './daily';
 import rawWords from '../../../static/words?raw';
 import { filterWords } from '$lib/words';
+import { enLexicon, enLexiconVersion } from '$lib/lexicon-en';
 import { paraglideMiddleware } from '$lib/paraglide/server';
 describe('catalog protocols', () => {
 	it.each(streamTypes)('validates seeded %s responses', (type) => {
@@ -87,6 +88,23 @@ describe('catalog protocols', () => {
 			false
 		);
 		expect(validateStream('munsterberg', payload).results).toHaveLength(1);
+	});
+
+	it('uses the pinned English memory bank for memorization and subsequent recognition', () => {
+		const memory = new StreamEngine('memory', 'english-memory', 1, 'figures', {
+			memoryLexiconVersion: enLexiconVersion
+		});
+		memory.start(0);
+		const english = new Set(enLexicon);
+		expect(memory.memoryWords).toHaveLength(6);
+		expect(memory.memoryWords.every((word) => english.has(word))).toBe(true);
+		memory.tick(20000);
+		memory.tick(23000);
+		for (let i = 0; i < 10; i++) {
+			expect(english.has(memory.stimulus!.text)).toBe(true);
+			memory.answer(memory.stimulus!.expected, 24000 + i * 1000);
+		}
+		expect(validateStream('memory', memory.payload()).meta.lexiconVersion).toBe(enLexiconVersion);
 	});
 	it('replays attempts generated from the 990-word edition', () => {
 		const version = '2026-11-29';

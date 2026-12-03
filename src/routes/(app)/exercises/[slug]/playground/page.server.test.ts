@@ -12,10 +12,11 @@ vi.setConfig({ testTimeout: 20_000 });
 
 type LoadEvent = Parameters<PageServerLoad>[0];
 
-const makeEvent = (slug: string, userId?: string): LoadEvent =>
+const makeEvent = (slug: string, userId?: string, prefix = ''): LoadEvent =>
 	({
 		params: { slug },
-		cookies: makeCookies(userId)
+		cookies: makeCookies(userId),
+		url: new URL(`${prefix}/exercises/${slug}/playground`, 'https://local.invalid')
 	}) as LoadEvent;
 
 // ─── Mock setup ────────────────────────────────────────────────────────
@@ -39,6 +40,14 @@ vi.mock('@sveltejs/kit', async () => {
 describe('exercise playground load', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+	});
+
+	it('passes the language of the English memory route to the game', async () => {
+		const { load } = await import('./+page.server');
+		await expect(load(makeEvent('memory', 'user-1', '/en'))).resolves.toEqual({
+			memoryLocale: 'en'
+		});
+		await expect(load(makeEvent('memory', 'user-1'))).resolves.toEqual({ memoryLocale: 'ru' });
 	});
 
 	it('returns difficultyCounts for rhythm', async () => {

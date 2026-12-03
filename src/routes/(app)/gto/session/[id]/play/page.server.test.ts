@@ -8,10 +8,11 @@ const makeCookies = (userId?: string) => ({
 });
 type LoadEvent = Parameters<PageServerLoad>[0];
 
-const makeEvent = (id: string, userId?: string): LoadEvent =>
+const makeEvent = (id: string, userId?: string, prefix = ''): LoadEvent =>
 	({
 		params: { id },
-		cookies: makeCookies(userId)
+		cookies: makeCookies(userId),
+		url: new URL(`${prefix}/gto/session/${id}/play`, 'https://local.invalid')
 	}) as LoadEvent;
 
 type RedirectLike = { status: number; location: string };
@@ -92,6 +93,17 @@ describe('GTO play page server', () => {
 				`${GTO_TEST_ORDER[mathIndex].route}/about?gtoSessionId=sess-1`
 			);
 		}
+	});
+
+	it('keeps the English URL when opening the memory exercise', async () => {
+		const { load } = await import('./+page.server');
+		mockSessionDetail.participants[0].currentTestIndex = GTO_TEST_ORDER.findIndex(
+			({ type }) => type === 'memory'
+		);
+		await expect(load(makeEvent('sess-1', 'user-1', '/en'))).rejects.toMatchObject({
+			status: 307,
+			location: '/en/exercises/memory/about?gtoSessionId=sess-1'
+		});
 	});
 
 	it('redirects to raven-matrices exercise about page for ravenMatrices test type', async () => {

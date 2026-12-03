@@ -11,6 +11,7 @@
 	import { page } from '$app/state';
 	import { withFromAi } from '$lib/ai/flow';
 	import { GTO_TEST_ORDER } from '$lib/tests';
+	import { localizePageHref } from '$lib/i18n/page-locale';
 
 	const { data } = $props();
 	const slug = $derived(data.slug);
@@ -41,7 +42,15 @@
 	import Card from '$lib/components/ui/Card.svelte';
 
 	const playgroundUrl = $derived(
-		withFromAi((ageTest && page.route?.id?.includes('[slug=diagnostic]') ? `/tests/${ageTest}2/playground` : `/exercises/${slug}/playground${launchQuery}`) satisfies PathnameWithSearchOrHash, page.url)
+		localizePageHref(
+			withFromAi(
+				ageTest && page.route?.id?.includes('[slug=diagnostic]')
+					? `/tests/${ageTest}2/playground`
+					: `/exercises/${slug}/playground${launchQuery}`,
+				page.url
+			),
+			page.url
+		) as PathnameWithSearchOrHash
 	);
 </script>
 

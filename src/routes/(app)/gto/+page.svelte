@@ -14,6 +14,8 @@
 	import { formatUserLocalDate } from '$lib/utils/common';
 	import type { DevAction } from '$lib/types/header-action';
 	import { computeRemainingMs } from '$lib/gto/words-cooldown';
+	import { localizePageHref } from '$lib/i18n/page-locale';
+	import { page } from '$app/state';
 	import { fullFlow } from '../questionary/flows';
 	import { flowProgress } from '../questionary/progress';
 
@@ -120,7 +122,7 @@
 
 	function confirmAction() {
 		showDisclaimer = false;
-		goto(resolve(targetUrl));
+		goto(localizePageHref(resolve(targetUrl), page.url));
 	}
 
 	// resolve() возвращает ResolvedPathname (plain string) — сужаем до типа
