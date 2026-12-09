@@ -18,11 +18,12 @@ const makeCookies = (opts: { userId?: string; aiFlow?: string; aiFlowDone?: stri
 type LoadEvent = Parameters<PageServerLoad>[0];
 
 const makeEvent = (
-	opts: { userId?: string; aiFlow?: string; aiFlowDone?: string } = {}
+	opts: { userId?: string; aiFlow?: string; aiFlowDone?: string; path?: string } = {}
 ): LoadEvent =>
 	({
 		params: { slug: 'stroop' },
-		cookies: makeCookies(opts)
+		cookies: makeCookies(opts),
+		url: new URL(opts.path ?? '/tests/stroop/results', 'https://local.invalid')
 	}) as unknown as LoadEvent;
 
 type RedirectLike = { status: number; location: string };
@@ -86,6 +87,36 @@ describe('(app) tests/[slug]/results load — ai_flow redirect', () => {
 		const result = await load(event);
 		expect(result).toBeDefined();
 		expect(getResults).toHaveBeenCalledWith('stroop', 'user-1', 'age');
+	});
+
+	it('returns to /ai from 2.0 results when the hub was opened without the login cookie', async () => {
+		const { load } = await import('./+page.server');
+		allSessionsDone();
+		const event = makeEvent({
+			userId: 'user-1',
+			path: '/tests/stroop/results?v=2&from=ai'
+		});
+
+		await expect(load(event)).rejects.toEqual({ status: 307, location: '/ai' });
+		expect(event.cookies.set).toHaveBeenCalledWith('ai_flow_done', '1', {
+			path: '/',
+			secure: true,
+			httpOnly: true
+		});
+	});
+
+	it('continues displaying results while a diagnostic test is still missing', async () => {
+		const { load } = await import('./+page.server');
+		const counts = Object.fromEntries(ageTests.map(({ name }) => [name, 1]));
+		delete counts.ravenMatrices;
+		vi.mocked(getTestSessionCounts).mockResolvedValue(counts);
+		const event = makeEvent({
+			userId: 'user-1',
+			path: '/tests/stroop/results?v=2&from=ai'
+		});
+
+		await expect(load(event)).resolves.toEqual({ results: [] });
+		expect(event.cookies.set).not.toHaveBeenCalled();
 	});
 
 	it('does NOT redirect when ai_flow cookie is absent', async () => {

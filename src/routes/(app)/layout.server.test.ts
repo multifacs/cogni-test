@@ -92,6 +92,17 @@ describe('(app) layout server load', () => {
 		expect(result.allowedPaths).toContain('/gto');
 	});
 
+	it.each(['/en/tests/stroop2/about?from=ai', '/en/questionary?from=ai'])(
+		'redirects the English AI flow from %s to the AI hub',
+		async (path) => {
+			const { load } = await import('./+layout.server');
+			await expect(load(makeEvent(path, { userId: 'user-1' }))).rejects.toEqual({
+				status: 307,
+				location: '/en/ai'
+			});
+		}
+	);
+
 	it.each(['/exercises', '/en/exercises', '/exercises/math/about', '/materials', '/metrics'])(
 		'blocks %s until the last required 2.0 test is completed',
 		async (path) => {

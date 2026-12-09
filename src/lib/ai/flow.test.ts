@@ -6,7 +6,14 @@ function url(pathname: string, query = ''): { pathname: string; searchParams: UR
 }
 
 describe('isAiFlowUrl', () => {
-	it.each(['/ai', '/ai/ai-life', '/ai/classification', '/ai/classification/retelling'])(
+	it.each([
+		'/ai',
+		'/ai/ai-life',
+		'/ai/classification',
+		'/ai/classification/retelling',
+		'/en/ai',
+		'/en/ai/ai-life'
+	])(
 		'returns true for %s',
 		(pathname) => {
 			expect(isAiFlowUrl(url(pathname))).toBe(true);

@@ -13,9 +13,10 @@ export interface AiFlowUrlLike {
  * (`/ai`, `/ai/...`) or a page entered from the AI flow (`?from=ai`).
  */
 export function isAiFlowUrl(url: AiFlowUrlLike): boolean {
+	const pathname = url.pathname.replace(/^\/en(?=\/)/, '');
 	return (
-		url.pathname === '/ai' ||
-		url.pathname.startsWith('/ai/') ||
+		pathname === '/ai' ||
+		pathname.startsWith('/ai/') ||
 		url.searchParams.get('from') === 'ai'
 	);
 }
@@ -26,7 +27,7 @@ export function isAiFlowUrl(url: AiFlowUrlLike): boolean {
  * AI flow, otherwise returns the path unchanged (no-op).
  *
  * Keeps the marker alive across the whole tests chain so the red
- * «← Меню ИИ-влияние» button survives the return to /tests.
+ * «Меню ИИ-влияние» button survives the return to /tests.
  *
  * @example
  * // current URL has ?from=ai

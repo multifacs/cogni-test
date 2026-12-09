@@ -1,11 +1,13 @@
 import { render, cleanup } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { get } from 'svelte/store';
 import Page from './+page.svelte';
 import { fullFlow } from './flows';
 import { profileSurveyStore, userStore } from '$lib/stores/user';
 import type { User } from '$lib/server/db/types';
 import type { InsertProfileSurvey } from '$lib/server/db/models/survey';
+import type { DevAction } from '$lib/types/header-action';
 
 // app.css подключает Tailwind — без него утилиты не сгенерируются
 // в тестовом окружении (обязательный импорт browser-спеков проекта)
@@ -14,7 +16,7 @@ import '../../../app.css';
 // ─── Хоистированные моки ──────────────────────────────────────────────
 
 const navMocks = vi.hoisted(() => ({
-	goto: vi.fn((_url: string, _opts?: unknown) => Promise.resolve()),
+	goto: vi.fn((_url: string | URL, _opts?: unknown) => Promise.resolve()),
 	replaceState: vi.fn((_url: string | URL, _state?: unknown) => {}),
 	pageUrl: new URL('http://localhost/questionary')
 }));
@@ -47,10 +49,13 @@ vi.mock('./autosave', () => ({
 
 const testUser = { id: 'user-1' } as unknown as User;
 
-async function mountHub() {
+async function mountHub(isDevMode = false, header = { value: '', devAction: null as DevAction }) {
 	profileSurveyStore.set({} as InsertProfileSurvey);
 	userStore.set(testUser);
-	return render(Page);
+	return render(Page, {
+		props: { data: { isDevMode } as never },
+		context: new Map([['headerText', header]])
+	});
 }
 
 /** Полное прохождение потока кликами по «Далее» → «Завершить». */
@@ -91,6 +96,33 @@ function sectionCardButton(container: HTMLElement, sectionTitle: string): HTMLBu
 
 // ─── Тесты ────────────────────────────────────────────────────────────
 
+it.each(['', 'ai'])('DEV-автопрохождение сохраняет прогресс при from=%s', async (from) => {
+	if (from) navMocks.pageUrl.searchParams.set('from', from);
+	const header = { value: '', devAction: null as DevAction };
+	await mountHub(true, header);
+	const fetchMock = vi.spyOn(window, 'fetch').mockResolvedValue(
+		Response.json({ survey: { birthCity: 'Казань' } })
+	);
+	try {
+		expect(header.devAction?.label).toBe('Автопрохождение');
+		await header.devAction?.onclick();
+
+		expect(fetchMock).toHaveBeenCalledWith(
+			'/questionary/autoplay',
+			expect.objectContaining({ method: 'POST' })
+		);
+		expect(get(profileSurveyStore)?.birthCity).toBe('Казань');
+	} finally {
+		fetchMock.mockRestore();
+	}
+});
+
+it('вне DEV в заголовке нет автопрохождения', async () => {
+	const header = { value: '', devAction: null as DevAction };
+	await mountHub(false, header);
+	expect(header.devAction).toBeNull();
+});
+
 describe('questionary hub — GTO-флаг', () => {
 	it('завершение полного потока при ?gto=false вызывает replaceState с gto=true, сохраняя другие параметры', async () => {
 		navMocks.pageUrl.searchParams.set('gto', 'false');
@@ -100,7 +132,7 @@ describe('questionary hub — GTO-флаг', () => {
 		await completeFlowFromHub('Начать прохождение');
 
 		expect(navMocks.goto).toHaveBeenCalledTimes(1);
-		const [url] = navMocks.goto.mock.calls[0] as unknown as [string];
+		const url = String(navMocks.goto.mock.calls[0][0]);
 		expect(url).toContain('/questionary');
 		expect(url).toContain('gto=true');
 		expect(url).toContain('keep=1');
@@ -149,18 +181,18 @@ describe('questionary hub — GTO-флаг', () => {
 });
 
 describe('questionary hub — переход из ИИ (?from=ai)', () => {
-	it('при ?from=ai рендерится кнопка «← Меню ИИ-влияние», клик ведёт на /ai', async () => {
+	it('при ?from=ai рендерится кнопка «Меню ИИ-влияние», клик ведёт на /ai', async () => {
 		navMocks.pageUrl.searchParams.set('from', 'ai');
 		const { container } = await mountHub();
 
-		const aiButton = page.getByRole('button', { name: '← Меню ИИ-влияние' });
+		const aiButton = page.getByRole('button', { name: 'Меню ИИ-влияние' });
 		expect(await aiButton.query()).toBeTruthy();
 
 		// кнопка в standalone-рендере выше viewport (main justify-center-safe,
 		// без layout-скролла) — untrusted DOM-click, как в ai-life спеке:
 		// обработчик onclick логики от trusted-клика не отличается
 		const btn = [...container.querySelectorAll('button')].find((b) =>
-			b.textContent?.includes('← Меню ИИ-влияние')
+			b.textContent?.includes('Меню ИИ-влияние')
 		);
 		btn?.click();
 
@@ -168,10 +200,10 @@ describe('questionary hub — переход из ИИ (?from=ai)', () => {
 		expect(navMocks.goto.mock.calls[0]?.[0]).toBe('/ai');
 	});
 
-	it('без ?from=ai кнопка «← Меню ИИ-влияние» отсутствует', async () => {
+	it('без ?from=ai кнопка «Меню ИИ-влияние» отсутствует', async () => {
 		await mountHub();
 
-		expect(await page.getByRole('button', { name: '← Меню ИИ-влияние' }).query()).toBeFalsy();
+		expect(await page.getByRole('button', { name: 'Меню ИИ-влияние' }).query()).toBeFalsy();
 	});
 
 	it('при ?from=ai section-«Начать» кликается детерминированно (без .first())', async () => {

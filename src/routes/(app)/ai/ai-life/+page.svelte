@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { getContext, onDestroy, onMount } from 'svelte';
+	import { getContext, onDestroy, onMount, untrack } from 'svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import AiQuestionCard from '$lib/ai/questionnaire/AiQuestionCard.svelte';
 	import { aiSurveyIntro } from '$lib/ai/questionnaire/i18n';
@@ -13,12 +14,13 @@
 		visibleQuestions
 	} from '$lib/ai/questionnaire/branching';
 	import type { AiSurveyAnswers } from '$lib/ai/questionnaire/types';
+	import type { DevAction } from '$lib/types/header-action';
 	import * as msg from '$lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	const headerContext = getContext<{ value: string }>('headerText');
+	const headerContext = getContext<{ value: string; devAction: DevAction }>('headerText');
 
 	/** Профиль пользователя из layout — только поля, нужные для префилла. */
 	interface PrefillUser {
@@ -49,7 +51,7 @@
 
 	// Локальное состояние ответов: инициализируется один раз (навигация внутри
 	// страницы идёт с invalidateAll: false — load не перезаписывает правки).
-	const answers = $state<AiSurveyAnswers>(prefillAnswers({ ...data.answers }, data.user));
+	const answers = $state<AiSurveyAnswers>(untrack(() => prefillAnswers(data.answers, data.user)));
 
 	const branch = $derived(q6Branch(answers));
 	const visible = $derived(visibleQuestions(branch));
@@ -74,6 +76,14 @@
 		if (headerContext) headerContext.value = msg.ail_header();
 	});
 
+	$effect(() => {
+		if (!headerContext || !data.isDevMode) return;
+		headerContext.devAction = { label: 'Автопрохождение', onclick: runAutoplay };
+		return () => {
+			headerContext.devAction = null;
+		};
+	});
+
 	/* ----------------------------- Навигация ----------------------------- */
 
 	// replaceState: F5-семантика та же (текущий вопрос сохраняется в URL),
@@ -86,7 +96,7 @@
 	} as const;
 
 	function start() {
-		void goto('/ai/ai-life?q=0', NAV_OPTS);
+		void goto(resolve('/ai/ai-life?q=0'), NAV_OPTS);
 	}
 
 	function next() {
@@ -96,16 +106,16 @@
 		if (nextId === null) return;
 		const index = visible.findIndex((q) => q.id === nextId);
 		if (index === -1) return;
-		void goto(`/ai/ai-life?q=${index}`, NAV_OPTS);
+		void goto(resolve(`/ai/ai-life?q=${index}`), NAV_OPTS);
 	}
 
 	function prev() {
 		if (currentIndex < 0) return;
 		if (currentIndex === 0) {
-			void goto('/ai/ai-life', NAV_OPTS);
+			void goto(resolve('/ai/ai-life'), NAV_OPTS);
 			return;
 		}
-		void goto(`/ai/ai-life?q=${currentIndex - 1}`, NAV_OPTS);
+		void goto(resolve(`/ai/ai-life?q=${currentIndex - 1}`), NAV_OPTS);
 	}
 
 	// Смена ответа Q6 может сменить ветку и «схлопнуть» список видимых вопросов:
@@ -118,7 +128,7 @@
 			const clamped = Number.isNaN(parsed)
 				? 0
 				: Math.min(Math.max(parsed, 0), visible.length - 1);
-			void goto(`/ai/ai-life?q=${clamped}`, NAV_OPTS);
+			void goto(resolve(`/ai/ai-life?q=${clamped}`), NAV_OPTS);
 		}
 	});
 
@@ -126,16 +136,23 @@
 
 	const AUTOSAVE_DELAY_MS = 600;
 	let saveTimer: ReturnType<typeof setTimeout> | null = null;
+	let pendingSave = Promise.resolve();
+	let autoplayPending = $state(false);
+	let autoplayError = $state(false);
+	const autoplayController = new AbortController();
 
-	async function saveNow(): Promise<void> {
-		try {
-			const fd = new FormData();
-			fd.append('answers', JSON.stringify(answers));
-			const res = await fetch('/ai/ai-life?/save', { method: 'POST', body: fd });
-			if (!res.ok) throw new Error(`Save failed: ${res.status}`);
-		} catch (e) {
-			console.error('[ai-survey autosave] failed', e);
-		}
+	function saveNow(): Promise<void> {
+		const fd = new FormData();
+		fd.append('answers', JSON.stringify(answers));
+		pendingSave = pendingSave.then(async () => {
+			try {
+				const res = await fetch('/ai/ai-life?/save', { method: 'POST', body: fd });
+				if (!res.ok) throw new Error(`Save failed: ${res.status}`);
+			} catch (e) {
+				console.error('[ai-survey autosave] failed', e);
+			}
+		});
+		return pendingSave;
 	}
 
 	function scheduleSave(): void {
@@ -159,6 +176,34 @@
 		scheduleSave();
 	});
 
+	async function runAutoplay() {
+		if (autoplayPending) return;
+		autoplayPending = true;
+		autoplayError = false;
+		const hadQueuedSave = saveTimer !== null;
+		if (saveTimer !== null) {
+			clearTimeout(saveTimer);
+			saveTimer = null;
+		}
+		try {
+			await pendingSave;
+			const response = await fetch(resolve('/ai/ai-life/autoplay'), {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(answers),
+				signal: autoplayController.signal
+			});
+			if (!response.ok) throw new Error(`Autoplay failed: ${response.status}`);
+			if (!autoplayController.signal.aborted) await goto(resolve('/ai'));
+		} catch {
+			if (autoplayController.signal.aborted) return;
+			autoplayError = true;
+			if (hadQueuedSave) scheduleSave();
+		} finally {
+			autoplayPending = false;
+		}
+	}
+
 	async function submit() {
 		if (!currentAnswered) return;
 		// Первый неотвеченный видимый вопрос — на него, подсказка появится сама.
@@ -166,7 +211,7 @@
 			(q) => !isRequiredAnswered(q, answers[q.id])
 		);
 		if (firstUnansweredIndex !== -1) {
-			void goto(`/ai/ai-life?q=${firstUnansweredIndex}`, NAV_OPTS);
+			void goto(resolve(`/ai/ai-life?q=${firstUnansweredIndex}`), NAV_OPTS);
 			return;
 		}
 		if (saveTimer !== null) {
@@ -174,11 +219,12 @@
 			saveTimer = null;
 		}
 		await saveNow();
-		void goto('/ai');
+		void goto(resolve('/ai'));
 	}
 
 	// При уходе со страницы незавершённый debounce не должен терять правки
 	onDestroy(() => {
+		autoplayController.abort();
 		if (saveTimer !== null) {
 			clearTimeout(saveTimer);
 			saveTimer = null;
@@ -192,7 +238,10 @@
 		<div class="glass-blob glass-blob--bottom"></div>
 	</div>
 
-	<div class="ai-life-content relative z-1 flex w-full max-w-2xl flex-col gap-6 p-6 max-sm:p-4">
+	<div class="ai-life-content relative z-1 flex w-full max-w-2xl flex-col gap-6 p-6 max-sm:p-4" inert={autoplayPending}>
+		{#if autoplayError}
+			<p role="alert">{msg.ail_autoplay_error()}</p>
+		{/if}
 		{#if currentQuestion === null}
 			<div class="glass-card flex flex-col gap-6 p-6">
 				<h2 class="card-title">{msg.ail_title()}</h2>

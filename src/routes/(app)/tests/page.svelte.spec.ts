@@ -8,14 +8,12 @@ import Page from './+page.svelte';
 import '../../../app.css';
 
 import { streaming, startStreaming, requestStreamingStart } from '$lib/stores/streaming.svelte';
-import { tests } from '$lib/tests';
+import { ageTests } from '$lib/tests';
 import { testTitle, testLabel } from '$lib/i18n/task-titles';
 
 // i18n: серверный load материализует title/label из локализуемых функций;
 // фикстура в спеке повторяет этот контракт (в тестах локаль ru — baseLocale).
-const visibleTests = tests
-	.filter((test) => !test.hidden)
-	.map((t) => ({ ...t, title: testTitle(t.name), label: testLabel(t.name) }));
+const visibleTests = ageTests.map((t) => ({ ...t, title: testTitle(t.name), label: testLabel(t.name) }));
 
 // ─── Хоистированные моки navigation ───────────────────────────────────
 
@@ -128,18 +126,18 @@ it('показывает каноничные названия тестов в �
 });
 
 describe('/tests page — переход из ИИ (?from=ai)', () => {
-	it('при ?from=ai рендерится кнопка «← Меню ИИ-влияние», клик ведёт на /ai', async () => {
+	it('при ?from=ai рендерится кнопка «Меню ИИ-влияние», клик ведёт на /ai', async () => {
 		navMocks.pageUrl.searchParams.set('from', 'ai');
 		const { container } = await mountPage(makeData());
 
-		const aiButton = page.getByRole('button', { name: '← Меню ИИ-влияние' });
+		const aiButton = page.getByRole('button', { name: 'Меню ИИ-влияние' });
 		expect(await aiButton.query()).toBeTruthy();
 
 		// untrusted DOM-click по прецеденту questionary/page.svelte.test.ts:
 		// кнопка может лежать вне viewport (main justify-center-safe без
 		// layout-скролла), обработчик от trusted-клика не отличается
 		const btn = [...container.querySelectorAll('button')].find((b) =>
-			b.textContent?.includes('← Меню ИИ-влияние')
+			b.textContent?.includes('Меню ИИ-влияние')
 		);
 		btn?.click();
 		await new Promise((r) => setTimeout(r, 25));
@@ -149,10 +147,10 @@ describe('/tests page — переход из ИИ (?from=ai)', () => {
 		expect(navMocks.goto.mock.calls[0]?.[0]).toBe('/ai');
 	});
 
-	it('без ?from=ai кнопка «← Меню ИИ-влияние» отсутствует', async () => {
+	it('без ?from=ai кнопка «Меню ИИ-влияние» отсутствует', async () => {
 		await mountPage(makeData());
 
-		expect(await page.getByRole('button', { name: '← Меню ИИ-влияние' }).query()).toBeFalsy();
+		expect(await page.getByRole('button', { name: 'Меню ИИ-влияние' }).query()).toBeFalsy();
 	});
 });
 
@@ -182,6 +180,25 @@ describe('/tests page — from=ai прокидывается в карточки
 });
 
 describe('/tests page — streaming store wiring', () => {
+	it('из меню ИИ запускает серию 2.0 с меткой from=ai', async () => {
+		navMocks.pageUrl.searchParams.set('from', 'ai');
+		const data = { ...makeData({ testSessionCounts: { stroop: 1 } }), tests: visibleTests };
+		const { container } = await mountPage(data);
+		const link = container.querySelector('a.card');
+		expect(link).toBeTruthy();
+		link!.dispatchEvent(new MouseEvent('click', { cancelable: true, bubbles: true }));
+
+		expect(navMocks.goto).toHaveBeenCalledExactlyOnceWith('/tests/math2/about?from=ai');
+	});
+
+	it('возобновляет старую очередь на маршруте 2.0 с меткой ИИ', async () => {
+		navMocks.pageUrl.searchParams.set('from', 'ai');
+		startStreaming(testsFixture, {});
+		await mountPage({ ...makeData(), tests: visibleTests });
+
+		expect(navMocks.goto).toHaveBeenCalledExactlyOnceWith('/tests/stroop2/about?from=ai');
+	});
+
 	it('клик по карточке запуска строит очередь в store и переходит к первому непройденному тесту', async () => {
 		const data = makeData({ testSessionCounts: { stroop: 1 } }); // stroop пройден → очередь из math и munsterberg
 		const { container } = await mountPage(data);

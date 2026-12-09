@@ -1,9 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import type { PathnameWithSearchOrHash, ResolvedPathname } from '$app/types';
-
-	const resolvePathname = resolve as (path: PathnameWithSearchOrHash) => ResolvedPathname;
 	import ExerciseCard from '$lib/components/ui/ExerciseCard.svelte';
 	import { getContext, onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -29,24 +26,26 @@
 			startStreaming(data.tests, data.testSessionCounts ?? {});
 		}
 
-		// Живая очередь — сразу уходим к первому тесту (пилюлю рендерит Header)
-		if (streaming.queue.length > 0) {
-			goto(resolvePathname(streaming.queue[0].path as PathnameWithSearchOrHash));
-		}
+		goToQueuedTest();
 	});
 
 	function handleStartStreaming() {
 		startStreaming(data.tests, data.testSessionCounts ?? {});
-		if (streaming.queue.length > 0) {
-			goto(resolvePathname(streaming.queue[0].path as PathnameWithSearchOrHash));
-		}
+		goToQueuedTest();
+	}
+
+	function goToQueuedTest() {
+		const next = streaming.queue[0];
+		if (!next) return;
+		const path = data.tests.find((test) => test.name === next.name)?.path ?? next.path;
+		goto(resolve(withFromAi(path as `/tests/${string}/about`, page.url)));
 	}
 </script>
 
 <main class="main flex w-full flex-col items-center justify-center-safe">
 	<div class="flex w-full max-w-5xl flex-col items-center justify-center-safe gap-4 sm:gap-6">
 		{#if fromAi}
-			<Button color="red" goto="/ai">← Меню ИИ-влияние</Button>
+			<Button color="red" goto="/ai">Меню ИИ-влияние</Button>
 		{/if}
 		<div class="w-full">
 			<RecommendationCard

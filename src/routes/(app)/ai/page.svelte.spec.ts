@@ -1,6 +1,8 @@
 import { render, cleanup } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRawSnippet } from 'svelte';
+import Layout from './+layout.svelte';
 import Page from './+page.svelte';
 
 // app.css подключает Tailwind — без него утилиты не сгенерируются
@@ -10,13 +12,22 @@ import '../../../app.css';
 // ─── Хоистированные моки ──────────────────────────────────────────────
 
 const navMocks = vi.hoisted(() => ({
-	goto: vi.fn<(target?: string | URL, opts?: unknown) => Promise<void>>(() => Promise.resolve())
+	goto: vi.fn<(target?: string | URL, opts?: unknown) => Promise<void>>(() => Promise.resolve()),
+	url: new URL('http://localhost/ai')
 }));
 
 // ─── Моки ─────────────────────────────────────────────────────────────
 
 vi.mock('$app/navigation', () => ({
 	goto: (target?: string | URL, opts?: unknown) => navMocks.goto(target, opts)
+}));
+
+vi.mock('$app/state', () => ({
+	page: {
+		get url() {
+			return navMocks.url;
+		}
+	}
 }));
 
 // Button.svelte импортирует resolve из $app/paths
@@ -60,7 +71,7 @@ const STAGE_FIXTURES: Record<string, StageFixture> = {
 	tests: {
 		id: 'tests',
 		title: 'Диагностика',
-		description: 'Все 6 когнитивных тестов',
+		description: 'Все тесты диагностики 2.0',
 		href: '/tests?from=ai',
 		status: 'done'
 	},
@@ -110,6 +121,26 @@ async function mountPage(data: ReturnType<typeof makeData> = makeData([])) {
 }
 
 // ─── Тесты ────────────────────────────────────────────────────────────
+
+it.each(['/en/ai', '/en/ai/ai-life', '/en/ai/classification'])(
+	'%s показывает заглушку, скрывая содержимое раздела',
+	async (pathname) => {
+		navMocks.url = new URL(pathname, 'http://localhost');
+		try {
+			await render(Layout, {
+				props: {
+					children: createRawSnippet(() => ({ render: () => '<p>Этапы исследования</p>' }))
+				}
+			});
+
+			await expect.element(page.getByRole('heading', { name: 'Work in progress' })).toBeVisible();
+			await expect.element(page.getByText('Этапы исследования')).not.toBeInTheDocument();
+		} finally {
+			navMocks.url = new URL('http://localhost/ai');
+			cleanup();
+		}
+	}
+);
 
 describe('/ai — хаб этапов: карточки', () => {
 	it('done-карточка — ссылка с исходным href, aria-label; видимого CTA нет', async () => {

@@ -7,6 +7,7 @@ import {
 	AI_SURVEY_QUESTIONS
 } from '../../../../lib/ai/questionnaire/questions';
 import type { AiSurveyAnswers } from '../../../../lib/ai/questionnaire/types';
+import type { DevAction } from '$lib/types/header-action';
 
 // app.css подключает Tailwind — без него утилиты не сгенерируются
 // в тестовом окружении, и trusted-клик может промахиваться по мишеням
@@ -51,11 +52,13 @@ const Q6_NO = 'Нет, не использую';
 function makeData(
 	overrides: {
 		answers?: Record<string, unknown>;
+		isDevMode?: boolean;
 		user?: { birthday: string | Date; sex: 'male' | 'female' } | null;
 	} = {}
 ) {
 	return {
 		answers: overrides.answers ?? {},
+		isDevMode: overrides.isDevMode ?? false,
 		user:
 			overrides.user === undefined
 				? { birthday: new Date('2000-05-10T00:00:00.000Z'), sex: 'male' as const }
@@ -103,9 +106,16 @@ function fullAnswers(overrides: AiSurveyAnswers = {}): AiSurveyAnswers {
 
 // ─── Хелперы ──────────────────────────────────────────────────────────
 
-async function mountPage(data: ReturnType<typeof makeData> = makeData(), search = '') {
+async function mountPage(
+	data: ReturnType<typeof makeData> = makeData(),
+	search = '',
+	header = { value: '', devAction: null as DevAction }
+) {
 	navMocks.url = new URL(`http://localhost/ai/ai-life${search}`);
-	const result = await render(Page, { props: { data: data as never, params: {}, form: null } });
+	const result = await render(Page, {
+		props: { data: data as never, params: {}, form: null },
+		context: new Map([['headerText', header]])
+	});
 	await new Promise((r) => requestAnimationFrame(() => r(undefined)));
 	await sleep(50);
 	return result;
@@ -132,6 +142,57 @@ function navButton(container: HTMLElement, text: string): HTMLButtonElement | nu
 }
 
 // ─── Тесты ────────────────────────────────────────────────────────────
+
+it('DEV-автопрохождение на первом вопросе сохраняет текущие ответы и возвращает в /ai', async () => {
+	const header = { value: '', devAction: null as DevAction };
+	await mountPage(makeData({ isDevMode: true, answers: { q6: { choice: Q6_NO } } }), '?q=0', header);
+	fetchMock.mockResolvedValueOnce(Response.json({ ok: true }));
+	expect(header.devAction?.label).toBe('Автопрохождение');
+	await header.devAction?.onclick();
+
+	expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+		'/ai/ai-life/autoplay',
+		expect.objectContaining({ method: 'POST' })
+	);
+	const [, options] = fetchMock.mock.calls[0];
+	expect(JSON.parse(String(options?.body))).toMatchObject({
+		q6: { choice: Q6_NO },
+		q28: 2000,
+		q29: { choice: 'Мужской' }
+	});
+	expect(navMocks.goto).toHaveBeenCalledExactlyOnceWith('/ai', undefined);
+});
+
+it('автопрохождение ждёт уже начатое ручное сохранение', async () => {
+	const header = { value: '', devAction: null as DevAction };
+	await mountPage(makeData({ isDevMode: true }), '?q=0', header);
+	const save = Promise.withResolvers<Response>();
+	fetchMock.mockReturnValueOnce(save.promise);
+	try {
+		await page.getByText('Несколько раз в день', { exact: true }).click();
+		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+		const autoplay = header.devAction?.onclick();
+		await Promise.resolve();
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(navMocks.goto).not.toHaveBeenCalled();
+
+		save.resolve(Response.json({ ok: true }));
+		await autoplay;
+		expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+			'/ai/ai-life?/save',
+			'/ai/ai-life/autoplay'
+		]);
+		expect(navMocks.goto).toHaveBeenCalledExactlyOnceWith('/ai', undefined);
+	} finally {
+		save.resolve(Response.json({ ok: true }));
+	}
+});
+
+it('вне DEV автопрохождение недоступно', async () => {
+	const header = { value: '', devAction: null as DevAction };
+	await mountPage(makeData(), '?q=0', header);
+	expect(header.devAction).toBeNull();
+});
 
 describe('/ai/ai-life — интро и навигация', () => {
 	it('интро: обращение к респондентам, «Начать» → ?q=0', async () => {

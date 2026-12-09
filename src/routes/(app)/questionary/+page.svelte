@@ -1,24 +1,22 @@
 <script lang="ts">
 	import { getContext, onMount } from 'svelte';
-	import { derived } from 'svelte/store';
-	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import type { PathnameWithSearchOrHash, ResolvedPathname } from '$app/types';
+	import { page } from '$app/state';
 	import { profileSurveyStore, userStore } from '$lib/stores/user';
 	import { goto } from '$app/navigation';
-
-	// resolve() has a variadic conditional signature (ResolveArgs<T>) that
-	// cannot accept the full route union — narrow it to the pathname overload.
-	const resolvePathname = resolve as (path: PathnameWithSearchOrHash) => ResolvedPathname;
 
 	import { flows, fullFlow, type Flow } from './flows.ts';
 
 	import FlowRunner from './FlowRunner.svelte';
 	import { flowProgress } from './progress.ts';
 	import Button from '$lib/components/ui/Button.svelte';
+	import type { SelectProfileSurvey } from '$lib/server/db/models/survey';
+	import type { DevAction } from '$lib/types/header-action';
+	import type { PageProps } from './$types';
 
-	const user = derived(userStore, ($userStore) => $userStore);
-	const headerContext = getContext<{ value: string }>('headerText');
+	let { data }: Pick<PageProps, 'data'> = $props();
+
+	const headerContext = getContext<{ value: string; devAction: DevAction }>('headerText');
 
 	const flowStats = $derived(
 		flows.map((f) => ({ flow: f, stats: flowProgress(f, $profileSurveyStore) }))
@@ -30,21 +28,48 @@
 	});
 
 	let activeFlow: Flow | null = $state(null);
+	let autoplayPending = $state(false);
+	let autoplayError = $state(false);
+
+	$effect(() => {
+		if (!headerContext || !data.isDevMode || activeFlow) return;
+		headerContext.devAction = { label: 'Автопрохождение', onclick: runAutoplay };
+		return () => {
+			headerContext.devAction = null;
+		};
+	});
+
+	async function runAutoplay() {
+		autoplayPending = true;
+		autoplayError = false;
+		try {
+			const response = await fetch(resolve('/questionary/autoplay'), { method: 'POST' });
+			if (!response.ok) throw new Error(`Autoplay failed: ${response.status}`);
+			const { survey }: { survey: SelectProfileSurvey } = await response.json();
+			profileSurveyStore.set(survey);
+			finishFlow(fullFlow);
+		} catch {
+			autoplayError = true;
+		} finally {
+			autoplayPending = false;
+		}
+	}
 
 	// GTO-режим хаба: включается только явным ?gto=true в URL
 	const gtoMode = $derived(page.url.searchParams.get('gto') === 'true');
 	const fromAi = $derived(page.url.searchParams.get('from') === 'ai');
 
 	function start(flow: Flow) {
+		if (autoplayPending) return;
 		activeFlow = flow;
 	}
 
-	function finishFlow() {
-		const flow = activeFlow;
+	function finishFlow(flow = activeFlow) {
 		if (flow?.id === 'full' && page.url.searchParams.get('gto') === 'false') {
 			const url = new URL(page.url);
 			url.searchParams.set('gto', 'true');
-			goto(`${url.pathname}${url.search}`, {
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- page.url already includes the locale and base path.
+			goto(url, {
 				replaceState: true, // не создаёт новую запись истории — F5-семантика та же
 				invalidateAll: false, // load не перезапускается, данные не рефетчатся
 				keepFocus: true,
@@ -56,8 +81,11 @@
 </script>
 
 <main class="main flex flex-col items-center justify-center-safe">
+	{#if autoplayError}
+		<p class="text-center" role="alert">Не удалось сохранить ответы анкеты.</p>
+	{/if}
 	{#if $profileSurveyStore}
-		{#await $user}
+		{#await $userStore}
 			<div class="flex justify-center p-8">
 				<p>Загрузка...</p>
 			</div>
@@ -73,7 +101,7 @@
 					<div class="flex w-full flex-col items-center justify-center">
 						<div class="flex w-full max-w-5xl flex-col items-center gap-6">
 							{#if fromAi}
-								<Button color="red" goto="/ai">← Меню ИИ-влияние</Button>
+								<Button color="red" goto="/ai">Меню ИИ-влияние</Button>
 							{/if}
 							<h2 style="text-align:center; color: var(--main-text-color);">
 								Пройдите всю анкету подряд или выберите нужный раздел

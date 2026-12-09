@@ -1,4 +1,5 @@
 import { deLocalizeUrl } from '$lib/paraglide/runtime';
+import { getPageLocale } from '$lib/i18n/page-locale';
 import { loginUrl } from '$lib/gto/login-return';
 import { getUserById } from '$lib/server/db';
 import type { User } from '$lib/types/index.js';
@@ -23,6 +24,9 @@ export const load: LayoutServerLoad = async ({ cookies, url }) => {
 	if (!user) {
 		cookies.delete('user_id', { path: '/' });
 		redirect(307, loginUrl(url));
+	}
+	if (url.searchParams.get('from') === 'ai' && getPageLocale(url) === 'en') {
+		redirect(307, '/en/ai');
 	}
 
 	// Kinda repeats logic from the load in /tests route
