@@ -85,57 +85,61 @@
 							: sessionInvalidReason(result.attempts as Parameters<typeof sessionInvalidReason>[0])}
 						<Card className="w-full p-1!">
 							<button
-								class={`flex w-full cursor-pointer items-center justify-between rounded-t-2xl px-4 py-3 transition-colors hover:bg-gray-100 ${openedSessionId != result.sessionId ? 'hover:rounded-b-2xl' : ''}`}
+								class={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-t-2xl px-4 py-3 transition-colors hover:bg-gray-100 ${openedSessionId != result.sessionId ? 'hover:rounded-b-2xl' : ''}`}
 								aria-expanded={openedSessionId === result.sessionId}
 								onclick={() => toggleSession(result.sessionId)}
 							>
-								<span
-									class="text-var(--main-text-color) flex min-w-0 flex-wrap items-center gap-2 text-left font-medium"
-								>
-									{#if result.pending}
-										<span
-											class="inline-block h-2.5 w-2.5 rounded-full bg-yellow-500"
-											title="Ожидает загрузки"
-											aria-label="Ожидает загрузки"
-										></span>
-									{:else if invalidReason}
-										<span
-											class="inline-block h-2.5 w-2.5 rounded-full bg-red-500"
-											title="Недействительные результаты"
-											aria-label="Недействительные результаты"
-										></span>
-									{:else}
-										<span
-											class="inline-block h-2.5 w-2.5 rounded-full bg-green-500"
-											title="Загружено"
-											aria-label="Загружено"
-										></span>
-									{/if}
-									{openedSessionId === result.sessionId
-										? 'Попытка от ' + formatUserLocalDate(result.createdAt)
-										: formatUserLocalDate(result.createdAt)}
-									{#if invalidReason}
-										<span
-											class="inline-flex cursor-help items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-500"
-											title="Результаты не учитываются в метриках: слишком быстрые ответы, низкая точность или высокая вариабельность"
-											>Недействительные результаты</span
-										>
-									{/if}
+								<span class="flex min-w-0 flex-1 items-center justify-between gap-2 max-sm:flex-wrap">
+									<span
+										class="text-var(--main-text-color) flex min-w-0 flex-wrap items-center gap-2 text-left font-medium"
+									>
+										{#if result.pending}
+											<span
+												class="inline-block h-2.5 w-2.5 rounded-full bg-yellow-500"
+												title="Ожидает загрузки"
+												aria-label="Ожидает загрузки"
+											></span>
+										{:else if invalidReason}
+											<span
+												class="inline-block h-2.5 w-2.5 rounded-full bg-red-500"
+												title="Недействительные результаты"
+												aria-label="Недействительные результаты"
+											></span>
+										{:else}
+											<span
+												class="inline-block h-2.5 w-2.5 rounded-full bg-green-500"
+												title="Загружено"
+												aria-label="Загружено"
+											></span>
+										{/if}
+										<span class="max-sm:text-sm">
+											{openedSessionId === result.sessionId
+												? 'Попытка от ' + formatUserLocalDate(result.createdAt)
+												: formatUserLocalDate(result.createdAt)}
+										</span>
+										{#if invalidReason}
+											<span
+												class="inline-flex cursor-help items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-500"
+												title="Результаты не учитываются в метриках: слишком быстрые ответы, низкая точность или высокая вариабельность"
+												>Недействительные результаты</span
+											>
+										{/if}
+									</span>
+									<AttemptScore
+										{skill}
+										score={!invalidReason && skill
+											? catalogMeta
+												? catalogMeta.score
+												: computeSessionScore(
+													slug,
+													result.attempts as AttemptLike[],
+													skill
+												)
+											: null}
+									/>
 								</span>
-								<AttemptScore
-									{skill}
-									score={!invalidReason && skill
-										? catalogMeta
-											? catalogMeta.score
-											: computeSessionScore(
-												slug,
-												result.attempts as AttemptLike[],
-												skill
-											)
-										: null}
-								/>
 								<svg
-									class={`h-5 w-5 shrink-0 transform text-gray-500 transition-transform ${
+									class={`h-5 w-5 shrink-0 transform text-gray-500 transition-transform max-sm:self-start ${
 										openedSessionId === result.sessionId ? 'rotate-180' : ''
 									}`}
 									fill="none"

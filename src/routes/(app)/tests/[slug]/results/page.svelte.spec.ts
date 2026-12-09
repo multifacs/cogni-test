@@ -1,4 +1,5 @@
 import { render, cleanup } from 'vitest-browser-svelte';
+import { tick } from 'svelte';
 import { page } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Page from './+page.svelte';
@@ -279,12 +280,60 @@ it('shows the validity decision below the expanded attempt', async () => {
 	expect(card?.lastElementChild?.textContent).toContain('Доля правильных ответов');
 });
 
-it('keeps the cognitive function score visible when the attempt is collapsed', async () => {
-	const { container } = await mountPage();
-	const heading = container.querySelector<HTMLButtonElement>('main button')!;
-	expect(heading.textContent).toContain('Исполнительные функции — 100');
-	heading.click();
-	await settle();
-	expect(heading.textContent).toContain('Исполнительные функции — 100');
-	expect(heading.getAttribute('aria-expanded')).toBe('false');
+it('keeps the score before the right-hand chevron when the attempt is collapsed on desktop', async () => {
+	const { innerWidth, innerHeight } = window;
+	try {
+		await page.viewport(1280, 900);
+		const { container } = await mountPage();
+		const heading = container.querySelector<HTMLButtonElement>('main button')!;
+		const badge = heading.querySelector('.bg-blue-100')!;
+		const chevron = heading.querySelector('svg')!;
+		expect(badge.textContent?.trim()).toBe('Исполнительные функции 100');
+		expect(chevron.getBoundingClientRect().left - badge.getBoundingClientRect().right).toBeCloseTo(8);
+		heading.click();
+		await settle();
+		expect(heading.textContent).toContain('Исполнительные функции 100');
+		expect(heading.getAttribute('aria-expanded')).toBe('false');
+	} finally {
+		await page.viewport(innerWidth, innerHeight);
+	}
+});
+
+it('wraps the badge on mobile only when the attempt header needs more room', async () => {
+	const { innerWidth, innerHeight } = window;
+	try {
+		await page.viewport(420, 844);
+		await mountPage();
+		const title = page.getByText(/^Попытка от /).element();
+		const heading = title.closest('button')!;
+		const indicator = heading.querySelector('[aria-label="Загружено"]')!;
+		const chevron = heading.querySelector('svg')!;
+		const badge = heading.querySelector('.bg-blue-100')!;
+		const badgeBounds = badge.getBoundingClientRect();
+		const titleBounds = title.getBoundingClientRect();
+		const indicatorBounds = indicator.getBoundingClientRect();
+		expect(getComputedStyle(title).fontSize).toBe('14px');
+		expect(titleBounds.height).toBe(20);
+		expect(indicatorBounds.y + indicatorBounds.height / 2).toBeCloseTo(titleBounds.y + titleBounds.height / 2);
+		expect(chevron.getBoundingClientRect().top).toBeCloseTo(titleBounds.top);
+		expect(badgeBounds.top).toBeGreaterThan(titleBounds.bottom);
+		expect(badgeBounds.left).toBeCloseTo(indicatorBounds.left);
+
+		await page.viewport(500, 844);
+		heading.click();
+		await tick();
+		expect(heading.getAttribute('aria-expanded')).toBe('false');
+		const collapsedBadge = badge.getBoundingClientRect();
+		expect(collapsedBadge.top).toBeLessThan(title.getBoundingClientRect().bottom);
+		expect(chevron.getBoundingClientRect().left - collapsedBadge.right).toBeCloseTo(8);
+
+		await page.viewport(320, 844);
+		expect(badge.getBoundingClientRect().top).toBeGreaterThan(title.getBoundingClientRect().bottom);
+		expect(badge.getBoundingClientRect().left).toBeCloseTo(indicator.getBoundingClientRect().left);
+
+		await page.viewport(1280, 900);
+		expect(getComputedStyle(title).fontSize).toBe(getComputedStyle(heading).fontSize);
+	} finally {
+		await page.viewport(innerWidth, innerHeight);
+	}
 });

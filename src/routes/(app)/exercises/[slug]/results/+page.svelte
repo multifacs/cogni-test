@@ -150,65 +150,81 @@
 						: 'relative flex items-center'}
 				>
 					<button
-						class={`flex w-full cursor-pointer items-center justify-between rounded-t-2xl px-4 py-3 transition-colors ${playedInDailyTraining ? 'hover:bg-amber-100/70' : 'hover:bg-gray-100'} ${openedSessionId !== result.sessionId ? 'hover:rounded-b-2xl' : ''}`}
+						class={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-t-2xl px-4 py-3 transition-colors ${playedInDailyTraining ? 'hover:bg-amber-100/70' : 'hover:bg-gray-100'} ${openedSessionId !== result.sessionId ? 'hover:rounded-b-2xl' : ''}`}
 						aria-expanded={openedSessionId === result.sessionId}
 						onclick={() => toggleSession(result.sessionId)}
 					>
-						<span
-							class="flex min-w-0 flex-wrap items-center gap-2 text-left font-medium"
-						>
-							{#if playedInDailyTraining}
-								<span
-									class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900"
-									>{msg.exr_daily_training()}</span>
-								>
-							{/if}
-							{#if result.pending}
-								<span
-									class="inline-block h-2.5 w-2.5 rounded-full bg-red-500"
-									title={msg.exr_awaiting_upload()}
-									aria-label={msg.exr_awaiting_upload()}
-								></span>
-							{:else if !isValid}
-								<span
-									class={`inline-block h-2.5 w-2.5 rounded-full ${protocol ? 'bg-amber-500' : 'bg-red-500'}`}
-									title={protocol
-										? msg.exr_not_in_profile()
-										: msg.exr_invalid_results()}
-									aria-label={protocol
-										? msg.exr_not_in_profile()
-										: msg.exr_invalid_results()}
-								></span>
-							{:else}
-								<span
-									class="inline-block h-2.5 w-2.5 rounded-full bg-green-500"
-									title={msg.exr_loaded()}
-									aria-label={msg.exr_loaded()}
-								></span>
-							{/if}
-							<span>
-								{openedSessionId === result.sessionId
-									? msg.exr_attempt_from({ date: formatUserLocalDate(result.createdAt) })
-									: formatUserLocalDate(result.createdAt)}
-								{#if protocol}
+						<span class="flex min-w-0 flex-1 items-center justify-between gap-2 max-sm:flex-wrap">
+							<span
+								class="flex min-w-0 flex-wrap items-center gap-2 text-left font-medium"
+							>
+								{#if playedInDailyTraining}
 									<span
-										class="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700"
-										>{meta?.end_reason === 'aborted'
-											? msg.exr_status_aborted()
-											: meta?.end_reason === 'technical_error'
-												? msg.exr_status_technical()
-												: msg.exr_status_completed()}</span
+										class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900"
+										>{msg.exr_daily_training()}</span>
 									>
-									{#if !isValid}<span
-											class="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800"
-											>{msg.exr_not_in_profile()}</span
-										>{/if}
+								{/if}
+								{#if result.pending}
+									<span
+										class="inline-block h-2.5 w-2.5 rounded-full bg-red-500"
+										title={msg.exr_awaiting_upload()}
+										aria-label={msg.exr_awaiting_upload()}
+									></span>
 								{:else if !isValid}
 									<span
-										class="inline-flex cursor-help items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-500"
-										title={legacyReason ?? undefined}
-										>{msg.exr_invalid_results()}</span
+										class={`inline-block h-2.5 w-2.5 rounded-full ${protocol ? 'bg-amber-500' : 'bg-red-500'}`}
+										title={protocol
+											? msg.exr_not_in_profile()
+											: msg.exr_invalid_results()}
+										aria-label={protocol
+											? msg.exr_not_in_profile()
+											: msg.exr_invalid_results()}
+									></span>
+								{:else}
+									<span
+										class="inline-block h-2.5 w-2.5 rounded-full bg-green-500"
+										title={msg.exr_loaded()}
+										aria-label={msg.exr_loaded()}
+									></span>
+								{/if}
+								<span>
+									<span class="max-sm:text-sm">
+										{openedSessionId === result.sessionId
+											? msg.exr_attempt_from({ date: formatUserLocalDate(result.createdAt) })
+											: formatUserLocalDate(result.createdAt)}
+									</span>
+									{#if protocol}
+										<span
+											class="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700"
+											>{meta?.end_reason === 'aborted'
+												? msg.exr_status_aborted()
+												: meta?.end_reason === 'technical_error'
+													? msg.exr_status_technical()
+													: msg.exr_status_completed()}</span
+										>
+										{#if !isValid}<span
+												class="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800"
+												>{msg.exr_not_in_profile()}</span
+											>{/if}
+									{:else if !isValid}
+										<span
+											class="inline-flex cursor-help items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-500"
+											title={legacyReason ?? undefined}
+											>{msg.exr_invalid_results()}</span
+										>
+									{/if}
+								</span>
+								{#if meta?.difficulty}
+									<span
+										class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium {meta.difficulty ===
+										'hard'
+											? 'bg-red-100 text-red-700'
+											: meta.difficulty === 'medium'
+												? 'bg-amber-100 text-amber-700'
+												: 'bg-green-100 text-green-700'}"
 									>
+										{difficultyLabel(meta.difficulty)}
+									</span>
 								{/if}
 							</span>
 							<AttemptScore
@@ -225,21 +241,9 @@
 												)
 									: null}
 							/>
-							{#if meta?.difficulty}
-								<span
-									class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium {meta.difficulty ===
-									'hard'
-										? 'bg-red-100 text-red-700'
-										: meta.difficulty === 'medium'
-											? 'bg-amber-100 text-amber-700'
-											: 'bg-green-100 text-green-700'}"
-								>
-									{difficultyLabel(meta.difficulty)}
-								</span>
-							{/if}
 						</span>
 						<svg
-							class={`h-5 w-5 shrink-0 transform text-gray-500 transition-transform ${openedSessionId === result.sessionId ? 'rotate-180' : ''}`}
+							class={`h-5 w-5 shrink-0 transform text-gray-500 transition-transform max-sm:self-start ${openedSessionId === result.sessionId ? 'rotate-180' : ''}`}
 							fill="none"
 							viewBox="0 0 24 24"
 							stroke="currentColor"
