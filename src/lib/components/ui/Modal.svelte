@@ -25,7 +25,7 @@
 		class="relative m-4 w-full max-w-[90vw] rounded-lg bg-white p-4 shadow-sm md:w-2/5 md:max-w-[50%] md:min-w-[25%]"
 	>
 		{@render header?.()}
-		<hr class="my-4 h-px bg-(--main-accent-color)" />
+		<hr class="my-4 border-(--input-bg-color)" />
 		{@render children?.()}
 	</div>
 </dialog>
