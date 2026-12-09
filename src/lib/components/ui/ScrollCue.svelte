@@ -50,8 +50,10 @@
 			// so the cue adapts to the mobile bottom bar / desktop side nav
 			const rect = root.getBoundingClientRect();
 			if (side === 'down') {
+				const bottom = window.innerHeight - rect.bottom + MARGIN;
+				const offset = getComputedStyle(root).getPropertyValue('--scroll-cue-bottom-offset').trim();
 				setStyle('top', 'auto');
-				setStyle('bottom', `${window.innerHeight - rect.bottom + MARGIN}px`);
+				setStyle('bottom', offset ? `calc(${bottom}px + ${offset})` : `${bottom}px`);
 			} else {
 				setStyle('bottom', 'auto');
 				setStyle('top', `${rect.top + MARGIN}px`);

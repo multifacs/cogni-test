@@ -14,6 +14,7 @@
 	import CognitiveSkillsChart from '$lib/components/ui/CognitiveSkillsChart.svelte';
 	import { resolve } from '$app/paths';
 	import { requestStreamingStart } from '$lib/stores/streaming.svelte';
+	import { localizeHref } from '$lib/paraglide/runtime';
 
 	interface BeforeInstallPromptEvent extends Event {
 		prompt(): Promise<void>;
@@ -142,7 +143,10 @@
 	};
 </script>
 
-<main class="main flex flex-col items-center gap-4 sm:gap-6 lg:justify-center-safe">
+<main
+	class="main flex flex-col items-center gap-4 sm:gap-6 lg:justify-center-safe"
+	class:has-ai-shortcut={data.isDevMode}
+>
 	<DailyTraining />
 	{#if !undiagnosed}
 		<div class="flex w-full max-w-5xl shrink-0 flex-col items-center gap-4 sm:gap-6">
@@ -229,12 +233,64 @@
 	{/if}
 </main>
 
+{#if data.isDevMode}
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Resolve the route before adding its locale prefix. -->
+	<a class="ai-shortcut" href={localizeHref(resolve('/ai'))} aria-label={m.ai_header()}>
+		<span aria-hidden="true">✦</span>
+	</a>
+{/if}
+
 <style>
+	.ai-shortcut {
+		grid-area: main;
+		z-index: 10;
+		place-self: end start;
+		display: grid;
+		place-items: center;
+		width: 3rem;
+		height: 3rem;
+		margin: 1rem;
+		border: 1px solid rgb(255 255 255 / 55%);
+		border-radius: 50%;
+		background: radial-gradient(
+			circle at 30% 20%,
+			rgb(125 211 252 / 65%),
+			rgb(37 99 235 / 74%) 54%,
+			rgb(30 64 175 / 78%) 100%
+		);
+		box-shadow:
+			0 0 0.85rem rgb(37 99 235 / 36%),
+			0 0 0.35rem rgb(56 189 248 / 42%);
+		color: white;
+		font-size: 1.5rem;
+		line-height: 1;
+		text-decoration: none;
+	}
+
+	.ai-shortcut:hover {
+		box-shadow:
+			0 0 1.35rem rgb(37 99 235 / 65%),
+			0 0 0.5rem rgb(56 189 248 / 70%);
+	}
+
+	.ai-shortcut:focus-visible {
+		outline: 2px solid #1e40af;
+		outline-offset: 3px;
+	}
+
 	.main-content {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 	}
 	@media (min-width: 1024px) {
+		.has-ai-shortcut {
+			--scroll-cue-bottom-offset: 4rem;
+		}
+
+		.ai-shortcut {
+			justify-self: end;
+		}
+
 		.main-content {
 			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 			grid-template-areas: 'age skills';

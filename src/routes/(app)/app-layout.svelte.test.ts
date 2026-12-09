@@ -1,7 +1,9 @@
 import { render, cleanup } from 'vitest-browser-svelte';
-import { createRawSnippet, getContext, tick } from 'svelte';
+import { createRawSnippet, getContext, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AppLayout from './+layout.svelte';
+import HomePage from './home/+page.svelte';
+import ScrollCue from '$lib/components/ui/ScrollCue.svelte';
 import type { LayoutData } from './$types';
 import type { DevAction } from '$lib/types/header-action';
 import { page, userEvent } from 'vitest/browser';
@@ -23,6 +25,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('$app/state', () => ({
 	page: { url: mocks.url }
+}));
+
+vi.mock('$app/paths', () => ({
+	resolve: (path: string) => path,
+	assets: '',
+	base: ''
 }));
 
 // push-подписка в тесте не нужна — избегаем реального pushService
@@ -99,6 +107,64 @@ async function mountLayoutWithProbe(pathname: string) {
 afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
+});
+
+it('показывает ссылку на ИИ справа снизу на десктопе и слева над навбаром на телефоне', async () => {
+	const { innerWidth, innerHeight } = window;
+	const home = createRawSnippet(() => ({
+		render: () => '<div style="display: contents"></div>',
+		setup(target) {
+			const instance = mount(HomePage, {
+				target,
+				props: {
+					data: {
+						...layoutData,
+						isDevMode: true,
+						hasUnfinishedTests: true,
+						loggedInAdmin: undefined,
+						recommendations: [],
+						cognitiveSkills: [],
+						predictedAge: null
+					}
+				}
+			});
+			return () => void unmount(instance);
+		}
+	}));
+	try {
+		await page.viewport(1280, 900);
+		mocks.url.pathname = '/home';
+		mocks.url.searchParams = new URLSearchParams();
+		const { container } = await render(AppLayout, {
+			props: { data: layoutData, children: home }
+		});
+		const shortcut = page.getByRole('link', { name: 'ИИ-влияние' });
+		await expect.element(shortcut).toHaveAttribute('href', '/ai');
+
+		const layout = container.querySelector('.container')!;
+		const nav = layout.querySelector('nav')!;
+		const tallContent = document.createElement('div');
+		tallContent.style.minHeight = '100vh';
+		tallContent.style.flexShrink = '0';
+		layout.querySelector('main')!.append(tallContent);
+		await render(ScrollCue, { props: { side: 'down' } });
+		const scrollCue = page.getByRole('button', { name: 'Прокрутить вниз' });
+		await expect.element(scrollCue).toHaveAttribute('tabindex', '0');
+
+		const desktop = shortcut.element().getBoundingClientRect();
+		const desktopLayout = layout.getBoundingClientRect();
+		expect(desktopLayout.right - desktop.right).toBeCloseTo(16);
+		expect(desktopLayout.bottom - desktop.bottom).toBeCloseTo(16);
+		expect(scrollCue.element().getBoundingClientRect().bottom).toBeLessThan(desktop.top);
+
+		await page.viewport(390, 844);
+		const mobile = shortcut.element().getBoundingClientRect();
+		expect(mobile.left - layout.getBoundingClientRect().left).toBeCloseTo(16);
+		expect(nav.getBoundingClientRect().top - mobile.bottom).toBeCloseTo(16);
+		expect(scrollCue.element().getBoundingClientRect().left).toBeGreaterThan(mobile.right);
+	} finally {
+		await page.viewport(innerWidth, innerHeight);
+	}
 });
 
 // ─── Тесты ────────────────────────────────────────────────────────────

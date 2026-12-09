@@ -49,6 +49,7 @@ function makeData(
 		],
 		hasUnfinishedTests: options.hasUnfinishedTests ?? false,
 		loggedInAdmin: options.loggedInAdmin,
+		isDevMode: false,
 		predictedAge: options.predictedAge ?? null
 	};
 }
@@ -80,6 +81,11 @@ afterEach(async () => {
 });
 
 // ─── Тесты ────────────────────────────────────────────────────────────
+
+it('не показывает ссылку на ИИ вне DEV', async () => {
+	await mountPage(makeData());
+	await expect.element(page.getByRole('link', { name: 'ИИ-влияние' })).not.toBeInTheDocument();
+});
 
 describe('/home page — cognitive skills', () => {
 	it('renders a skill on the absolute 0–100 scale and marks missing measurements', async () => {
