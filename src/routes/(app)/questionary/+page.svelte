@@ -99,7 +99,7 @@
 					/>
 				{:else}
 					<div class="flex w-full flex-col items-center justify-center">
-						<div class="flex w-full max-w-5xl flex-col items-center gap-6">
+						<div class="flex w-full max-w-5xl flex-col items-center gap-6 sm:w-fit">
 							{#if fromAi}
 								<Button color="red" goto="/ai">Меню ИИ-влияние</Button>
 							{/if}
@@ -107,7 +107,7 @@
 								Пройдите всю анкету подряд или выберите нужный раздел
 							</h2>
 
-							<div class="glass-card flex w-full flex-col gap-4 p-6">
+							<div class="glass-card flex w-full flex-col gap-4 p-6 sm:[contain:inline-size]">
 								<div class="flex items-center gap-4">
 									<img src={fullFlow.emoji} alt="" class="h-9 w-9 shrink-0" />
 									<div class="flex flex-col">
@@ -141,7 +141,7 @@
 							{/if}
 
 							<div
-								class="grid grid-cols-[repeat(2,1fr)] gap-4 max-sm:grid-cols-[repeat(1,1fr)]"
+								class="grid grid-cols-[repeat(2,1fr)] gap-4 max-sm:grid-cols-[repeat(1,1fr)] sm:w-full"
 							>
 								{#each flowStats as { flow, stats } (flow.id)}
 									<div class="glass-card flex flex-col gap-4 p-6">

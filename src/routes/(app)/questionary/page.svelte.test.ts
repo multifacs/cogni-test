@@ -96,6 +96,32 @@ function sectionCardButton(container: HTMLElement, sectionTitle: string): HTMLBu
 
 // ─── Тесты ────────────────────────────────────────────────────────────
 
+it('выравнивает полную анкету по двум колонкам на десктопе и растягивает на телефоне', async () => {
+	const { innerWidth, innerHeight } = window;
+	try {
+		await page.viewport(1280, 900);
+		const { container } = await mountHub();
+		const card = page.getByRole('heading', { name: fullFlow.title }).element().closest('.glass-card')!;
+		const sections = [...container.querySelectorAll('.grid > .glass-card')].map((section) =>
+			section.getBoundingClientRect()
+		);
+		expect(sections).toHaveLength(4);
+		const [first, second, third, fourth] = sections;
+		expect(first.top).toBeCloseTo(second.top);
+		expect(third.top).toBeCloseTo(fourth.top);
+		expect(third.top).toBeGreaterThan(first.bottom);
+		expect(second.left).toBeGreaterThan(first.right);
+		expect(card.getBoundingClientRect().left).toBeCloseTo(first.left);
+		expect(card.getBoundingClientRect().right).toBeCloseTo(second.right);
+
+		await page.viewport(390, 844);
+		const main = container.querySelector('main')!;
+		expect(card.getBoundingClientRect().width).toBeCloseTo(main.getBoundingClientRect().width);
+	} finally {
+		await page.viewport(innerWidth, innerHeight);
+	}
+});
+
 it.each(['', 'ai'])('DEV-автопрохождение сохраняет прогресс при from=%s', async (from) => {
 	if (from) navMocks.pageUrl.searchParams.set('from', from);
 	const header = { value: '', devAction: null as DevAction };
