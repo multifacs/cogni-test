@@ -103,6 +103,23 @@ describe('Simon Result', () => {
 		expect(container.querySelectorAll('dt')).toHaveLength(8);
 		expect(container.querySelector('canvas')).toBeNull();
 	});
+
+	it('shows the 2.0 scores and accuracy by part in one table', async () => {
+		const { container } = await render(Result, {
+			results: fixture,
+			compactSummary: {
+				scoreMetrics: [{ label: 'Исполнительные функции', value: '80/100' }],
+				answerGroups: [{ label: 'Часть 2', median: 810, count: 6 }]
+			}
+		});
+		const table = page.getByRole('table', { name: 'Итоги попытки' });
+		await expect
+			.element(table.getByRole('row', { name: 'Точность 80% (24 из 30)' }))
+			.toBeVisible();
+		expect(table.element().querySelectorAll('th[scope="rowgroup"]')).toHaveLength(3);
+		expect(container.querySelector('dl')).toBeNull();
+		expect(container.querySelectorAll('canvas')).toHaveLength(3);
+	});
 });
 describe('Simon ResultsChart', () => {
 	it('renders each part in its own chart and keeps fast answers while excluding timeouts', async () => {

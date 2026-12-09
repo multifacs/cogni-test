@@ -3,7 +3,7 @@
 	import { median } from './quality';
 	import * as m from '$lib/paraglide/messages.js';
 	import TrialChart from '$lib/components/charts/TrialChart.svelte';
-	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
+	import ResultSummaryTable, { type ResultMetric } from '$lib/components/charts/ResultSummaryTable.svelte';
 	import {
 		accuracyMetric,
 		averageTime,
@@ -20,8 +20,9 @@
 
 	let { results, meta }: { results: StreamTrial[]; meta?: Record<string, unknown> } = $props();
 	const task = $derived(String(meta?.task));
+	const hasSpeedScore = $derived(measuresSpeed(task));
 	const split = $derived(
-		meta?.score_version === splitVersion && (measuresSpeed(task) || task === 'math')
+		meta?.score_version === splitVersion && (hasSpeedScore || task === 'math')
 			? splitMetrics(task, results, String(meta?.completed) === 'true')
 			: null
 	);
@@ -45,6 +46,7 @@
 			count: times.length
 		}));
 	});
+	const answerGroups = $derived(hasSpeedScore ? (split?.groups ?? []) : recognition);
 	const adaptive = $derived(isAdaptiveType(task));
 	const groups = $derived(
 		[...new Set(results.map((trial) => trial.part))].map((part) => ({
@@ -94,12 +96,13 @@
 	const breakdown = $derived.by(() => {
 		if (!groupBy) return [];
 		const key = groupBy;
-		return [...new Set(results.map((trial) => trial.stimulus[key]).filter(Boolean))].map(
-			(label) => ({
-				label,
-				trials: results.filter((trial) => trial.stimulus[key] === label)
-			})
+		const labels = new Set(
+			results.map((trial) => trial.stimulus[key]).filter((label): label is string => Boolean(label))
 		);
+		return Array.from(labels, (label) => ({
+			label,
+			trials: results.filter((trial) => trial.stimulus[key] === label)
+		}));
 	});
 	const corsiAccuracy = $derived.by(() => {
 		if (task !== 'corsi-block') return null;
@@ -166,55 +169,85 @@
 			timeMetric(answerTime(trials))
 		];
 	};
+	const scoreMetrics = $derived.by(() => {
+		if (!split) return [];
+		const rows: ResultMetric[] = [
+			{
+				label: task === 'math' ? m.split_thinking() : m.split_executive(),
+				value: split.score === null ? (split.invalidReason ?? '—') : Math.round(split.score) + '/100'
+			}
+		];
+		if (hasSpeedScore) {
+			rows.push({
+				label: m.split_speed(),
+				value: split.speed === null ? (split.speedReason ?? '—') : Math.round(split.speed) + '/100'
+			});
+		}
+		return rows;
+	});
+	const summaryMetrics = $derived.by((): ResultMetric[] => {
+		if (isSearchType(task)) {
+			return [
+				{
+					label: task === 'munsterberg' ? m.res_search_words_total() : m.res_search_numbers_total(),
+					value: m.x_of_y({
+						x: String(fields.reduce((n, field) => n + field.found, 0)),
+						y: String(fields.reduce((n, field) => n + field.total, 0))
+					})
+				},
+				...(task === 'attention' ? [{ label: m.res_extra_presses(), value: extraPresses }] : [])
+			];
+		}
+		if (task === 'letters' || task === 'numbers') {
+			return [{ label: m.res_max_length(), value: maxLength || '—' }];
+		}
+		if (corsiAccuracy) {
+			return [
+				{
+					label: m.res_correct_tasks(),
+					value: m.res_correct_tasks_value({
+						count: String(results.filter((trial) => trial.correct).length)
+					})
+				},
+				corsiAccuracy,
+				{ label: m.res_max_length(), value: maxLength || '—' },
+				timeMetric(
+					results.reduce((n, trial) => n + (trial.rt ?? trial.deadline), 0),
+					m.res_total_reproduction()
+				)
+			];
+		}
+		return metrics(results);
+	});
+	const metricGroups = $derived([
+		...(breakdown.length > 1
+			? breakdown.map(({ label, trials }) => ({ key: `rule:${label}`, label, metrics: metrics(trials) }))
+			: []),
+		...(groups.length > 1
+			? groups.map(({ part, trials }) => ({
+					key: `part:${part}`,
+					label: m.res_part({ part: String(part) }),
+					metrics: metrics(trials)
+				}))
+			: [])
+	]);
 </script>
-
-{#if split}
-	<p>
-		{task === 'math' ? m.split_thinking() : m.split_executive()} · {split.score === null
-			? split.invalidReason
-			: Math.round(split.score) + '/100'}
-	</p>
-	{#if measuresSpeed(task)}
-		<p>
-			{m.split_speed()} · {split.speed === null
-				? split.speedReason
-				: Math.round(split.speed) + '/100'}
-		</p>
-		{#each split.groups as g (g.label)}<p>
-				{m.res_speed_group({
-					label: g.label,
-					median: g.median === null ? '—' : String(g.median),
-					count: String(g.count)
-				})}
-			</p>{/each}
-	{/if}
-{/if}
-{#each recognition as r (r.label)}<p>
-		{m.res_recognition_group({ label: r.label, median: String(r.median), count: String(r.count) })}
-	</p>{/each}
 
 {#if isNativeType(task)}
 	<NativeResult {results} {meta} />
 {:else if task === 'simon'}
-	<div class="w-full p-3 sm:p-5"><SimonResult results={simonResultRows(results)} /></div>
+	<div class="w-full p-3 sm:p-5">
+		<SimonResult results={simonResultRows(results)} compactSummary={{ scoreMetrics, answerGroups }} />
+	</div>
 {:else}
 	<div class="w-full space-y-5 p-3 sm:p-5">
+		<ResultSummaryTable
+			metrics={[...scoreMetrics, ...summaryMetrics]}
+			groups={metricGroups}
+			reactionGroups={answerGroups}
+			minReactionMs={hasSpeedScore ? 300 : undefined}
+		/>
 		{#if isSearchType(task)}
-			<ResultMetrics
-				metrics={[
-					{
-						label:
-							task === 'munsterberg' ? m.res_search_words_total() : m.res_search_numbers_total(),
-						value: m.x_of_y({
-								x: String(fields.reduce((n, field) => n + field.found, 0)),
-								y: String(fields.reduce((n, field) => n + field.total, 0))
-							})
-					},
-					...(task === 'attention'
-						? [{ label: m.res_extra_presses(), value: extraPresses }]
-						: [])
-				]}
-			/>
 			<div class="space-y-2">
 				{#each fields as field (field.trial)}
 					<details class="rounded-xl border border-slate-200 px-3 py-2">
@@ -243,7 +276,6 @@
 				{/each}
 			</div>
 		{:else if task === 'letters' || task === 'numbers'}
-			<ResultMetrics metrics={[{ label: m.res_max_length(), value: maxLength || '—' }]} />
 			<div class="overflow-x-auto">
 				<table class="w-full text-left text-sm">
 					<thead
@@ -276,41 +308,10 @@
 				</table>
 			</div>
 		{:else}
-			{#if groups.length > 1}
-				<h3 class="text-base font-semibold text-slate-900">{m.res_attempt_summary()}</h3>
-			{/if}
 			{#if task === 'nback-stream'}
 				<p class="text-sm text-slate-600">
 					{m.res_nback_line({ material: materials[String(meta?.material)] ?? '', n: String(meta?.n ?? '—') })}
 				</p>
-			{/if}
-			<ResultMetrics
-				metrics={corsiAccuracy
-					? [
-							{
-								label: m.res_correct_tasks(),
-								value: m.res_correct_tasks_value({
-									count: String(results.filter((trial) => trial.correct).length)
-								})
-							},
-							corsiAccuracy,
-							{ label: m.res_max_length(), value: maxLength || '—' },
-							timeMetric(
-								results.reduce((n, trial) => n + (trial.rt ?? trial.deadline), 0),
-								m.res_total_reproduction()
-							)
-						]
-					: metrics(results)}
-			/>
-			{#if breakdown.length > 1}
-				<div class="grid gap-3 sm:grid-cols-2">
-					{#each breakdown as group (group.label)}
-						<div class="space-y-2">
-							<h3 class="text-sm font-semibold">{group.label}</h3>
-							<ResultMetrics metrics={metrics(group.trials)} />
-						</div>
-					{/each}
-				</div>
 			{/if}
 			{#if task === 'numericStroop'}
 				<p class="text-sm text-slate-600">
@@ -322,7 +323,6 @@
 				<section class="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
 					{#if groups.length > 1}
 						<h3 class="text-base font-semibold text-slate-900">{m.res_part({ part: String(part) })}</h3>
-						<ResultMetrics metrics={metrics(trials)} />
 					{/if}
 					<TrialChart
 						label={groups.length > 1

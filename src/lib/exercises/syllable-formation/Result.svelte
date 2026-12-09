@@ -1,17 +1,20 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages.js';
 	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
+	import ResultSummaryTable from '$lib/components/charts/ResultSummaryTable.svelte';
 	import { formatTime } from '$lib/components/charts/result-metrics';
 	import { PAIRS_PER_SESSION } from './logic/generation';
 	import type { SyllableFormationAttemptRow } from './types';
 
-	let { results }: { results: SyllableFormationAttemptRow[] } = $props();
+	let { results, compact = false }: { results: SyllableFormationAttemptRow[]; compact?: boolean } =
+		$props();
+	const Metrics = $derived(compact ? ResultSummaryTable : ResultMetrics);
 	const correct = $derived(results.filter((row) => row.isCorrect).length);
 	const seconds = (ms: number) => formatTime(ms / 1000, m.chart_unit_sec());
 </script>
 
 <div class="w-full space-y-4">
-	<ResultMetrics
+	<Metrics
 		metrics={[
 			{ label: m.sf_fully_restored(), value: m.x_of_y({ x: correct, y: PAIRS_PER_SESSION }) }
 		]}

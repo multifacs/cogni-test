@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { localeTag } from '$lib/i18n/format';
 	type LegacyView = import('svelte').Component<Record<string, unknown>>;
-	import ResultMetrics from '$lib/components/charts/ResultMetrics.svelte';
+	import ResultSummaryTable from '$lib/components/charts/ResultSummaryTable.svelte';
 	import {
 		accuracyMetric,
 		averageTime,
@@ -61,7 +61,7 @@
 			}))}
 			{@const total = alignments.reduce((n, r) => n + r.total, 0)}
 			{@const matched = total - alignments.reduce((n, r) => n + r.missing, 0)}
-			<ResultMetrics
+			<ResultSummaryTable
 				metrics={[
 					accuracyMetric(
 						matched,
@@ -83,6 +83,7 @@
 		{#await legacy then module}{#if module}{@const Legacy =
 					module.default as unknown as LegacyView}<Legacy
 					results={rows}
+					compact={type === 'pictures'}
 					{meta}
 				/>{/if}{/await}
 		{#if type === 'rhythm' && (guided.length || repetitions.length)}
@@ -120,7 +121,7 @@
 			</div>
 		{/if}
 	{:else if type.startsWith('campimetry')}
-		<ResultMetrics
+		<ResultSummaryTable
 			metrics={[
 				{
 					label: m.nr_exact_matches(),
@@ -175,7 +176,7 @@
 			durationMs: Number(row.durationMs)
 		}))}
 		{@const pairs = stages.reduce((n, stage) => n + stage.cardsCount / 2, 0)}
-		<ResultMetrics
+		<ResultSummaryTable
 			metrics={[
 				accuracyMetric(
 					pairs,
@@ -193,7 +194,7 @@
 	{:else if type === 'dot-position'}
 		{@const missed = rows.flatMap((row, index) => (row.distance === null ? [index + 1] : []))}
 		<div class="mx-auto w-full max-w-3xl space-y-4 text-center">
-			<ResultMetrics
+			<ResultSummaryTable
 				metrics={[
 					{
 						label: m.nr_avg_deviation(),
@@ -231,7 +232,7 @@
 				</p>{/if}
 		</div>
 	{:else if type === 'syllable-formation'}
-		<SyllableFormationResult results={rows as SyllableFormationAttemptRow[]} />
+		<SyllableFormationResult results={rows as SyllableFormationAttemptRow[]} compact />
 	{:else}
 		{@const correct = rows.filter((r) => r.isCorrect === true).length}
 		<p>

@@ -15,6 +15,8 @@ it('places color swatches along the campimetry axis and colors points by signed 
 	const { container } = await render(NativeResult, {
 		props: { results: payload.results, meta: payload.meta }
 	});
+	expect(container.querySelector('table')?.textContent).toContain('1 из 4');
+	expect(container.querySelector('dl')).toBeNull();
 	const canvas = container.querySelector('canvas')!;
 	const chart = Chart.getChart(canvas)!;
 	const points = chart.data.datasets[0].data as unknown as { y: number; color: string }[];
