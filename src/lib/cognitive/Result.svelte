@@ -20,6 +20,7 @@
 
 	let { results, meta }: { results: StreamTrial[]; meta?: Record<string, unknown> } = $props();
 	const task = $derived(String(meta?.task));
+	const isSwallow = $derived(task === 'swallow');
 	const hasSpeedScore = $derived(measuresSpeed(task));
 	const split = $derived(
 		meta?.score_version === splitVersion && (hasSpeedScore || task === 'math')
@@ -343,7 +344,9 @@
 									? m.trial_level({ level: String(trial.stimulus.level) })
 									: orderLabels
 										? undefined
-										: trial.stimulus.text,
+										: isSwallow
+											? trial.stimulus.text.replace(/^🐦\s*/u, '')
+											: trial.stimulus.text,
 							swatches:
 								task === 'stroop' && inks[String(trial.stimulus.color)]
 									? [inks[String(trial.stimulus.color)]]

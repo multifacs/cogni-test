@@ -27,6 +27,7 @@ it('shows 2.0 scores, medians and valid answer counts in a padded table on mobil
 		trial: index + 1,
 		stimulus: {
 			...trials[0].stimulus,
+			text: `🐦 ${['←', '→', '↑', '↓'][index % 4]}`,
 			rule: index < 6 ? 'Куда летит' : 'Откуда прилетела'
 		},
 		rt: 700
@@ -57,7 +58,13 @@ it('shows 2.0 scores, medians and valid answer counts in a padded table on mobil
 		expect(table.getByRole('row', { name: 'Точность 100% (6 из 6)' }).elements()).toHaveLength(2);
 		expect(table.getByRole('row', { name: 'Среднее время 700 мс' }).elements()).toHaveLength(3);
 		expect(container.querySelector('dl')).toBeNull();
-		expect(container.querySelector('canvas')).not.toBeNull();
+		const chart = Chart.getChart(container.querySelector('canvas')!);
+		expect(chart?.data.datasets[0].data.slice(0, 4)).toMatchObject([
+			{ stimulus: '←' },
+			{ stimulus: '→' },
+			{ stimulus: '↑' },
+			{ stimulus: '↓' }
+		]);
 		const group = table.getByRole('row', { name: 'Куда летит 700 мс Медиана 6' });
 		await expect.element(group).toBeVisible();
 		expect(group.element().querySelectorAll('td')).toHaveLength(2);
