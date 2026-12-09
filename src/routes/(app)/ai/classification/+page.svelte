@@ -254,7 +254,7 @@
 		<div
 			class="glass-card thanks-card relative z-1 flex w-full max-w-2xl flex-col items-center gap-6 p-8"
 		>
-			<h2 class="card-title">{msg.ai_thanks_title()}</h2>
+			<h2 class="card-title text-center">{msg.ai_thanks_title()}</h2>
 			<p class="card-text">{msg.cls_answer_saved()}</p>
 			<Button color="green" onclick={() => goto('/ai')}>{msg.cls_back_to_menu()}</Button>
 		</div>

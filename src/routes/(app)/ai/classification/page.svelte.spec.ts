@@ -267,7 +267,7 @@ describe('/ai/classification — этап 2 (retelling)', () => {
 	});
 
 	it('«Готово» этапа 2: POST пересказа → «Спасибо» → переход в /ai', async () => {
-		const { container } = await mountPage(makeData('retelling', 'sid-9'));
+		await mountPage(makeData('retelling', 'sid-9'));
 
 		await userEvent.fill(
 			page.getByTestId('retelling'),
@@ -278,9 +278,8 @@ describe('/ai/classification — этап 2 (retelling)', () => {
 
 		await userEvent.click(page.getByRole('button', { name: 'Готово' }));
 
-		await vi.waitFor(() => {
-			expect(container.textContent).toContain('Спасибо за прохождение!');
-		});
+		const heading = page.getByRole('heading', { name: 'Спасибо за прохождение!' });
+		await expect.element(heading).toHaveStyle({ textAlign: 'center' });
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
