@@ -241,6 +241,18 @@ describe('/ai — хаб этапов: карточки', () => {
 });
 
 describe('/ai — модалка завершения', () => {
+	it('после всех четырёх этапов показывает кнопку «Домой» под карточкой', async () => {
+		localStorage.setItem('ai_thanks_shown', '1');
+		const { container } = await mountPage(makeData(['survey', 'ai-life', 'tests', 'classification']));
+
+		const homeButton = page.getByRole('button', { name: 'Домой', exact: true });
+		await expect.element(homeButton).toBeVisible();
+		expect(container.querySelector('.stages-card')?.nextElementSibling).toBe(homeButton.element());
+
+		await homeButton.click();
+		expect(navMocks.goto).toHaveBeenCalledWith('/home', { invalidateAll: false });
+	});
+
 	it('allDone → модалка «Спасибо за прохождение», «Ок» → goto(/home)', async () => {
 		await mountPage(makeData([], true));
 
@@ -269,6 +281,7 @@ describe('/ai — модалка завершения', () => {
 
 		expect(container.querySelector('.modal-overlay')).toBeNull();
 		expect(container.textContent).not.toContain('Спасибо за прохождение');
+		await expect.element(page.getByRole('button', { name: 'Домой', exact: true })).not.toBeInTheDocument();
 	});
 });
 

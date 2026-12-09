@@ -91,6 +91,10 @@
 			{/each}
 		</ol>
 	</div>
+
+	{#if data.allDone}
+		<Button color="red" goto="/home" class="relative z-1 mt-4">{msg.ai_back_home()}</Button>
+	{/if}
 </main>
 
 {#if showModal}

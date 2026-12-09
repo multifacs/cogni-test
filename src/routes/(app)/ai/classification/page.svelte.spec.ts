@@ -292,7 +292,7 @@ describe('/ai/classification — этап 2 (retelling)', () => {
 		});
 
 		// возврат в меню ИИ
-		await userEvent.click(page.getByRole('button', { name: '← Вернуться в меню' }));
+		await userEvent.click(page.getByRole('button', { name: 'Вернуться в меню', exact: true }));
 		expect(navMocks.goto).toHaveBeenCalledWith('/ai');
 	});
 
