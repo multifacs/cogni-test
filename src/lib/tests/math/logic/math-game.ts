@@ -68,8 +68,8 @@ export class MathGame {
 	private getRandomTask(): Inequality {
 		const signs = ['>', '<', '>=', '<=', '='];
 
-		const left = Math.floor(Math.random() * 20 - 5);
-		const right = Math.floor(Math.random() * 20 - 5);
+		const left = Math.floor(Math.random() * 10);
+		const right = Math.floor(Math.random() * 10);
 		const sign = Math.round(Math.random() * 4);
 		let answer;
 		switch (sign) {

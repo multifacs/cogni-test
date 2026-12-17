@@ -79,6 +79,7 @@ vi.mock('xlsx', () => ({
 
 function makeData(): PageProps['data'] {
 	return {
+		showingDraft: false,
 		session: {
 			id: 'gto-1',
 			name: 'Тестовая сессия',

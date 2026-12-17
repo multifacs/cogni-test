@@ -1,3 +1,5 @@
+import { defaults as scoringDefaults } from '$lib/gto/scoring';
+import { gtoScoring } from '$lib/server/db/models/gto';
 import { readTrainerTrials } from '$lib/server/db/trainer-v2';
 import type { StreamTrial } from '$lib/cognitive/stream';
 import { db } from '$lib/server/db';
@@ -92,11 +94,11 @@ function calculateAge(birthday: Date): number {
 	return age;
 }
 
-function computeMissingSurveyFields(survey: Record<string, unknown> | null): string[] {
+export function computeMissingSurveyFields(survey: Record<string, unknown> | null): string[] {
 	if (!survey) return [...SURVEY_FIELDS];
 	const missing: string[] = [];
 	for (const field of SURVEY_FIELDS) {
-		if (survey[field] === null || survey[field] === undefined) {
+		if (survey[field] === null || survey[field] === undefined || (typeof survey[field]==='string' && !String(survey[field]).trim())) {
 			missing.push(field);
 		}
 	}
@@ -119,6 +121,8 @@ export async function createGtoSession(
 			type
 		});
 
+		const [template] = await tx.select().from(gtoScoring).where(eq(gtoScoring.key, "defaults"));
+		await tx.insert(gtoScoring).values({key:gtoSessionId,config:template?.config??JSON.stringify(scoringDefaults())});
 		if (participantIds.length > 0) {
 			const surveys = await tx
 				.select({ userId: profileSurvey.userId, gtoId: profileSurvey.gtoId })
@@ -167,6 +171,7 @@ export async function getGtoSessions(): Promise<GtoSessionListItem[]> {
 			count: sql<number>`count(*)`.as('count')
 		})
 		.from(gtoSessionParticipant)
+		.where(eq(gtoSessionParticipant.hasCompletedTests,true))
 		.groupBy(gtoSessionParticipant.gtoSessionId);
 
 	const countMap = new Map(counts.map((c) => [c.gtoSessionId, c.count]));
@@ -669,6 +674,7 @@ export type SimpleTestMetrics = {
 };
 
 export type MunsterbergMetrics = {
+ table?: number;
 	meanTime: number | null;
 	stdDevTime: number | null;
 	fractionGuessed: number;
@@ -771,7 +777,7 @@ export function latestTestSessionByType<
 	return map;
 }
 
-export async function getGtoSessionMetrics(gtoSessionId: string): Promise<ParticipantMetrics[]> {
+export async function getGtoSessionMetrics(gtoSessionId: string, table = 1): Promise<ParticipantMetrics[]> {
 	const sessionDetail = await getGtoSessionById(gtoSessionId);
 
 	if (sessionDetail.participants.length === 0) {
@@ -988,7 +994,7 @@ export async function getGtoSessionMetrics(gtoSessionId: string): Promise<Partic
 			totalWordsHidden: 0
 		};
 
-		if (munsterbergSession) {
+		if (munsterbergSession && table === 1) {
 			const attempts = munsterbergAttemptsMap.get(munsterbergSession.id) ?? [];
 			const times = attempts.map((a) => a.time);
 			const guessedCount = attempts.filter((a) => a.guessed).length;
@@ -1152,17 +1158,18 @@ export async function getGtoSessionMetrics(gtoSessionId: string): Promise<Partic
 			else if (type === 'memory') memoryMetrics = stats;
 			else if (type === 'swallow') swallowMetrics = { ...stats, totalTime: 60000 };
 			else if (type === 'munsterberg') {
-				const boards = trials.map(
+				const selected = trials.filter(t => t.trial === table);
+				const boards = selected.map(
 					(t) => t.stimulus.board as import('$lib/cognitive/search').SearchBoard
 				);
 				const total = boards.reduce((n, b) => n + b.targets.length, 0);
-				const found = trials.reduce(
+				const found = selected.reduce(
 					(n, t) => n + (JSON.parse(t.response ?? '[]') as unknown[]).length,
 					0
 				);
 				munsterbergMetrics = {
-					meanTime: mean(trials.map((t) => t.rt ?? 0)),
-					stdDevTime: stdDev(trials.map((t) => t.rt ?? 0)),
+					meanTime: mean(selected.map((t) => t.rt ?? 0)),
+					stdDevTime: stdDev(selected.map((t) => t.rt ?? 0)),
 					fractionGuessed: total ? found / total : 0,
 					totalWordsHidden: total
 				};
@@ -1209,7 +1216,7 @@ export async function getGtoSessionMetrics(gtoSessionId: string): Promise<Partic
 			missingSurveyFields,
 			stroop: stroopMetrics,
 			math: mathMetrics,
-			munsterberg: munsterbergMetrics,
+			munsterberg: { ...munsterbergMetrics, table },
 			campimetry: campimetryMetrics,
 			memory: memoryMetrics,
 			swallow: swallowMetrics,
@@ -1621,6 +1628,7 @@ export async function deleteGtoSession(id: string): Promise<void> {
 		await tx.delete(gtoSessionParticipant).where(eq(gtoSessionParticipant.gtoSessionId, id));
 
 		// 4. Delete the GTO session itself.
+		await tx.delete(gtoScoring).where(eq(gtoScoring.key,id));
 		await tx.delete(gtoSession).where(eq(gtoSession.id, id));
 	});
 }

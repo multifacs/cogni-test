@@ -1,0 +1,1 @@
+ALTER TABLE gto_scoring ADD COLUMN motor_readings TEXT;

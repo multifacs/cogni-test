@@ -589,6 +589,8 @@
 	"gres_press_under": "Under-press",
 	"gres_press_exact": "Exact press",
 	"gres_press_over": "Over-press",
+	"gres_left_hand": "Left hand",
+	"gres_right_hand": "Right hand",
 	"gres_extra_data": "Additional data",
 	"gres_back_to_sessions": "Back to the session list",
 	"gtw_minute_acc": "minute",

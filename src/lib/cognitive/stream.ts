@@ -155,12 +155,14 @@ export function generateStream(
 ): StreamStimulus {
 	const pick = (max: number) => integer(rng, 0, max - 1);
 	if (type === 'math') {
-		const a = integer(rng, 1, 30),
-			b = integer(rng, 1, 20),
-			op = pick(3),
-			truth = pick(2) === 1;
+		const op = pick(3);
+		const a = integer(rng, 1, 9);
+		const maxB = op === 1 ? a : 9;
+		const b = integer(rng, 1, maxB);
+		const truth = pick(2) === 1;
 		const actual = op === 0 ? a + b : op === 1 ? a - b : a * b;
-		const result = actual + (truth ? 0 : integer(rng, 1, 9) * (pick(2) ? 1 : -1));
+		const offset = truth ? 0 : integer(rng, 1, 9);
+		const result = actual + (offset <= actual && pick(2) ? -offset : offset);
 		return {
 			text: `${a} ${['+', '−', '×'][op]} ${b} = ${result}`,
 			options: ['Да', 'Нет'],

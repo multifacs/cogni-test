@@ -7,7 +7,7 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
-		"prepare": "svelte-kit sync || echo ''",
+		"prepare": "npm run i18n:compile && svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"lint": "prettier --check . && eslint .",
@@ -26,14 +26,15 @@
 		"clear-db-dev": "rm -f sqlite.db sqlite.db-shm sqlite.db-wal && npm run init-db-dev",
 		"test:seed": "cross-env SEED_DB=true vitest run --no-file-parallelism src/lib/server/db/seed-",
 		"check:i18n": "inlang check --project ./project.inlang",
-		"i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
-		"prepare": "npm run i18n:compile && svelte-kit sync || echo ''"
+		"i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
 		"@fontsource/comic-neue": "^5.3.0",
 		"@fontsource/fira-code": "^5.3.0",
 		"@fontsource/roboto": "^5.3.0",
+		"@inlang/cli": "^3.4.0",
+		"@inlang/paraglide-js": "^3.2.2",
 		"@playwright/test": "^1.60.0",
 		"@sveltejs/adapter-node": "^5.5.4",
 		"@sveltejs/kit": "^2.63.0",
@@ -71,15 +72,16 @@
 		"vite-plugin-mkcert": "^2.1.0",
 		"vitest": "^5.0.0",
 		"vitest-browser-svelte": "^3.1.0",
-		"xlsx": "^0.18.5",
-		"@inlang/paraglide-js": "^3.2.2",
-		"@inlang/cli": "^3.4.0"
+		"xlsx": "^0.18.5"
 	},
 	"dependencies": {
 		"@libsql/client": "^0.18.0",
+		"@xmldom/xmldom": "^0.9.12",
+		"docx-preview": "^0.4.1",
 		"jspdf": "^4.2.1",
 		"localforage": "^1.10.0",
 		"onnxruntime-node": "^1.29.0",
+		"pizzip": "^3.3.0",
 		"short-uuid": "^6.0.3",
 		"web-push": "^3.6.7"
 	},

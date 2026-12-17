@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS gto_document_pdf (hash TEXT PRIMARY KEY NOT NULL, content TEXT NOT NULL);
