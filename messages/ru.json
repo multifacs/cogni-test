@@ -589,6 +589,8 @@
 	"gres_press_under": "Недостаточное нажатие",
 	"gres_press_exact": "Точное нажатие",
 	"gres_press_over": "Избыточное нажатие",
+	"gres_left_hand": "Левая рука",
+	"gres_right_hand": "Правая рука",
 	"gres_extra_data": "Дополнительные данные",
 	"gres_back_to_sessions": "Назад к списку сессий",
 	"gtw_minute_acc": "минуту",

@@ -124,3 +124,20 @@ export const gtoWordSet = sqliteTable('gto_word_set', {
 		.default(sql`CURRENT_TIMESTAMP`)
 		.notNull()
 });
+
+export const gtoScoring = sqliteTable('gto_scoring', {
+ key: text('key').primaryKey(),
+ config: text('config').notNull(),
+ revision: integer('revision').notNull().default(0),
+ draft: text('draft'),
+ published: text('published'),
+ motorReadings: text('motor_readings')
+});
+
+export const gtoDocumentTemplate = sqliteTable('gto_document_template', {
+ hash:text('hash').primaryKey(), content:text('content').notNull()
+});
+
+export const gtoDocumentPdf = sqliteTable('gto_document_pdf', {
+ hash:text('hash').primaryKey(), content:text('content').notNull()
+});

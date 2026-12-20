@@ -32,6 +32,8 @@ RUN npm prune --omit=dev --force
 # --force atm cuz better-auth is broken
 
 FROM node:current-slim AS runner
+ENV BODY_SIZE_LIMIT=16M
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-writer fonts-liberation fonts-crosextra-carlito && rm -rf /var/lib/apt/lists/*
 
 ENV CI=true
 

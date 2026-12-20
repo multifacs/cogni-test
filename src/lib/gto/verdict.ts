@@ -201,11 +201,16 @@ export function pointsOf(counts: MedalCounts): number {
  * Итоговый статус по позиции в рейтинге (1-based).
  * Пороги: первые 10% — золото, до 25% — серебро, до 75% — бронза.
  */
-export function verdictForPosition(position: number, total: number): GtoVerdict {
+export const defaultDistribution = {gold:10,silver:25,bronze:75};
+export type Distribution = typeof defaultDistribution;
+export function validDistribution(d:Distribution){
+ return !!d && [d.gold,d.silver,d.bronze].every(x=>Number.isFinite(x)&&x>=0&&x<=100) && d.gold<=d.silver && d.silver<=d.bronze;
+}
+export function verdictForPosition(position: number, total: number, distribution=defaultDistribution): GtoVerdict {
 	if (total <= 0) return 'УЧАСТНИК';
-	if (position <= Math.ceil(total * 0.1)) return 'ЗОЛОТО';
-	if (position <= Math.ceil(total * 0.25)) return 'СЕРЕБРО';
-	if (position <= Math.ceil(total * 0.75)) return 'БРОНЗА';
+	if (position <= Math.ceil(total * distribution.gold / 100)) return 'ЗОЛОТО';
+	if (position <= Math.ceil(total * distribution.silver / 100)) return 'СЕРЕБРО';
+	if (position <= Math.ceil(total * distribution.bronze / 100)) return 'БРОНЗА';
 	return 'УЧАСТНИК';
 }
 

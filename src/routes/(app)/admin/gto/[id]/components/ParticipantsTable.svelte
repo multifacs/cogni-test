@@ -9,7 +9,7 @@
 	import type { FileNumberStatus } from '$lib/client/gto-button-data';
 	import type { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { MetricsDraft } from '../table-helpers';
-	import { GTO_VERDICTS, type GtoVerdict } from '$lib/gto/norms';
+	import { type GtoVerdict } from '$lib/gto/norms';
 	import { verdictLabel } from '$lib/i18n/gto-verdict';
 	import * as msg from '$lib/paraglide/messages.js';
 
@@ -196,6 +196,7 @@
 				</thead>
 				<tbody>
 					{#each metrics as m, i (m.participantId)}
+						{@const taskClasses = Object.entries(m.raven.byTaskClass).filter(([key]) => key !== "progression")}
 						{@const em = m.editableMetrics as GtoEditableMetricDetail}
 						{@const isExpanded = expandedParticipant === m.participantId}
 						{@const isSaving = savingMetrics.has(m.participantId)}
@@ -497,33 +498,7 @@
 									<div
 										class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
 									>
-										<!-- Verdict -->
-										<div class="rounded-lg bg-[#E5E7EB] p-3">
-											<h4
-												class="mb-2 text-center text-xs font-semibold tracking-wider text-gray-600 uppercase"
-											>
-												{msg.pt_final_verdict()}
-											</h4>
-											<select
-												class="w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm focus:border-blue-400 focus:outline-none"
-												value={draft?.verdict ?? ''}
-												disabled={!draft}
-												onchange={(e) =>
-													onSetDraft(
-														m.participantId,
-														'verdict',
-														(e.currentTarget as HTMLSelectElement).value
-													)}
-											>
-												<option value="">{msg.pt_verdict_none()}</option>
-												{#each GTO_VERDICTS as verdict (verdict)}
-													<option value={verdict}>{verdictLabel(verdict)}</option>
-												{/each}
-											</select>
-											<p class="mt-2 text-xs text-gray-500">
-												{msg.pt_verdict_hint()}
-											</p>
-										</div>
+										
 
 										<!-- Stroop -->
 										<div class="rounded-lg bg-[#E5E7EB] p-3">
@@ -600,38 +575,11 @@
 											<h4
 												class="mb-2 text-center text-xs font-semibold tracking-wider text-amber-400 uppercase"
 											>
-												{msg.pt_munsterberg()}
+												{msg.pt_munsterberg()} · таблица {m.munsterberg.table ?? 1}
 											</h4>
-											<div class="flex flex-col gap-1 text-sm">
-												<div class="flex items-center gap-2">
-													<span class="w-16 shrink-0 text-xs"
-														>{msg.pt_avg()}</span
-													><span class="tabular-nums"
-														>{fmt(m.munsterberg.meanTime)}{msg.chart_unit_sec()}</span
-													>
-												</div>
-												<div class="flex items-center gap-2">
-													<span class="w-16 shrink-0 text-xs">σ</span
-													><span class="tabular-nums"
-														>{fmt(m.munsterberg.stdDevTime)}</span
-													>
-												</div>
-												<div class="flex items-center gap-2">
-													<span class="w-16 shrink-0 text-xs">{msg.pt_share()}</span
-													><span class="tabular-nums"
-														>{pct(m.munsterberg.fractionGuessed)}</span
-													>
-												</div>
-												<div class="flex items-center gap-2">
-													<span class="w-16 shrink-0 text-xs">{msg.pt_count()}</span
-													><span class="tabular-nums"
-														>{m.munsterberg.totalWordsHidden}</span
-													>
-												</div>
-											</div>
-										</div>
-
-										<!-- Campimetry -->
+<p>Найдено слов: {m.munsterberg.totalWordsHidden ? Math.round(m.munsterberg.fractionGuessed * m.munsterberg.totalWordsHidden) + " из " + m.munsterberg.totalWordsHidden : "—"}</p>
+</div>
+<!-- Campimetry -->
 										<div class="rounded-lg bg-[#E5E7EB] p-3">
 											<h4
 												class="mb-2 text-center text-xs font-semibold tracking-wider text-rose-400 uppercase"
@@ -812,11 +760,11 @@
 													</div>
 												</div>
 											</div>
-											{#if Object.keys(m.raven.byTaskClass).length > 0}
+											{#if taskClasses.length > 0}
 												<div class="mt-2 border-t border-gray-700 pt-2">
 													<span class="text-xs">{msg.pt_by_task_class()}</span>
 													<div class="mt-1 flex flex-col gap-0.5 text-xs">
-														{#each Object.entries(m.raven.byTaskClass) as [tc, info] (tc)}
+														{#each taskClasses as [tc, info] (tc)}
 															<div
 																class="flex items-center justify-between"
 															>

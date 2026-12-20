@@ -1,13 +1,12 @@
 ﻿<script lang="ts">
+ import PdfDownload from "$lib/gto/PdfDownload.svelte";
+ import DocumentPreview from "$lib/gto/DocumentPreview.svelte";
+ let view=$state<"certificate"|"norms"|null>(null);
+ import {missingFieldLabels} from '$lib/survey-field-labels';
 	import Button from '$lib/components/ui/Button.svelte';
 	import type { PageProps } from './$types';
 	import { getContext, onMount } from 'svelte';
-	import { buildCertificateData, type CertificateLocale } from '$lib/certificate/certificate-data';
 	import { localeTag } from '$lib/i18n/format';
-	import { downloadCertificatePdf } from '$lib/certificate/generate';
-	import { certificateReadiness } from '$lib/certificate/readiness';
-	import { verdictLabel } from '$lib/i18n/gto-verdict';
-	import { getLocale } from '$lib/paraglide/runtime.js';
 	import * as msg from '$lib/paraglide/messages.js';
 	import type { SimpleTestMetrics } from '$lib/server/db/controllers/gto';
 
@@ -17,8 +16,8 @@
 
 	type Tab = 'results' | 'certificate';
 	let tab = $state<Tab>('results');
-	let generatingCertificate = $state(false);
-	let certificateError = $state<string | null>(null);
+
+
 
 	const decimal = new Intl.NumberFormat(localeTag(), { maximumFractionDigits: 2 });
 	const percent = new Intl.NumberFormat(localeTag(), { style: 'percent', maximumFractionDigits: 1 });
@@ -35,12 +34,10 @@
 	]);
 	const additional = $derived(
 		[
-			{ label: msg.gres_balance_test(), value: m.editableMetrics.balanceTest },
+			{ label: msg.gres_balance_test(), value: m.editableMetrics.balanceTest ? m.editableMetrics.balanceTest+' '+msg.chart_unit_sec() : null },
 			{ label: msg.gres_maze_question({ n: '1' }), value: m.editableMetrics.mazeQ1 },
 			{ label: msg.gres_maze_question({ n: '2' }), value: m.editableMetrics.mazeQ2 },
 			{ label: msg.gres_maze_question({ n: '3' }), value: m.editableMetrics.mazeQ3 },
-			{ label: msg.gres_button_test_number(), value: m.editableMetrics.buttonTestNumber },
-			{ label: msg.gres_button_test_file(), value: m.editableMetrics.buttonTestFileName },
 			{ label: msg.gres_logic(), value: m.editableMetrics.logic }
 		].filter(({ value }) => value !== null && value !== '')
 	);
@@ -49,32 +46,6 @@
 		return milliseconds === null
 			? '—'
 			: `${decimal.format(milliseconds / 1000)} ${msg.chart_unit_sec()}`;
-	}
-
-	const readiness = $derived(certificateReadiness(m.editableMetrics));
-
-	async function handleDownloadCertificate() {
-		const verdict = m.editableMetrics.verdict;
-		if (!readiness.ready || !verdict) return;
-		generatingCertificate = true;
-		certificateError = null;
-		try {
-			// EN-локаль — машинный черновик с дисклеймером; RU — официальный бланк
-			const locale: CertificateLocale = getLocale() === 'en' ? 'en' : 'ru';
-			const certificateData = buildCertificateData(
-				{
-					gtoId: data.gtoId,
-					firstname: m.firstname,
-					verdict
-				},
-				locale
-			);
-			await downloadCertificatePdf(certificateData);
-		} catch {
-			certificateError = msg.gres_certificate_failed();
-		} finally {
-			generatingCertificate = false;
-		}
 	}
 
 	const headerContext = getContext<{ value: string }>('headerText');
@@ -128,7 +99,7 @@
 			>
 				{msg.gres_tab_results()}
 			</button>
-			{#if data.session.status === 'completed'}
+			{#if (data.report || data.session.status === 'completed')}
 				<button
 					type="button"
 					role="tab"
@@ -144,23 +115,18 @@
 			{/if}
 		</div>
 
-		{#if tab === 'certificate' && data.session.status === 'completed'}
+		{#if tab === 'certificate' && (data.report || data.session.status === 'completed')}
 			<div class="flex flex-col items-center gap-3">
-				{#if readiness.ready}
-					<p class="text-center text-sm text-gray-700">
-						{msg.gres_status_caption()} <span class="font-semibold">{verdictLabel(m.editableMetrics.verdict)}</span>
-					</p>
-					<Button
-						color="purple"
-						disabled={generatingCertificate}
-						onclick={handleDownloadCertificate}
-					>
-						{#if generatingCertificate}{msg.gres_preparing_pdf()}{:else}{msg.gres_download_certificate()}{/if}
-					</Button>
-					{#if certificateError}
-						<p role="alert" class="text-sm text-red-700">{certificateError}</p>
-					{/if}
-				{:else}
+				{#if data.missing.length}
+<p>Чтобы скачать документы, заполните анкету. Остались поля: {missingFieldLabels(data.missing)}.</p>
+<a href="/questionary">Перейти к анкете</a>
+{:else if data.report}
+<p><strong>{data.report.verdict}</strong> · Сумма баллов {data.report.points} · Место {data.report.position??'—'} из {data.report.total??'—'}</p>
+<PdfDownload url={'/gto/session/'+data.session.id+'/results/document?kind=certificate'} label="сертификат"/>
+<PdfDownload url={'/gto/session/'+data.session.id+'/results/document?kind=norms'} label="индивидуальные нормативы"/>
+<div><button type="button" class="underline" onclick={()=>view='certificate'}>Посмотреть сертификат</button> · <button type="button" class="underline" onclick={()=>view='norms'}>Посмотреть нормативы</button></div>
+{#if view}<div style="width:100%"><DocumentPreview url={'/gto/session/'+data.session.id+'/results/document?kind='+view} label={view==='norms'?'Нормативы':'Сертификат'}/></div>{/if}
+{:else}
 					<div
 						role="status"
 						class="w-full max-w-xl rounded-xl border border-amber-300 bg-amber-50 p-4 text-center"
@@ -170,7 +136,7 @@
 							{msg.gres_certificate_pending_text()}
 						</p>
 						<p class="mt-2 text-sm text-amber-800">
-							{msg.gres_missing_fields({ list: readiness.missing.join(', ') })}
+							
 						</p>
 					</div>
 					<Button color="purple" disabled>{msg.gres_download_certificate()}</Button>
@@ -222,17 +188,9 @@
 				</div>
 				<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
 					<article class="glass-card result-card">
-						<h3>{msg.gres_munsterberg()}</h3>
-						{#if m.munsterberg.totalWordsHidden > 0}
-							{@render accuracy(msg.gres_words_found(), m.munsterberg.fractionGuessed)}
-							<dl class="metrics">
-								{@render metric(msg.gres_total_words(), m.munsterberg.totalWordsHidden)}
-							</dl>
-							{@render timings(m.munsterberg)}
-						{:else}
-							{@render empty()}
-						{/if}
-					</article>
+						<h3>{msg.gres_munsterberg()} · таблица {m.munsterberg.table ?? 1}</h3>
+<p>Найдено слов: {m.munsterberg.totalWordsHidden ? Math.round(m.munsterberg.fractionGuessed * m.munsterberg.totalWordsHidden) + " из " + m.munsterberg.totalWordsHidden : "—"}</p>
+</article>
 
 					<article class="glass-card result-card">
 						<h3>{msg.gres_raven()}</h3>
@@ -257,7 +215,7 @@
 											msg.x_of_y({ x: String(entry.result.correct), y: String(entry.result.total) })
 										)}
 									{/each}
-									{#each Object.entries(m.raven.byTaskClass) as [key, result] (key)}
+									{#each Object.entries(m.raven.byTaskClass).filter(([key]) => key !== "progression") as [key, result] (key)}
 										{@render metric(
 											result.label,
 											msg.x_of_y({ x: String(result.correct), y: String(result.total) })
@@ -329,16 +287,19 @@
 				</div>
 			</section>
 
-			{#if additional.length}
-				<details class="glass-card result-card">
-					<summary>{msg.gres_extra_data()}</summary>
-					<dl class="metrics mt-3 grid-cols-1 gap-x-6 sm:grid-cols-2">
-						{#each additional as entry (entry.label)}
-							{@render metric(entry.label, entry.value ?? '—')}
-						{/each}
-					</dl>
-				</details>
-			{/if}
+			<section class="glass-card result-card">
+ <h2 class="section-heading">{msg.gres_extra_data()}</h2>
+ <h3>{msg.rc_avg_reaction()}</h3>
+ <dl class="extra-tiles hand-results">
+ {#each [{label:msg.gres_left_hand(),value:data.motor.left},{label:msg.gres_right_hand(),value:data.motor.right}] as hand}
+ <div><dt>{hand.label}</dt><dd>{hand.value === null ? '—' : decimal.format(hand.value)+' '+msg.chart_unit_ms()}</dd></div>
+ {/each}
+ </dl>
+ {#if additional.length}<dl class="extra-tiles extra-results">
+ {#each additional as entry (entry.label)}<div><dt>{entry.label}</dt><dd>{entry.value ?? '—'}</dd></div>{/each}
+ </dl>{/if}
+ </section>
+			
 		{/if}
 	</div>
 </main>
@@ -348,6 +309,12 @@
 </section>
 
 <style>
+ .extra-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.75rem}
+ .extra-tiles div{padding:.75rem 1rem;border-radius:.75rem;background:color-mix(in srgb,var(--main-accent-color) 7%,transparent)}
+ .extra-tiles dt{font-size:.875rem}
+ .extra-tiles dd{font-size:1.35rem;font-weight:650;font-variant-numeric:tabular-nums}
+ .extra-results{border-top:1px solid color-mix(in srgb,var(--main-accent-color) 18%,transparent);padding-top:.875rem}
+
 	.result-card {
 		display: grid;
 		align-content: start;

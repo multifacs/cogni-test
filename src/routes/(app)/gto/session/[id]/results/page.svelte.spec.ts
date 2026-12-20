@@ -15,10 +15,6 @@ const navMocks = vi.hoisted(() => ({
 	resolve: vi.fn<(path: string) => string>((path: string) => path)
 }));
 
-const certMocks = vi.hoisted(() => ({
-	downloadCertificatePdf: vi.fn<() => Promise<void>>(() => Promise.resolve())
-}));
-
 // ─── Моки ─────────────────────────────────────────────────────────────
 
 vi.mock('$app/navigation', () => ({
@@ -27,10 +23,6 @@ vi.mock('$app/navigation', () => ({
 
 vi.mock('$app/paths', () => ({
 	resolve: (path: string) => navMocks.resolve(path)
-}));
-
-vi.mock('$lib/certificate/generate', () => ({
-	downloadCertificatePdf: () => certMocks.downloadCertificatePdf()
 }));
 
 // ─── Фикстуры ─────────────────────────────────────────────────────────
@@ -51,7 +43,12 @@ function makeMetrics(): PageProps['data']['metrics'] {
 			stage3: { meanTime: 2000, stdDevTime: 400, accuracy: 0.7 }
 		},
 		math: { meanTime: 3100, stdDevTime: 500, accuracy: 0.85 },
-		munsterberg: { meanTime: 2000, stdDevTime: 500, fractionGuessed: 0.6, totalWordsHidden: 20 },
+		munsterberg: {
+			meanTime: 2000,
+			stdDevTime: 500,
+			fractionGuessed: 0.6,
+			totalWordsHidden: 20
+		},
 		campimetry: {
 			stage1: { meanTime: 800, stdDevTime: 100, meanDelta: 0.05 },
 			stage2: { meanTime: 900, stdDevTime: 100, meanDelta: 0.07 },
@@ -92,6 +89,9 @@ function makeMetrics(): PageProps['data']['metrics'] {
 
 function makeData(status: PageProps['data']['session']['status']): PageProps['data'] {
 	return {
+		report: null,
+		motor: {left:null, right:null},
+		missing: [],
 		session: {
 			id: 'gto-1',
 			name: 'Сессия ГТО',
@@ -183,35 +183,31 @@ describe('/gto/session/[id]/results — сертификат', () => {
 		await flushUpdate();
 
 		expect(container.textContent).toContain('Сертификат ещё готовится');
-		expect(container.textContent).toContain('Итоговый вердикт');
-		expect(container.textContent).toContain('Логика');
 		expect(container.textContent).not.toContain('Скачать сертификат — в разработке');
 
 		const button = findButtonByText(container, 'Скачать сертификат');
 		expect(button?.disabled).toBe(true);
 		button?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-		expect(certMocks.downloadCertificatePdf).not.toHaveBeenCalled();
 	});
 
-	it('готовый сертификат скачивается с ID, именем и вердиктом', async () => {
+	it('показывает два опубликованных документа после заполнения анкеты', async () => {
+		const data = makeData('completed');
+		data.report = {
+			id: 'p1',
+			firstname: 'Дмитрий',
+			gtoId: '1',
+			details: [],
+			points: 6,
+			position: 2,
+			total: 5,
+			verdict: 'СЕРЕБРО'
+		};
 		const { container } = await render(Page, {
-			props: { data: makeData('completed'), params: { id: 'gto-1' }, form: null }
+			props: { data, params: { id: 'gto-1' }, form: null }
 		});
-
-		const tab = findButtonByText(container, 'Сертификат')!;
-		tab.click();
+		findButtonByText(container, 'Сертификат')!.click();
 		await flushUpdate();
-
-		expect(container.textContent).toContain('Статус:');
-		expect(container.textContent).toContain('СЕРЕБРО');
-		expect(container.textContent).not.toContain('Сертификат ещё готовится');
-
-		const button = findButtonByText(container, 'Скачать сертификат');
-		expect(button?.disabled).toBe(false);
-		button!.click();
-
-		await vi.waitFor(() => {
-			expect(certMocks.downloadCertificatePdf).toHaveBeenCalledTimes(1);
-		});
+		expect(container.querySelectorAll('a[download]').length).toBe(2);
+		expect(container.textContent).toContain('Место 2 из 5');
 	});
 });

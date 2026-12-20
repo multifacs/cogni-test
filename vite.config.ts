@@ -20,6 +20,8 @@ const isTest = !!process.env.VITEST; // Vitest выставляет эту пе�
 // Единый список внешних SSR-зависимостей: используется в ssr.external (build/dev)
 // и восстанавливается в vitest плагином vitestSsrExternalRestore (см. ниже).
 const SSR_EXTERNAL_DEPS = [
+	'pizzip',
+	'@xmldom/xmldom',
 	'@libsql/client',
 	'@libsql/core',
 	'@libsql/hrana-client',
@@ -53,7 +55,7 @@ function vitestSsrExternalRestore(): Plugin {
 }
 
 export default defineConfig({
-	optimizeDeps: isTest ? { include: ['jspdf', 'xlsx'] } : undefined,
+	optimizeDeps: isTest ? { include: ['jspdf', 'xlsx', 'docx-preview'] } : undefined,
 	resolve: {
 		alias: isTest
 			? [

@@ -11,7 +11,6 @@
 	import {
 		uploadButtonFiles,
 		getParticipantIdsForFile,
-		getResultForParticipant,
 		clearAllButtonData,
 		loadAllButtonData,
 		getFileNumbersWithStatus,
@@ -23,10 +22,10 @@
 	import AddParticipantCard from './components/AddParticipantCard.svelte';
 	import ButtonTestFilesCard from './components/ButtonTestFilesCard.svelte';
 	import ParticipantsTable from './components/ParticipantsTable.svelte';
-	import { buildCertificateData } from '$lib/certificate/certificate-data';
-	import { downloadCertificatePdf } from '$lib/certificate/generate';
-	import { computeVerdicts, NO_MEDALS_WARNING, NO_NORMS_WARNING } from '$lib/gto/verdict';
-	import { buildVerdictInput, type MotorResults } from '$lib/gto/verdict-input';
+
+
+
+
 	import { onMount, untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { getContext } from 'svelte';
@@ -69,7 +68,7 @@
 	let participantButtonIds = new SvelteMap<string, number[]>();
 	let selectedButtonFile = new SvelteMap<string, string>();
 	let generatingCertificateId = $state<string | null>(null);
-	let computingVerdicts = $state(false);
+
 
 	function closeMenuOutside(e: MouseEvent) {
 		if (menuOpen && !(e.target as HTMLElement).closest('.session-menu')) {
@@ -276,89 +275,18 @@
 		}
 	}
 
-	async function exportMetrics(metrics: ParticipantMetrics[], outputName: string) {
-		try {
-			const HEADERS = [
-				[
-					msg.xlsx_gto_id(),
-					msg.xlsx_name(),
-					msg.xlsx_age(),
-					msg.xlsx_email(),
-					msg.xlsx_stroop2_speed(),
-					msg.xlsx_stroop2_acc(),
-					msg.xlsx_motor_right_speed(),
-					msg.xlsx_motor_right_acc(),
-					msg.xlsx_motor_left_speed(),
-					msg.xlsx_motor_left_acc(),
-					msg.xlsx_memory_speed(),
-					msg.xlsx_memory_acc(),
-					msg.xlsx_swallow_speed(),
-					msg.xlsx_swallow_time(),
-					msg.xlsx_words_correct(),
-					msg.xlsx_balance(),
-					msg.xlsx_maze(),
-					msg.xlsx_munsterberg(),
-					msg.xlsx_stroop3_speed(),
-					msg.xlsx_stroop3_acc(),
-					msg.xlsx_raven_speed(),
-					msg.xlsx_raven_acc(),
-					msg.xlsx_logic()
-				]
-			];
-
-			const rows = [];
-			for (const m of metrics) {
-				let avgReactionRight: number | string | null = null;
-				let accuracyRight: number | string | null = null;
-				let avgReactionLeft: number | string | null = null;
-				let accuracyLeft: number | string | null = null;
-
-				const buttonTestFileName = m.editableMetrics.buttonTestFileName;
-				const buttonTestNumber = m.editableMetrics.buttonTestNumber;
-				if (buttonTestFileName && buttonTestNumber != null) {
-					const result = await getResultForParticipant(
-						buttonTestFileName,
-						buttonTestNumber
-					);
-					avgReactionLeft = result.left?.avgReaction ?? msg.xlsx_file_not_loaded();
-					accuracyLeft = result.left?.accuracy ?? msg.xlsx_file_not_loaded();
-					avgReactionRight = result.right?.avgReaction ?? msg.xlsx_file_not_loaded();
-					accuracyRight = result.right?.accuracy ?? msg.xlsx_file_not_loaded();
-				}
-
-				rows.push({
-					ID: data.gtoIdMap.get(m.userId) ?? '',
-					Name: m.firstname,
-					Age: m.age,
-					Email: m.email,
-					StroopStage2MeanTime: m.stroop.stage2.meanTime,
-					StroopStage2Accuracy: m.stroop.stage2.accuracy,
-					AvgReactionRight: avgReactionRight,
-					AccuracyRight: accuracyRight,
-					AvgReactionLeft: avgReactionLeft,
-					AccuracyLeft: accuracyLeft,
-					MemoryMeanTime: m.memory.meanTime,
-					MemoryAccuracy: m.memory.accuracy,
-					SwallowMeanTime: m.swallow.meanTime,
-					SwallowTotalTime: m.swallow.totalTime,
-					WordScore: m.wordScore,
-					BalanceTest: m.editableMetrics.balanceTest,
-					Maze:
-						(m.editableMetrics.mazeQ1 ?? 0) +
-						(m.editableMetrics.mazeQ2 ?? 0) +
-						(m.editableMetrics.mazeQ3 ?? 0),
-					Munsterberg: m.munsterberg.fractionGuessed,
-					StroopStage3MeanTime: m.stroop.stage3.meanTime,
-					StroopStage3Accuracy: m.stroop.stage3.accuracy,
-					RavenMeanTime: m.raven.averageResponseTimeMs,
-					RavenAccuracy: m.raven.accuracy,
-					Logic: m.editableMetrics.logic
-				});
-			}
-
-			const worksheet = XLSX.utils.json_to_sheet(rows);
+	function exportMetrics(metrics: ParticipantMetrics[], outputName: string) {
+  try {
+   const completed = new Set(data.session.participants.filter(p => p.hasCompletedTests).map(p => p.id));
+   const rows = metrics.filter(m => completed.has(m.participantId)).map(m => [
+    data.gtoIdMap.get(m.userId) ?? '',
+    m.editableMetrics.verdict ?? '',
+    [m.lastname, m.firstname].filter(Boolean).join(' '),
+    m.email ?? ''
+   ]);
+   const worksheet = XLSX.utils.aoa_to_sheet([['ГТО-ID', 'Вердикт', 'ФИО', 'Email'], ...rows]);
+   worksheet['!cols'] = [{ wch: 18 }, { wch: 16 }, { wch: 32 }, { wch: 36 }];
 			const workbook = XLSX.utils.book_new();
-			XLSX.utils.sheet_add_aoa(worksheet, HEADERS, { origin: 'A1' });
 			XLSX.utils.book_append_sheet(workbook, worksheet, msg.xlsx_sheet_name());
 			XLSX.writeFile(workbook, `${outputName}.xlsx`, { compression: true });
 		} catch {
@@ -446,81 +374,10 @@
 		await handleSaveMetrics(participantId, payload);
 	}
 
-	async function handleComputeVerdicts() {
-		if (data.metrics.length === 0) return;
-		computingVerdicts = true;
-		try {
-			const inputs = [];
-			for (const m of data.metrics) {
-				const fileNumber = m.editableMetrics.buttonTestFileName;
-				const buttonId = m.editableMetrics.buttonTestNumber;
-				let motor: MotorResults = { left: null, right: null };
-				if (fileNumber && buttonId !== null) {
-					motor = await getResultForParticipant(fileNumber, buttonId);
-				}
-				inputs.push(buildVerdictInput(m, motor));
-			}
+	function handleDownloadCertificate(m:ParticipantMetrics){
+ window.location.assign('/admin/gto/'+data.session.id+'/scoring/document?'+(data.showingDraft?'':'published=1&')+'member='+encodeURIComponent(m.participantId));
+ }
 
-			const results = computeVerdicts(inputs);
-			const fd = new FormData();
-			fd.set('action', 'setVerdicts');
-			fd.set(
-				'verdicts',
-				JSON.stringify(
-					results.map((result) => ({
-						participantId: result.id,
-						verdict: result.verdict
-					}))
-				)
-			);
-			const response = await fetch('', { method: 'PATCH', body: fd });
-			if (!response.ok) {
-				showToast(msg.admg_verdicts_compute_failed());
-				return;
-			}
-
-			const withoutNorms = results.filter(
-				(result) => result.warning === NO_NORMS_WARNING
-			).length;
-			const withoutMedals = results.filter(
-				(result) => result.warning === NO_MEDALS_WARNING
-			).length;
-			const notes: string[] = [];
-			if (withoutMedals > 0) notes.push(msg.admg_note_no_medals({ count: String(withoutMedals) }));
-			if (withoutNorms > 0) notes.push(msg.admg_note_no_norms({ count: String(withoutNorms) }));
-			if (notes.length > 0) {
-				showToast(msg.admg_verdicts_computed_notes({ notes: notes.join(', ') }), 'info');
-			} else {
-				showToast(msg.admg_verdicts_computed(), 'success');
-			}
-			await refreshData();
-		} catch {
-			showToast(msg.admg_verdicts_compute_failed());
-		} finally {
-			computingVerdicts = false;
-		}
-	}
-
-	async function handleDownloadCertificate(m: ParticipantMetrics) {
-		const verdict = m.editableMetrics.verdict;
-		if (!verdict) {
-			showToast(msg.admg_compute_verdicts_first(), 'info');
-			return;
-		}
-		generatingCertificateId = m.participantId;
-		try {
-			const certificateData = buildCertificateData({
-				gtoId: data.gtoIdMap.get(m.userId) ?? null,
-				firstname: m.firstname,
-				verdict
-			});
-			await downloadCertificatePdf(certificateData);
-		} catch {
-			showToast(msg.admg_certificate_failed());
-		} finally {
-			generatingCertificateId = null;
-		}
-	}
 </script>
 
 <svelte:window onclick={closeMenuOutside} />
@@ -565,13 +422,7 @@
 				</button>
 			{/if}
 			<div class="flex-1"></div>
-			<Button
-				color="purple"
-				disabled={computingVerdicts || data.metrics.length === 0}
-				onclick={handleComputeVerdicts}
-			>
-				{#if computingVerdicts}{msg.admg_computing()}{:else}{msg.admg_compute_verdicts()}{/if}
-			</Button>
+			<Button color="purple" goto={`/admin/gto/${data.session.id}/scoring`}>Нормативы и сертификаты</Button>
 			<Button color="green" onclick={() => exportMetrics(data.metrics, sessionName)}>
 				{msg.admg_export()}
 			</Button>

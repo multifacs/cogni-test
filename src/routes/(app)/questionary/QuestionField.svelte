@@ -50,8 +50,10 @@
 	});
 </script>
 
+
+
 <div class="flex flex-col gap-5">
-	<h3 class="text-lg max-sm:text-base">{question.label}</h3>
+	<div class="flex items-start gap-2"><h3 class="text-lg max-sm:text-base">{question.label}</h3>{#if question.key==='isAmbidextrous'}<details><summary aria-label="Что значит амбидекстр?" class="cursor-pointer rounded-full border px-2 list-none">?</summary><p>Амбидекстр — человек, который примерно одинаково хорошо выполняет привычные действия обеими руками.</p></details>{/if}</div>
 
 	{#if question.type.kind === 'input'}
 		<input

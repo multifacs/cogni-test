@@ -1,3 +1,4 @@
+import { scoringState } from '$lib/server/gto-scoring';
 import * as m from '$lib/paraglide/messages.js';
 import type { PageServerLoad } from './$types';
 import { error } from '@sveltejs/kit';
@@ -17,8 +18,14 @@ export const load: PageServerLoad = async ({ params }) => {
 	if (!sessionDetail) {
 		error(404, m.gto_session_not_found());
 	}
-	const metrics = await getGtoSessionMetrics(params.id);
-	const wordSets = await getWordSets();
+	const scoring = await scoringState(params.id);
+	const metrics = await getGtoSessionMetrics(params.id, scoring?.config.munsterTable);
+ const reports = scoring?.draft ?? scoring?.published;
+ if (reports) {
+  const verdicts = new Map(reports.map(report => [report.id, report.verdict]));
+  for (const metric of metrics) metric.editableMetrics.verdict = verdicts.get(metric.participantId) ?? null;
+ }
+ const wordSets = await getWordSets();
 	const authorizedUsers = await getAuthorizedUsers();
 
 	const userIds = sessionDetail.participants.map((p) => p.userId);
@@ -43,6 +50,7 @@ export const load: PageServerLoad = async ({ params }) => {
 
 	return {
 		session: sessionDetail,
+ showingDraft: Boolean(scoring?.draft),
 		metrics,
 		wordSets,
 		authorizedUsers,
