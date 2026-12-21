@@ -2,6 +2,8 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import * as m from '$lib/paraglide/messages.js';
+	import { deLocalizeUrl } from '$lib/paraglide/runtime';
+	import { localizePageHref } from '$lib/i18n/page-locale';
 
 	let { undiagnosed, allowedPaths } = $props();
 
@@ -33,6 +35,11 @@
 			text: m.nav_gto()
 		},
 		{
+			href: '/ranking',
+			icon: '/nav_icons/ranking.svg',
+			text: m.nav_ranking()
+		},
+		{
 			href: '/materials',
 			icon: '/nav_icons/materials.svg',
 			text: m.nav_articles()
@@ -49,17 +56,18 @@
 	}
 
 	function isActive(href: string): boolean {
+		const pathname = deLocalizeUrl(page.url).pathname;
 		if (href === '/home') {
-			return page.url.pathname === href || page.url.pathname === '/';
+			return pathname === href || pathname === '/';
 		}
-		return page.url.pathname.startsWith(href);
+		return pathname.startsWith(href);
 	}
 </script>
 
 <nav class="nav">
 	{#each paths as path (path.href)}
 		<a
-			href={resolvePathname(path.href)}
+			href={localizePageHref(resolvePathname(path.href), page.url)}
 			class="nav-link"
 			class:active={isActive(path.href)}
 			class:pointer-events-none={!isAllowed(path.href)}
@@ -88,6 +96,7 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		min-width: 0;
 		text-decoration: none;
 	}
 
@@ -98,6 +107,7 @@
 
 	.nav-text {
 		margin: 0;
+		font-size: clamp(0.625rem, 2.4vw, 0.875rem);
 	}
 
 	.nav-link.active .nav-text {
@@ -121,7 +131,7 @@
 			flex-direction: column;
 			justify-content: start;
 			padding-top: 100%;
-			gap: 10%;
+			gap: clamp(0.75rem, 3vh, 2rem);
 		}
 	}
 </style>

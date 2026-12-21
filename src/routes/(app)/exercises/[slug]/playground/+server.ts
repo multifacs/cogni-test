@@ -5,6 +5,7 @@ import { ProtocolValidationError } from '$lib/exercises/protocol/validation';
 import { EXERCISE_SLUG_TO_TEST_TYPE } from '$lib/exercises';
 import { isVersionedResult, trainerTestType } from '$lib/cognitive/versions';
 import { postResult, SessionOwnershipError } from '$lib/server/db/controllers/result.js';
+import { recordRankingTraining } from '$lib/server/db/controllers/ranking';
 import { generateDevRandomResults } from '$lib/server/db/seed/generators.js';
 import {
 	completeDailyTrainingStep,
@@ -68,6 +69,12 @@ export const POST: RequestHandler = async ({ params, request, cookies }) => {
 					(item) => item.id === slug && item.completedSessionId === sessionId
 				)
 			) {
+				await recordRankingTraining(
+					userId,
+					sessionId,
+					exerciseType,
+					!step.nextTestUrl && step.items.at(-1)?.completedSessionId === sessionId
+				);
 				return json({ sessionId, nextTestUrl: step.nextTestUrl }, { status: 201 });
 			}
 			if (step?.current?.id !== slug) {
@@ -83,6 +90,12 @@ export const POST: RequestHandler = async ({ params, request, cookies }) => {
 		if (dailyDay && !daily) {
 			return json({ error: 'Daily progress could not be saved' }, { status: 409 });
 		}
+		await recordRankingTraining(
+			userId,
+			storedSessionId,
+			exerciseType,
+			!!daily && !daily.nextTestUrl
+		);
 		return json({ sessionId: storedSessionId, ...daily }, { status: 201 });
 	} catch (err) {
 		if (err instanceof ProtocolValidationError || err instanceof SyntaxError)

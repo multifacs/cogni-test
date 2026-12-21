@@ -75,3 +75,4 @@ export * from './models/ai';
 export * from './models/protocol';
 export * from './models/cognitive-new';
 export * from './models/trainer-v2';
+export * from './models/ranking';

@@ -52,11 +52,16 @@ vi.mock('$lib/server/db/controllers/cognitive', () => ({
 	completeDailyTrainingStep: vi.fn()
 }));
 
+vi.mock('$lib/server/db/controllers/ranking', () => ({
+	recordRankingTraining: vi.fn()
+}));
+
 import {
 	getDailyTrainingStep,
 	completeDailyTrainingStep
 } from '$lib/server/db/controllers/cognitive';
 import { postResult, SessionOwnershipError } from '$lib/server/db/controllers/result';
+import { recordRankingTraining } from '$lib/server/db/controllers/ranking';
 import { env } from '$env/dynamic/private';
 
 describe('playground POST route', () => {
@@ -100,6 +105,51 @@ describe('playground POST route', () => {
 			'origami',
 			'daily-result'
 		);
+		expect(recordRankingTraining).toHaveBeenCalledWith(
+			'user-1',
+			'daily-result',
+			'origamiExercise',
+			false
+		);
+	});
+
+	it('awards the daily goal only to the final saved step, including a retry', async () => {
+		const day = '2026-12-21';
+		const previous = {
+			id: 'numbers',
+			section: 'exercises',
+			title: 'Numbers',
+			skill: 'memory',
+			reason: 'Первый замер' as const,
+			completedAt: '2026-12-21T09:00:00Z',
+			completedSessionId: 'earlier'
+		};
+		const last = { ...previous, id: 'origami', completedSessionId: 'final' };
+		vi.mocked(getDailyTrainingStep).mockResolvedValue({
+			current: undefined,
+			items: [previous, last],
+			nextTestUrl: null
+		});
+		const { POST } = await import('./+server');
+		const request = (slug: string, sessionId: string) =>
+			makeEvent({ slug, userId: 'user-1', body: { results: [], sessionId, dailyDay: day } });
+		expect((await POST(request('numbers', 'earlier'))).status).toBe(201);
+		expect((await POST(request('origami', 'final'))).status).toBe(201);
+		expect(postResult).not.toHaveBeenCalled();
+		expect(recordRankingTraining).toHaveBeenNthCalledWith(
+			1,
+			'user-1',
+			'earlier',
+			'numbers',
+			false
+		);
+		expect(recordRankingTraining).toHaveBeenNthCalledWith(
+			2,
+			'user-1',
+			'final',
+			'origamiExercise',
+			true
+		);
 	});
 
 	it('POST without sessionId → 201 with generated sessionId in body', async () => {
@@ -115,6 +165,7 @@ describe('playground POST route', () => {
 		expect(body).toEqual({ sessionId: 'gen-id-123' });
 
 		expect(postResult).toHaveBeenCalledWith([], 'rhythm', 'user-1');
+		expect(recordRankingTraining).toHaveBeenCalledWith('user-1', 'gen-id-123', 'rhythm', false);
 	});
 
 	it('POST with sessionId → 201 with the SAME sessionId echoed', async () => {

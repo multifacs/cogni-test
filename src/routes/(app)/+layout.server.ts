@@ -46,6 +46,7 @@ export const load: LayoutServerLoad = async ({ cookies, url }) => {
 		'/profile',
 		'/admin',
 		'/gto',
+		'/ranking',
 		'/questionary',
 		'/ai'
 	];

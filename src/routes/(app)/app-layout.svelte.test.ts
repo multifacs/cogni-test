@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 	// isAiFlowUrl(page.url) в layout читает searchParams.get('from') —
 	// без searchParams мок падает с TypeError. URLSearchParams реалистичнее
 	// get: () => null: покрывает и .get, и .set в тестах AI-потока.
-	url: { pathname: '/', searchParams: new URLSearchParams() }
+	url: new URL('http://localhost/')
 }));
 
 vi.mock('$app/state', () => ({
@@ -61,7 +61,7 @@ async function mountLayout(pathname: string, search?: string) {
 	mocks.url.pathname = pathname;
 	// Свежие searchParams на каждый маунт: без сброса from=ai протекал бы
 	// в следующие тесты (vi.clearAllMocks не трогает URLSearchParams)
-	mocks.url.searchParams = new URLSearchParams(search);
+	mocks.url.search = search ?? '';
 	return await render(AppLayout, {
 		props: { data: layoutData, children }
 	});
@@ -134,7 +134,7 @@ it('показывает ссылку на ИИ справа снизу на д�
 	try {
 		await page.viewport(1280, 900);
 		mocks.url.pathname = '/home';
-		mocks.url.searchParams = new URLSearchParams();
+		mocks.url.search = '';
 		const { container } = await render(AppLayout, {
 			props: { data: layoutData, children: home }
 		});

@@ -357,13 +357,15 @@ export async function getSessionList(
 export async function getResults(
 	sessionType: AnySessionType,
 	userId: string,
-	battery?: Battery
+	battery?: Battery,
+	sessionId?: string
 ): Promise<SessionResult[]> {
 	const sessions = await db.query.session.findMany({
 		where: (fields, { eq, and }) =>
 			and(
 				eq(fields.testType, sessionType),
 				eq(fields.userId, userId),
+				sessionId === undefined ? undefined : eq(fields.id, sessionId),
 				battery === 'age'
 					? isAgeResult
 					: battery === 'trainer'
